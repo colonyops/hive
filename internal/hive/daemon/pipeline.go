@@ -13,8 +13,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	drivesvc "github.com/colonyops/hive/internal/hive/drive"
-
 	"github.com/rs/zerolog"
 
 	"github.com/colonyops/hive/internal/domain/session"
@@ -26,6 +24,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/chats/schedule"
 	daemonv1 "github.com/colonyops/hive/internal/hive/daemon/gen/hive/daemon/v1"
 	"github.com/colonyops/hive/internal/hive/daemon/wire"
+	drivesvc "github.com/colonyops/hive/internal/hive/drive"
 	"github.com/colonyops/hive/internal/hive/engineops"
 	"github.com/colonyops/hive/internal/hive/inboxapi"
 	"github.com/colonyops/hive/internal/hive/pipeline"

@@ -81,6 +81,9 @@ func (cmd *InboxChatCmd) runAttach(ctx context.Context, c *cli.Command) error {
 	if !ok {
 		return fmt.Errorf("chat start answered %T", out)
 	}
+	if chat.Notice != "" {
+		_, _ = fmt.Fprintln(c.Root().ErrWriter, chat.Notice)
+	}
 	if chat.Server == "" {
 		streams := multiplexer.AttachStreams{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}
 		return cmd.app.Sessions().AttachOrSwitch(ctx, multiplexer.Target{Session: chat.Slug}, streams)

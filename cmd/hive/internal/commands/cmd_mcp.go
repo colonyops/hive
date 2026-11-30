@@ -187,7 +187,7 @@ func newMCPServer(client *DesktopClient, engine engines, caller string, opts ser
 			return nil, err
 		}
 		if opts.engineOnly || runsInProcess(op.Info()) {
-			srv.AddTool(tool, engineHandler(engine, client, caller, op.Info(), log))
+			srv.AddTool(tool, engineHandler(engine, caller, op.Info(), log))
 		} else {
 			srv.AddTool(tool, forwardHandler(client, caller, op.Info(), log))
 		}
@@ -270,7 +270,7 @@ func forwardHandler(client *DesktopClient, caller string, info ops.Info, log zer
 	}
 }
 
-func engineHandler(engine engines, client *DesktopClient, caller string, info ops.Info, log zerolog.Logger) mcp.ToolHandler {
+func engineHandler(engine engines, caller string, info ops.Info, log zerolog.Logger) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, err := forwardedArgs(req.Params.Arguments, info, caller)
 		if err != nil {

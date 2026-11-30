@@ -64,6 +64,8 @@ hive drive list --server box reports
 - `hive msg sub`, `hive msg inbox` and the hand-written `hive drive` commands stay on this machine.
 - A server whose hive does not serve these commands answers `unavailable` with both hive versions. Install the same hive version on both machines.
 
+The TUI lists only the sessions on its own machine. To use it with a server's sessions, open a second terminal, run `ssh <host>`, and run `hive` there.
+
 ## Chats on a server
 
 The `hive chat` commands take `--server <name>` too, and a chat on a server is `<server>:<id>`. The server's hive daemon runs the chat, so the server's own `config.yaml` must set `experimental.daemon: true`.
@@ -77,8 +79,6 @@ hive chat attach box:<chat id>
 - `hive chat workspace list --server box` lists the presets. A workspace from a preset grants no MCP servers. Edit `agent-workspace.yaml` in the server's workspace directory to add them.
 - A server chat gets the tools that run without a desktop: tasks, messages, todos, Drive, sessions, chats and workspaces, through the server's own `hive mcp serve`. It gets no layout, flow, diagnostics or applet tools, because those act on a Hive Desktop window.
 - Agent logins on the server are yours to set up. Hive copies no token or credential to a server.
-
-The TUI lists only the sessions on its own machine. To use it with a server's sessions, open a second terminal, run `ssh <host>`, and run `hive` there.
 
 ## Server states
 

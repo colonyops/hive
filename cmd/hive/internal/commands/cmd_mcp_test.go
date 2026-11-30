@@ -243,9 +243,10 @@ func TestSplitToolsets(t *testing.T) {
 	assert.Equal(t, []string{"drive", "layout", "inbox"}, splitToolsets([]string{"drive, layout", "inbox", ""}))
 }
 
-// A chat the hive daemon starts runs hive mcp serve --engine-only. It must
-// list no desktop tool and send nothing to a desktop, even one that runs.
-func TestMCPServeEngineOnlyNeverReachesTheDesktop(t *testing.T) {
+// A chat the hive daemon starts runs hive mcp serve --engine-only. It lists
+// no desktop tool, and session control runs on the engine, not on a desktop
+// that runs.
+func TestMCPServeEngineOnlyServesNoDesktopTool(t *testing.T) {
 	fake := newFakeDesktop(t)
 	dataDir := t.TempDir()
 	require.NoError(t, desktopendpoint.Write(dataDir, desktopendpoint.Endpoint{URL: fake.srv.URL, PID: 1}))

@@ -17,7 +17,6 @@ import (
 	"github.com/colonyops/hive/cmd/desktop/internal/app/htmldoc"
 	"github.com/colonyops/hive/internal/domain/drive"
 	"github.com/colonyops/hive/internal/hive"
-	"github.com/colonyops/hive/internal/hive/chats"
 	drivesvc "github.com/colonyops/hive/internal/hive/drive"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	sessionsvc "github.com/colonyops/hive/internal/hive/session"
@@ -25,8 +24,6 @@ import (
 	"github.com/colonyops/hive/pkg/logutils"
 	"github.com/colonyops/hive/pkg/osopen"
 )
-
-type chatSessionResolver = chats.SessionGetter
 
 // DriveService is the desktop's door onto Hive Drive. Agents read and write
 // documents through the hive-drive MCP tools; the UI reads
