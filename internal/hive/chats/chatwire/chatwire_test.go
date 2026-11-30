@@ -2,9 +2,11 @@ package chatwire
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -87,7 +89,7 @@ func TestEveryMethodRoundTrips(t *testing.T) {
 			require.NoError(t, wantErr)
 
 			served := &recording{}
-			client := NewClient(func(ctx context.Context, method string, input []byte) ([]byte, error) {
+			client := NewClient(zerolog.Nop(), func(ctx context.Context, method string, input []byte) ([]byte, error) {
 				return Serve(ctx, served, method, input)
 			})
 			got, err := call(client)
@@ -102,12 +104,24 @@ func TestEveryMethodRoundTrips(t *testing.T) {
 func TestARefusalComesBackAsItIs(t *testing.T) {
 	t.Parallel()
 	backend := &recording{err: refusal.Errorf(ops.KindNotFound, "session %q not found", "c1")}
-	client := NewClient(func(ctx context.Context, method string, input []byte) ([]byte, error) {
+	client := NewClient(zerolog.Nop(), func(ctx context.Context, method string, input []byte) ([]byte, error) {
 		return Serve(ctx, backend, method, input)
 	})
 	_, err := client.Chat(t.Context(), "c1")
 	assert.Equal(t, ops.KindNotFound, refusal.KindOf(err))
 	assert.EqualError(t, err, `session "c1" not found`)
+}
+
+// A method whose signature has no error must not make a host that cannot be
+// reached look healthy.
+func TestAFailedCallShowsInTheMethodsWithoutAnError(t *testing.T) {
+	t.Parallel()
+	client := NewClient(zerolog.Nop(), func(context.Context, string, []byte) ([]byte, error) {
+		return nil, errors.New("ssh: connect to host box: connection refused")
+	})
+	assert.Contains(t, client.RootProblem(t.Context()), "connection refused")
+	assert.Contains(t, client.SkillLibrary(t.Context()).Problem, "connection refused")
+	assert.Empty(t, client.Presets(t.Context()))
 }
 
 func TestServeRefusesAnUnknownMethod(t *testing.T) {

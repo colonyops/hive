@@ -24,9 +24,10 @@ service DaemonService {
   rpc InvokeAction(InvokeActionRequest) returns (InvokeActionResponse);
   // ChatCall runs one chats.Backend method on the chats this daemon hosts,
   // for a Hive Desktop that shows them. It is desktop-only, as InvokeAction
-  // is: it edits workspace grants and the MCP catalogue, which no agent may
-  // reach, so no MCP or CLI operation maps to it. It answers unavailable
-  // while the daemon hosts no chats.
+  // is: it edits workspace grants and the MCP catalogue, so no MCP tool or
+  // CLI command maps to it. A process that runs as the user can still dial
+  // the socket, as it can edit the workspace files themselves. It answers
+  // unavailable while the daemon hosts no chats.
   rpc ChatCall(ChatCallRequest) returns (ChatCallResponse);
 }
 

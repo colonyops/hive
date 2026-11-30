@@ -135,9 +135,10 @@ type DaemonServiceClient interface {
 	InvokeAction(context.Context, *connect.Request[v1.InvokeActionRequest]) (*connect.Response[v1.InvokeActionResponse], error)
 	// ChatCall runs one chats.Backend method on the chats this daemon hosts,
 	// for a Hive Desktop that shows them. It is desktop-only, as InvokeAction
-	// is: it edits workspace grants and the MCP catalogue, which no agent may
-	// reach, so no MCP or CLI operation maps to it. It answers unavailable
-	// while the daemon hosts no chats.
+	// is: it edits workspace grants and the MCP catalogue, so no MCP tool or
+	// CLI command maps to it. A process that runs as the user can still dial
+	// the socket, as it can edit the workspace files themselves. It answers
+	// unavailable while the daemon hosts no chats.
 	ChatCall(context.Context, *connect.Request[v1.ChatCallRequest]) (*connect.Response[v1.ChatCallResponse], error)
 }
 
@@ -262,9 +263,10 @@ type DaemonServiceHandler interface {
 	InvokeAction(context.Context, *connect.Request[v1.InvokeActionRequest]) (*connect.Response[v1.InvokeActionResponse], error)
 	// ChatCall runs one chats.Backend method on the chats this daemon hosts,
 	// for a Hive Desktop that shows them. It is desktop-only, as InvokeAction
-	// is: it edits workspace grants and the MCP catalogue, which no agent may
-	// reach, so no MCP or CLI operation maps to it. It answers unavailable
-	// while the daemon hosts no chats.
+	// is: it edits workspace grants and the MCP catalogue, so no MCP tool or
+	// CLI command maps to it. A process that runs as the user can still dial
+	// the socket, as it can edit the workspace files themselves. It answers
+	// unavailable while the daemon hosts no chats.
 	ChatCall(context.Context, *connect.Request[v1.ChatCallRequest]) (*connect.Response[v1.ChatCallResponse], error)
 }
 

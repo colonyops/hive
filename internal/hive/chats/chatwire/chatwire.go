@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/rs/zerolog"
+
 	"github.com/colonyops/hive/internal/hive/chats"
 	"github.com/colonyops/hive/internal/hive/chats/agentws"
 	"github.com/colonyops/hive/internal/hive/refusal"
@@ -177,9 +179,16 @@ func Serve(ctx context.Context, b chats.Backend, name string, input []byte) ([]b
 type Caller func(ctx context.Context, method string, input []byte) ([]byte, error)
 
 // Client is a chats.Backend whose every call goes through call.
-type Client struct{ call Caller }
+type Client struct {
+	call   Caller
+	logger zerolog.Logger
+}
 
-func NewClient(call Caller) *Client { return &Client{call: call} }
+// NewClient logs, on logger, the failures of the methods whose signature has
+// no error.
+func NewClient(logger zerolog.Logger, call Caller) *Client {
+	return &Client{call: call, logger: logger}
+}
 
 var _ chats.Backend = (*Client)(nil)
 
@@ -200,14 +209,24 @@ func invoke[In, Out any](ctx context.Context, c *Client, name string, in In) (Ou
 }
 
 // quiet is for a method whose signature has no error: a failed call answers
-// the zero value, and the caller learns about the server from the calls that
-// can fail.
-func quiet[Out any](ctx context.Context, c *Client, name string) Out {
-	out, _ := invoke[none, Out](ctx, c, name, none{})
-	return out
+// the zero value and logs the failure.
+func quiet[Out any](ctx context.Context, c *Client, name string) (Out, error) {
+	out, err := invoke[none, Out](ctx, c, name, none{})
+	if err != nil {
+		c.logger.Warn().Err(err).Str("method", name).Msg("a chats call to the daemon failed")
+	}
+	return out, err
 }
 
-func (c *Client) RootProblem(ctx context.Context) string { return quiet[string](ctx, c, "RootProblem") }
+// RootProblem answers a failed call as the problem, so a host that cannot be
+// reached does not read as healthy.
+func (c *Client) RootProblem(ctx context.Context) string {
+	problem, err := quiet[string](ctx, c, "RootProblem")
+	if err != nil {
+		return err.Error()
+	}
+	return problem
+}
 
 func (c *Client) List(ctx context.Context) ([]chats.WorkspaceView, error) {
 	return invoke[none, []chats.WorkspaceView](ctx, c, "List", none{})
@@ -218,7 +237,8 @@ func (c *Client) Open(ctx context.Context, dir string) (chats.OpenResult, error)
 }
 
 func (c *Client) Presets(ctx context.Context) []agentws.Preset {
-	return quiet[[]agentws.Preset](ctx, c, "Presets")
+	presets, _ := quiet[[]agentws.Preset](ctx, c, "Presets")
+	return presets
 }
 
 func (c *Client) CreateWorkspace(ctx context.Context, req chats.WorkspaceEdit) (chats.WorkspaceView, error) {
@@ -239,7 +259,8 @@ func (c *Client) EditPaths(ctx context.Context, dir string) (chats.EditPaths, er
 }
 
 func (c *Client) MCPCatalogue(ctx context.Context) []chats.MCPCatalogueItem {
-	return quiet[[]chats.MCPCatalogueItem](ctx, c, "MCPCatalogue")
+	items, _ := quiet[[]chats.MCPCatalogueItem](ctx, c, "MCPCatalogue")
+	return items
 }
 
 func (c *Client) ImportMCPServers(ctx context.Context, raw string) ([]string, error) {
@@ -251,8 +272,13 @@ func (c *Client) RemoveMCPServer(ctx context.Context, id string) error {
 	return err
 }
 
+// SkillLibrary answers a failed call as the library's problem.
 func (c *Client) SkillLibrary(ctx context.Context) chats.SkillLibrary {
-	return quiet[chats.SkillLibrary](ctx, c, "SkillLibrary")
+	library, err := quiet[chats.SkillLibrary](ctx, c, "SkillLibrary")
+	if err != nil {
+		library.Problem = err.Error()
+	}
+	return library
 }
 
 func (c *Client) Sessions(ctx context.Context, dir string) ([]chats.SessionView, error) {

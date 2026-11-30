@@ -154,9 +154,11 @@ A server's chats reach the desktop through `DaemonService.ChatCall`, a second
 desktop-only RPC. It carries one `chats.Backend` method (a name and its JSON)
 to the chats the server's daemon hosts; `internal/hive/chats/chatwire` holds
 the one method table both ends read, and `daemonclient.Client.Chats` is the
-remote `Backend`. It has no MCP or CLI operation because it edits workspace
-grants and the MCP catalogue, which no agent may reach (ADR
-a-workspace-declares-its-own-authority).
+remote `Backend`. It edits workspace grants and the MCP catalogue, so no MCP
+tool or CLI command maps to it (ADR a-workspace-declares-its-own-authority).
+A process that runs as the user can still dial the socket, as it can edit
+the workspace files themselves; the socket's mode is the boundary (D6 of the
+daemon pipeline plan).
 
 `hive` (the CLI/TUI in `cmd/hive`) is the other program in the same
 repository. Both run on the hive engine under `internal/`. The CLI does

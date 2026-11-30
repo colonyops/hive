@@ -3,6 +3,7 @@
 package remote
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -21,11 +22,14 @@ func serverWorkspace(t *testing.T, backend chats.Backend, s Server, dir string) 
 	_, err := backend.CreateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: dir, Name: dir, Command: "claude" + agentws.PromptTail})
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		views, _ := backend.Sessions(t.Context(), dir)
+		// t.Context is done once cleanup runs.
+		ctx := context.WithoutCancel(t.Context())
+		views, err := backend.Sessions(ctx, dir)
+		assert.NoError(t, err)
 		for _, v := range views {
-			_ = backend.DeleteSession(t.Context(), v.ID)
+			assert.NoError(t, backend.DeleteSession(ctx, v.ID))
 		}
-		_ = backend.DeleteWorkspace(t.Context(), dir)
+		assert.NoError(t, backend.DeleteWorkspace(ctx, dir))
 		s.Shell(t, `rm -rf "$(dirname "$(find "$HOME/.config/hive" -path '*/`+dir+`/agent-workspace.yaml' | head -1)")"`)
 	})
 }
@@ -45,7 +49,7 @@ func TestChatCall_EditsAServerWorkspaceAndItsCatalogue(t *testing.T) {
 	added, err := backend.ImportMCPServers(t.Context(), `{"mcpServers": {"p9-paperless": {"command": "uvx", "args": ["paperless-mcp"]}}}`)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"p9-paperless"}, added)
-	t.Cleanup(func() { _ = backend.RemoveMCPServer(t.Context(), "p9-paperless") })
+	t.Cleanup(func() { _ = backend.RemoveMCPServer(context.WithoutCancel(t.Context()), "p9-paperless") })
 
 	_, err = backend.UpdateWorkspace(t.Context(), chats.WorkspaceEdit{
 		Dir: "p9-editor", Name: "Edited", Command: "claude" + agentws.PromptTail, MCPs: []string{"p9-paperless"},

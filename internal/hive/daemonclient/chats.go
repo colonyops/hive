@@ -19,7 +19,7 @@ var ErrChatCallUnsupported = errors.New("the daemon's hive is too old to show it
 // back as a *refusal.Error with its kind. It never retries: a call such as
 // StartSession may have run.
 func (c *Client) Chats() chats.Backend {
-	return chatwire.NewClient(func(ctx context.Context, method string, input []byte) ([]byte, error) {
+	return chatwire.NewClient(c.logger, func(ctx context.Context, method string, input []byte) ([]byte, error) {
 		resp, err := c.control.ChatCall(ctx, connect.NewRequest(&daemonv1.ChatCallRequest{Method: method, Input: input}))
 		if err != nil {
 			if connect.CodeOf(err) == connect.CodeUnimplemented {
