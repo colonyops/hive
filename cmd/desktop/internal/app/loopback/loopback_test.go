@@ -61,6 +61,6 @@ func TestBindFailureIsKept(t *testing.T) {
 	second := loopback.New("127.0.0.1", first.Port(), zerolog.Nop())
 	require.Error(t, second.Start(t.Context()))
 	assert.False(t, second.Running())
-	assert.Error(t, second.StartError())
-	assert.NoError(t, second.Stop(t.Context()), "Stop without a bind is a no-op")
+	require.Error(t, second.StartError())
+	require.NoError(t, second.Stop(t.Context()), "Stop without a bind is a no-op")
 }
