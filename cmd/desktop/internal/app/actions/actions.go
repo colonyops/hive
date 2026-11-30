@@ -71,7 +71,7 @@ type Action struct {
 	// "publish-message", or "clipboard".
 	Type string
 	// Icon is the glyph a status bar button shows, from the launcher set in
-	// cmd/desktop/internal/app/icons. Empty means the terminal glyph.
+	// internal/hive/pipeline/icons. Empty means the terminal glyph.
 	Icon string
 	// Targets are the surfaces this action is offered on: TargetItem,
 	// TargetSession, TargetWindow. Empty means TargetItem alone.

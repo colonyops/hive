@@ -13,8 +13,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/canonical"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/connector"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/canonical"
 )
 
 // SourceKind is the inbox source_kind an exec observation carries.

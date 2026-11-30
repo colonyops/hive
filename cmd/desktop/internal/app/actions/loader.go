@@ -10,9 +10,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/configmigrate"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/icons"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/slug"
+	"github.com/colonyops/hive/internal/hive/pipeline/configmigrate"
+	"github.com/colonyops/hive/internal/hive/pipeline/icons"
+	"github.com/colonyops/hive/internal/hive/pipeline/slug"
 )
 
 // Catalog is one parsed actions.yml: the actions the app runs on the user's

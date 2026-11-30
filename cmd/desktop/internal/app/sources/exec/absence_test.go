@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/canonical"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/canonical"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 func TestConfirmAbsence_ResolvesEveryDepartedItem(t *testing.T) {

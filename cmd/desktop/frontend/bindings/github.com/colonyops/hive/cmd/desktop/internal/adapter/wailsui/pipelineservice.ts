@@ -25,10 +25,10 @@ import * as app$0 from "../../app/models.js";
 import * as actions$0 from "../../app/actions/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as stores$0 from "../../app/data/stores/models.js";
+import * as dispatch$0 from "../../app/dispatch/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as dispatch$0 from "../../app/dispatch/models.js";
+import * as stores$0 from "../../../../../internal/hive/pipeline/store/stores/models.js";
 
 export function ActionRun(commandID: number): $CancellablePromise<dispatch$0.ActionRunView> {
     return $Call.ByID(4254816512, commandID);

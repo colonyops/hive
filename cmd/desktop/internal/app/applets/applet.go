@@ -15,7 +15,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/slug"
+	"github.com/colonyops/hive/internal/hive/pipeline/slug"
 )
 
 const (

@@ -12,13 +12,13 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/queries"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/stores"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/ingest"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/connector"
 	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
 	ghclient "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github/ghclient"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 	"github.com/colonyops/hive/internal/platform/credentials"
 )
 

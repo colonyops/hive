@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/slug"
+	"github.com/colonyops/hive/internal/hive/pipeline/slug"
 )
 
 var nonSlugRun = regexp.MustCompile(`[^a-z0-9]+`)

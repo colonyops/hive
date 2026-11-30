@@ -8,10 +8,10 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/queries"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/stores"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/github/feed"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
 
 // MockFlowID, MockSourceNodeID, and MockFeedNodeID identify the fixture graph

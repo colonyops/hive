@@ -14,7 +14,7 @@ import (
 
 	"github.com/colonyops/hive/cmd/desktop/internal/adapter/httpapi"
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 )
 
 // What this adapter still serves is the Wails frontend's terminal control

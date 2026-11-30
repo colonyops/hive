@@ -7,7 +7,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/procstats"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 )
 
 // TelemetryRuntime reports which exporters this process started. Running means

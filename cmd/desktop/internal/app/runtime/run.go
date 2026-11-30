@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // message is one message in flight through the graph: the wire message plus

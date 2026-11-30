@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // maxConsoleLines caps how many console lines one dry run collects, across

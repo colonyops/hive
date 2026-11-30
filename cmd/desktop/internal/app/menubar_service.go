@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/stores"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/events"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
 
 type MenuBarService struct {

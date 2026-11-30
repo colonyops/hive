@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
-import type { Event as ActivityEvent } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/activity/models'
+import type { Event as ActivityEvent } from '../../../bindings/github.com/colonyops/hive/internal/hive/pipeline/activity/models'
 
 const markSeen = vi.fn()
 const reload = vi.fn()

@@ -14,9 +14,9 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	_ "modernc.org/sqlite"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/queries"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/stores"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
 
 // actionSmokePath is intentionally available only in the dedicated Docker e2e

@@ -74,8 +74,8 @@ Hive.app.
   `desktop-ui-audit` skill, never by clicking or by swapping a hand-built
   binary. Assets are `//go:embed`ded, so a frontend edit needs a re-run of
   `serve`; `desktop:dev` is the Vite HMR loop.
-- **Never edit generated files** — `frontend/bindings/`, `data/queries/models.go`,
-  `data/queries/*.sql.go`, `*_enum.go`.
+- **Never edit generated files** — `frontend/bindings/`, `internal/hive/pipeline/store/queries/models.go`,
+  `internal/hive/pipeline/store/queries/*.sql.go`, `*_enum.go`.
 - **Never add `init()`.** `gochecknoinits` is on; use package-variable
   initialization (`var _ = registerEvents()`).
 - **Never put flow-node execution in the frontend.** Execution is Go's
@@ -97,7 +97,7 @@ Hive.app.
 
 - **The core publishes typed payloads; the Wails boundary degrades them to
   wake-up signals.** On receipt the frontend re-reads the service. Adding an
-  event is three things: a payload type in `app/events/events.go`, a publish
+  event is three things: a payload type in `internal/hive/pipeline/events/events.go`, a publish
   from the core, and a subscriber in `wailsui/events.go`.
 - **`inbox:updated` is the feed's signal, not `log:appended`.** A log row may
   route nowhere; `inbox:updated` fires after the engine commits, which is when
@@ -228,7 +228,7 @@ given its summary. The release gate refuses a version with no entry
 ## Settings and environment
 
 The canonical shape is the `settings.Settings` struct
-(`cmd/desktop/internal/app/settings/settings.go`): `yaml:` tags for keys, doc comments for
+(`internal/hive/pipeline/settings/settings.go`): `yaml:` tags for keys, doc comments for
 meaning, `DefaultSettings()` for what ships, `env:` tags for the
 `HIVE_DESKTOP_*` overrides. It is the only complete list — do not copy it.
 

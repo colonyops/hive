@@ -17,9 +17,9 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/queries"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/stores"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
 
 // stateResetPath restores a mock-mode server instance to its post-startup

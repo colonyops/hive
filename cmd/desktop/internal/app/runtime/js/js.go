@@ -26,8 +26,8 @@ import (
 	"github.com/dop251/goja"
 	"github.com/dop251/goja/parser"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // Name is the language this runtime registers under.

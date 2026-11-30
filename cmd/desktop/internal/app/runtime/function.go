@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // functionProcessor is a function node: user-authored script, evaluated once

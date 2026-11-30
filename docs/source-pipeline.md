@@ -53,7 +53,7 @@ rewriting the item or repeating an action.
 ## Storage and retention
 
 The pipeline uses its own SQLite database, `desktop-pipeline.db`, opened by
-`cmd/desktop/internal/app/data`. It is separate from `hive.db` so
+`internal/hive/pipeline/store`. It is separate from `hive.db` so
 pipeline polling and desktop interactions do not compete with CLI/TUI writes.
 All timestamps stored by this database are Unix milliseconds.
 
@@ -338,8 +338,8 @@ Remaining work is intentionally outside this pipeline’s persistence model:
 
 | Concern | Path |
 | --- | --- |
-| Pipeline database and retention | `cmd/desktop/internal/app/data/` |
-| Ingestion and source classification | `cmd/desktop/internal/app/ingest/producer.go`, `cmd/desktop/internal/app/sources/github/classify.go`, `cmd/desktop/internal/app/sources/canonical/` (the shared user-shaped-payload contract), `cmd/desktop/internal/app/sources/webhook/`, `cmd/desktop/internal/app/sources/exec/` |
+| Pipeline database and retention | `internal/hive/pipeline/store/` |
+| Ingestion and source classification | `cmd/desktop/internal/app/ingest/producer.go`, `cmd/desktop/internal/app/sources/github/classify.go`, `internal/hive/pipeline/sources/canonical/` (the shared user-shaped-payload contract), `cmd/desktop/internal/app/sources/webhook/`, `cmd/desktop/internal/app/sources/exec/` |
 | Flow schema and loader | `cmd/desktop/internal/app/flow/` |
 | Output-command dispatch and executors | `cmd/desktop/internal/app/dispatch/` |
 | Inbox orchestration | `cmd/desktop/internal/app/inbox_service.go` |

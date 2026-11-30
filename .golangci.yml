@@ -271,7 +271,7 @@ linters:
             cancellation and HTTP deadlines impossible.
         - pattern: ^emit[A-Z]\w*$
           msg: >-
-            Rule 5: the core publishes a typed payload to app/events. Wake-up
+            Rule 5: the core publishes a typed payload to pipeline/events. Wake-up
             degradation belongs to the wailsui adapter subscriber.
     gocritic:
       enabled-checks:
@@ -298,10 +298,10 @@ linters:
     generated: lax
     rules:
       # The linters Hive Desktop adopted beyond the shared set apply to the
-      # desktop program and to the drivers that moved out of it into
-      # internal/platform. The CLI and the other shared packages keep the set
-      # they were written against.
-      - path-except: (^|/)(cmd/desktop|internal/platform/(tmux/(control|bin)|execenv|credentials|secrets|observe))/
+      # desktop program and to the code that moved out of it into
+      # internal/platform and internal/hive/pipeline. The CLI and the other
+      # shared packages keep the set they were written against.
+      - path-except: (^|/)(cmd/desktop|internal/hive/pipeline|internal/platform/(tmux/(control|bin)|execenv|credentials|secrets|observe))/
         linters: [containedctx, contextcheck, forbidigo, forcetypeassert, interfacebloat, modernize, noctx, sqlclosecheck, usetesting]
       # forbidigo has no per-rule path filter, so the scope of its rules is
       # carved here. The adapter and package main are where application.Get,

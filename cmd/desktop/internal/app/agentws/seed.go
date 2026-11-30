@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/configmigrate"
+	"github.com/colonyops/hive/internal/hive/pipeline/configmigrate"
 )
 
 const defaultMCPsYAML = `version: 1

@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/events"
 	drivesvc "github.com/colonyops/hive/internal/hive/drive"
+	"github.com/colonyops/hive/internal/hive/pipeline/events"
 )
 
 type documentView struct {

@@ -12,7 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/configmigrate"
+	"github.com/colonyops/hive/internal/hive/pipeline/configmigrate"
 )
 
 // LoadFlow parses and validates a single flows/*.yaml file. The flow's id is

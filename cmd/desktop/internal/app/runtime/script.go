@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // ScriptRuntime is a driven port: one language a function node can be written

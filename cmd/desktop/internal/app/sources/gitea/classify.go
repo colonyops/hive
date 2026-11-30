@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // terminalState reports whether a state ends an item's lifecycle. Gitea reports

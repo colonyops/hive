@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/ingest"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
 	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 )
 
 // SettingsService owns settings.yaml: reading the resolved values, validating

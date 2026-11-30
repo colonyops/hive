@@ -13,7 +13,7 @@ individual choices; this document describes the shape everything fits into.
 > the `app`/`adapter` split (`cmd/desktop/internal/app/` is the core,
 > `cmd/desktop/internal/adapter/wailsui/` holds every Wails service, `cmd/desktop/*.go` is
 > `main()` plus build info), the `app.App` facade with one service per
-> domain, `app.Error` with its `Kind` vocabulary, the typed `app/events` bus,
+> domain, `app.Error` with its `Kind` vocabulary, the typed `pipeline/events` bus,
 > and `context.Context` first on every core method.
 >
 > Several of those are enforced rather than reviewed: `depguard` fails a core
@@ -143,7 +143,7 @@ Domain-Driven Design, (Go) an idiom specific to the language.
 | --- | --- | --- |
 | **Ports & Adapters** / Hexagonal | the `app` ↔ `adapter` boundary | Driven ports (core → outside) get an interface defined in `app`. Driving ports (outside → core) get **no interface** — adapters depend on concrete types. See [the Go amendment](#the-go-amendment-to-hexagonal). |
 | **Facade** (GoF) — as Application Service | `app.App` | One entry point aggregating per-domain services, so a caller never cherry-picks raw dependencies. Mirrors the CLI's `cmd/hive/internal/app/app.go`: *"App is the central entry point for all hive operations."* |
-| **Store** (Repository, PoEAA) | `app/data/stores`, one type per persisted **aggregate root** | One aggregate's persistence behind hand-written domain types; it publishes nothing and knows nothing about `app.Error`. The placement rules and the transaction contract are in [Stores and services](#stores-and-services). |
+| **Store** (Repository, PoEAA) | `pipeline/store/stores`, one type per persisted **aggregate root** | One aggregate's persistence behind hand-written domain types; it publishes nothing and knows nothing about `app.Error`. The placement rules and the transaction contract are in [Stores and services](#stores-and-services). |
 | **Adapter** (GoF) | `wailsui`, `httpapi`, `mcpsrv` | A bound method builds a request and calls a service. More than ~5 lines of logic means it belongs in `app`. Transport vocabulary — status codes, exit codes, wire encodings — stops here. |
 | **Error chain** (httpkit `errchain`) | every HTTP surface: `httpapi`, devserver control | Handlers are `func(w, r) error` behind one `internal/web/mid.Errors` middleware that maps error types to responses exactly once — no handler writes a status inline. Input enters only through `internal/web/extractors` (`Body` decode + the struct's criterio `Validate`). Per-resource `ctrl_*.go` files, routes registered in one place. See ADR http-handler-conventions. |
 | **Operation catalog** | `internal/ops`, `mcpsrv`, `cmd/hive/internal/opscli` | An operation is one `ops.Spec[In]` in `internal/ops/<toolset>`: a noun-first name, owner, effect, toolset, typed input, typed constraints and guidance. `mcpsrv` mounts each spec with `mcpops.Mount` and a thin handler into `App`, which may supply the output type; `opscli` builds a CLI command from the same spec: below a namespace, each word of the resource a nested group, then the verb (`diff_review.put` is `hive dt diff review put`; ADR generated-cli-commands-nest-each-word-of-an-operation-s-resource-as-a-group-below-a-namespace). Input schemas are *inferred from the spec's input type*, never hand-written, so a tool cannot advertise a field its handler does not accept. Tests fail when a spec is missing from `catalog.All()`, when a server does not serve exactly its catalog tools, and when an op has no command (ADR every-operation-is-declared-once-as-a-spec-in-internal-ops-and-each-surface-is-built-from-it). An *engine* operation (`Owner: ops.OwnerEngine`) has its handler in `internal/hive/engineops` instead: the desktop mounts that table, and the CLI runs it in-process with no desktop, or on a server's daemon, which serves the same table over MCP at `/mcp` beside its Connect services (ADR the-daemon-serves-engine-operations-over-mcp-on-its-socket-and-hello-carries-the-catalog-version), below the `hc`, `msg`, `todo`, `drive` or `session` group a table in `cmd/hive` maps its resource to (`task_comment.create` is `hive hc comment create`; ADR engine-operations-run-from-one-handler-table-that-the-desktop-mounts-and-the-hive-cli-calls-in-process). A store type whose `jsonschema` tags were written for the OpenAPI reflector cannot be a tool's input or output type: the SDK's inferrer rejects a `WORD=`-prefixed tag, and `json.RawMessage` infers as an array. Declare an adapter-local type and convert at the seam. Three contracts hold across the whole surface, because an agent has no UI to disambiguate from: an id that resolves to nothing is `not_found` and never an empty collection; a mutation's answer is never a constant, so a caller can tell it happened; and a field whose size the *source* decides — an item payload, an event detail, a dry run's messages — is behind a `detail` argument that defaults to omitting it, with the level echoed on the answer. See ADR mcp-replaces-the-agent-facing-http-api. |
@@ -281,6 +281,7 @@ needs no lint edit:
 | Operations | `internal/ops/` | The operation catalog: one spec per operation, grouped by toolset, plus the MCP binder `mcpops` | `pkg/`, `domain/`, `platform/observe`, other `ops/*` | `ops-is-a-contract` |
 | Web | `internal/web/` | Shared HTTP plumbing every program's HTTP surface uses: the error wire shape, `mid/` middleware, `extractors/` input decoding | everything except `hive/` and `store/` | `web-is-plumbing` |
 | Engine | `internal/hive/` | One subpackage per application service (`drive` owns the document tree under the context root), the event bus, and `hive.Engine`, which composes them | everything above | |
+| Pipeline | `internal/hive/pipeline/` | The inbox pipeline's own module: `desktop-pipeline.db` (`store/`), `settings.yaml` (`settings/`), the pipeline bus and the leaves the connectors share. It keeps its own store and settings, so `store-is-persistence` and `config-is-data` do not apply to it, and the desktop may import it | everything the engine may import | |
 | Engine consumers | `internal/hive/sessionapi`, `daemon`, `daemon/daemonpath`, `daemonclient`, `servers`, `hivetest` | Code both programs share that runs on a whole `hive.Engine`: the session API over the engine or over RPC, the hive daemon that serves it, the socket and lock paths a client finds it by, the fleet of the local session API and each remote server, and the engine test fakes | everything above, including the engine root | |
 | Programs | `cmd/hive/internal/`, `cmd/desktop/internal/`, `cmd/drive-server/internal/` | Input, rendering, program-only features, program-only config | any shared layer except the stores, their own tree | `core`, `programs-use-services`, `cli-no-desktop-deps`, `desktop-no-cli-deps`, `drive-server-no-program-deps` |
 
@@ -402,7 +403,6 @@ cmd/desktop/internal/
     errors.go                     # Error{Kind, Msg, Err}; Kind enum
     inbox_service.go              # item queries, triage, action-item decoding
                                   #   over store/ — no separate inbox/ package
-    events/                       # typed bus
     flow/                         # flow YAML: parse, validate, save, watch, layout
       docs/                       # per-node-type markdown — read by the node drawer
                                   #   AND by an LLM (ADR go-owned-llm-prompts)
@@ -423,21 +423,10 @@ cmd/desktop/internal/
                                   #   plus the fixed-pitch subset, one cached
                                   #   pass (ADRs terminal-typography-is-configurable,
                                   #   the-app-s-faces-are-picked-from-installed-fonts-not-from-a-bundled-set)
-    icons/                        # curated feed glyph set — a leaf, shared by
-                                  #   flow's feed node and the webhook connector
     sources/                      # connector registry
       registry.go                 #   the map of descriptors, in one file
       connector/                  #   the vocabulary — a leaf, so a connector can
                                   #   name it without importing the registry back
-      sourcehttp/                 #   the HTTP toolkit every source client is
-                                  #   built over — a lighter leaf (ADR source-http-toolkit)
-      itemtext/                   #   branch names and launch prompts derived from
-                                  #   an item — a leaf, so every forge connector
-                                  #   shares one convention without importing
-                                  #   another connector
-      bindingstore/               #   the ref-keyed JSON file a self-hosted
-                                  #   connector binds its non-secret host/project
-                                  #   half into at connect time — a leaf
       github/                     #   Descriptor + Config + Factory
         feed/                     #   fetch layer: per-account response cache,
                                   #   conditional requests, rate-limit cooldown
@@ -454,9 +443,6 @@ cmd/desktop/internal/
     actions/                      # actions.yml catalog, editable model
       docs/                       # per-action-type markdown
     applets/                      # applet.yaml, catalog, built-ins, the window.hive script
-    dirwatch/                     # the debounced directory watcher behind actions,
-                                  #   flows, and agentws hot-reload
-    configmigrate/                # versioned migrations for settings.yaml, flows, actions.yml
     prompts/                      # Go-owned LLM prompt templates + registry (ADR go-owned-llm-prompts)
       templates/                 #   .tmpl files the registry renders
     mcpcatalog/                   # the shipped MCP server catalogue: Descriptor +
@@ -484,8 +470,6 @@ cmd/desktop/internal/
     ptyterm/                      # ephemeral terminals: a PTY and the process on
                                   #   the far end, id-keyed, dying with the app —
                                   #   what the pop-up runs on (ADR ephemeral-popup-terminals)
-    jobs/  activity/              # domain types, enums, and consumer-defined
-                                  #   Recorder ports; persistence lives in data/stores
     perf/                         # UI performance spans -> a size-capped JSONL
                                   #   file; development-gated, no aggregation
                                   #   and no dependencies (ADR ui-performance-spans-are-recorded-to-jsonl).
@@ -497,11 +481,6 @@ cmd/desktop/internal/
                                   #   /metrics scrape; the only package that
                                   #   imports either telemetry SDK and owns their
                                   #   process-wide lifecycle
-    settings/                     # settings.yaml, paths, bootstrap pointer file
-    data/                         # persistence boundary; no adapter import
-      models/                     # hand-written domain types; no database import
-      queries/                    # sqlc output, DB handle, migrations; no app import
-      stores/                     # aggregate persistence; no app errors or events
 
   adapter/                        # driving adapters, all in-process
     wailsui/                      # Wails service structs; the only Wails imports
@@ -597,6 +576,23 @@ internal/                         # the hive engine both programs run on (see
                                   #   bus, the engine, the KV sweep; Close unwinds
     events/                       #   the domain event bus
     session/  status/  hc/        #   one subpackage per application service
+    pipeline/                     #   the inbox pipeline's own module, moving out
+                                  #   of the desktop app in phases (D9 of the
+                                  #   inbox-in-the-daemon plan)
+      store/                      #     desktop-pipeline.db: models/ (domain
+                                  #     types, no database import), queries/
+                                  #     (sqlc output, DB handle, migrations),
+                                  #     stores/ (aggregate persistence)
+      settings/  configmigrate/   #     settings.yaml, paths, bootstrap pointer
+                                  #     file; versioned config migrations
+      events/                     #     the pipeline's typed bus
+      jobs/  activity/            #     domain types, enums, Recorder ports
+      sources/                    #     leaves every connector shares:
+                                  #     sourcehttp/ (ADR source-http-toolkit),
+                                  #     itemtext/, canonical/, bindingstore/
+      icons/  slug/  sourcemark/  #     feed glyphs, slugs, webhook image marks
+      dirwatch/                   #     the debounced directory watcher behind
+                                  #     actions, flows and agentws hot-reload
     messaging/  drive/            #   drive: the document tree under the context root
     todo/  gitstatus/  doctor/
   releasenotes/                   # release tooling, outside the layers: the
@@ -824,7 +820,7 @@ work on one database never commits or rolls back writes on the other. (ADR
 
 ### Events
 
-The core publishes **payload-carrying typed events** to `app/events`.
+The core publishes **payload-carrying typed events** to `pipeline/events`.
 Subscribers declare a delivery policy: coalesce-and-drop for a GUI that only
 needs the latest state, buffered/blocking for a consumer that must see every
 message.
@@ -947,7 +943,7 @@ drop the key.
 
 A source node's image mark (ADR webhook-source-image-marks) is the same asset shape with the
 reference in a different place. Its normalized PNG is app-local state
-(`cmd/desktop/internal/app/sourcemark`), keyed by **content hash** rather than by id because
+(`internal/hive/pipeline/sourcemark`), keyed by **content hash** rather than by id because
 it is uploaded before the graph save that records it; the node's
 `image:` config carries that hash and round-trips through the editor like any
 other node field, so — unlike the profile avatar — it needs no preserve-on-save
@@ -976,7 +972,7 @@ newer build wrote still starts this build and its updater
 
 `settings.yaml`, `flows/*.yaml`, and `actions.yml` each carry a top-level
 `version:` and are migrated forward in place at startup by
-`cmd/desktop/internal/app/configmigrate` (ADR yaml-config-migration) — a per-file, integer-versioned runner
+`internal/hive/pipeline/configmigrate` (ADR yaml-config-migration) — a per-file, integer-versioned runner
 distinct from the SQLite schema migrations (`internal/store/migrate`)
 that track applied versions in a table.
 
@@ -1316,7 +1312,7 @@ is itself built over `appkit/httpclient`. Nothing constructs a bespoke
   unauthorized onto re-auth, and a provider pauses fetching on rate limited. A
   connector that classifies into these three gets both behaviours without the
   app learning its name. It lives here rather than in `sources/connector`
-  because `connector` reaches `app/data` and would drag the SQLite driver
+  because `connector` reaches `pipeline/store` and would drag the SQLite driver
   into every client package.
 - **Status and rate-limit mapping** — `Errors.Status` maps a response onto the
   taxonomy, with a provider-supplied hook for APIs that overload 403.
@@ -3213,7 +3209,9 @@ match existing `schema_migrations` rows. Once a migration appears in a
 release, its filename and contents are immutable; later migrations append
 contiguous versions above it. `scripts/check-migration-order.sh` compares
 the tree with the latest reachable `v*` release tag, and both the normal
-quality gate and the release CLI run it.
+quality gate and the release CLI run it. A migration directory can move: the
+caller then passes the released directory as the second argument, and the
+script compares against it until a release tags the new path.
 
 ## Open questions
 

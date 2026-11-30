@@ -10,7 +10,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/configmigrate"
+	"github.com/colonyops/hive/internal/hive/pipeline/configmigrate"
 )
 
 // LoadWorkspace reads and validates one agent-workspace.yaml. Dir is set from

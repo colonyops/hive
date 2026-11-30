@@ -11,7 +11,7 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/queries"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 )
 
 type retentionStore struct {

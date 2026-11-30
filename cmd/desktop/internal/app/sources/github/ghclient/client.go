@@ -25,7 +25,7 @@ import (
 	"github.com/hay-kot/appkit/httpclient"
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/sourcehttp"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/sourcehttp"
 )
 
 const (

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // KVReader provides durable node-scoped reads. Callers pass one

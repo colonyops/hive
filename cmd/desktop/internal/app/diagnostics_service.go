@@ -15,7 +15,7 @@ import (
 	"github.com/colonyops/hive/cmd/desktop/internal/app/diagnostics"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/prompts"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/report"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 )
 
 type DiagnosticsService struct {

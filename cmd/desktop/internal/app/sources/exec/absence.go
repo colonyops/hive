@@ -3,8 +3,8 @@ package exec
 import (
 	"context"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/canonical"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/canonical"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // absence resolves every item that left the snapshot. A successful run's stdout

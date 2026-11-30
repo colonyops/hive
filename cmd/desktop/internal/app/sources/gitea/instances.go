@@ -1,7 +1,7 @@
 package gitea
 
 import (
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/bindingstore"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/bindingstore"
 )
 
 // InstanceStore persists each connected account's non-secret binding — the

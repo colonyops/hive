@@ -8,7 +8,7 @@ import (
 	"github.com/colonyops/hive/pkg/tmpl"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // DefaultItemKind is the kind an item carries when its payload declares

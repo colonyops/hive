@@ -6,8 +6,8 @@ import (
 	"sort"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/stores"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
 
 // actionUsage answers "is anything still using this action?" by joining the

@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/stores"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
 
 // InboxService owns the durable inbox as a *reader and triager* sees it: the

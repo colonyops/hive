@@ -1,7 +1,7 @@
 package posthog
 
 import (
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/bindingstore"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/bindingstore"
 )
 
 // ProjectStore persists each connected project's non-secret binding — host URL

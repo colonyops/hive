@@ -7,7 +7,7 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/events"
 )
 
 // eventWait bounds how long a test waits for an event a service is expected
