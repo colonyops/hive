@@ -444,8 +444,9 @@ onUnmounted(() => {
             <component :is="option.value === 'board' ? IconKanban : IconList" class="size-3.5" aria-hidden="true" />
           </template>
         </SegmentedControl>
-        <!-- contents: the filters share the header's one gap with the controls around them. -->
-        <div class="contents" data-testid="tasks-filters">
+        <!-- gap-2.5 is the header's own gap, so the spacing stays even. min-w-max
+             keeps the row whole when narrow; the header scrolls instead. -->
+        <div class="flex min-w-max flex-1 items-center gap-2.5" data-testid="tasks-filters">
           <TaskViewSwitcher :menus="viewMenus" />
           <TaskQueryInput
             v-model="query"
