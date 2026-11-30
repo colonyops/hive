@@ -4,8 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/colonyops/hive/internal/platform/promptfile"
 	"github.com/rs/zerolog"
+
+	"github.com/colonyops/hive/internal/platform/promptfile"
 )
 
 type sessionAgentWindows interface {

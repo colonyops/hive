@@ -178,7 +178,7 @@ func Subscribe(ctx context.Context, bus *events.Bus, onTrayStale func()) (cancel
 		// message, so every one gets a slot in the queue rather than risking
 		// a coalesced drop. InApp is the only one this adapter acts on here —
 		// an OS banner already went out through the notifier port itself by
-		// the time this publishes (see app.go's observedNotifier).
+		// the time this publishes (see observedNotifier in internal/hive/pipeline).
 		events.Subscribe(ctx, bus, "wailsui.notification", events.Buffer(32), func(_ context.Context, e events.NotificationRaised) {
 			if !e.InApp {
 				return

@@ -1,8 +1,4 @@
-// Package pipelinelock keeps one pipeline owner per data directory. The owner
-// is the only process that polls sources, runs the flow engine, dispatches
-// output commands and recovers interrupted ones; any other process on the same
-// directory only reads (ADR the-pipeline-has-one-owner-per-data-directory).
-package pipelinelock
+package pipeline
 
 import (
 	"context"
@@ -16,8 +12,8 @@ import (
 	"github.com/colonyops/hive/pkg/flock"
 )
 
-// FileName is the lock file inside the desktop state directory.
-const FileName = "pipeline.lock"
+// LockFileName is the lock file inside the desktop state directory.
+const LockFileName = "pipeline.lock"
 
 // HeldError reports that another process owns the pipeline. PID is 0 when the
 // owner's pid could not be read.
@@ -37,21 +33,21 @@ type Lock struct {
 	unlock func() error
 }
 
-// Path returns the lock file path inside dir.
-func Path(dir string) string {
-	return filepath.Join(dir, FileName)
+// LockPath returns the lock file path inside dir.
+func LockPath(dir string) string {
+	return filepath.Join(dir, LockFileName)
 }
 
-// Acquire takes the pipeline lock for dir without waiting. It returns a
+// AcquireLock takes the pipeline lock for dir without waiting. It returns a
 // *HeldError when another process holds it. The lock ends with Release or when
 // the process exits, so a crashed owner never strands it.
-func Acquire(ctx context.Context, dir string) (*Lock, error) {
+func AcquireLock(ctx context.Context, dir string) (*Lock, error) {
 	return take(ctx, dir, false)
 }
 
-// Wait blocks until the pipeline lock for dir is free and takes it, or returns
+// WaitLock blocks until the pipeline lock for dir is free and takes it, or returns
 // ctx's error.
-func Wait(ctx context.Context, dir string) (*Lock, error) {
+func WaitLock(ctx context.Context, dir string) (*Lock, error) {
 	return take(ctx, dir, true)
 }
 
@@ -59,7 +55,7 @@ func take(ctx context.Context, dir string, wait bool) (*Lock, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create pipeline lock directory: %w", err)
 	}
-	path := Path(dir)
+	path := LockPath(dir)
 	unlock, err := flock.Lock(ctx, path, wait)
 	if errors.Is(err, flock.ErrLocked) {
 		return nil, &HeldError{PID: readPID(path)}

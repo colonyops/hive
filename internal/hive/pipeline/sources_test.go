@@ -1,4 +1,4 @@
-package app
+package pipeline
 
 import (
 	"fmt"
@@ -64,7 +64,7 @@ func testGiteaFetchers(t *testing.T) *gitea.Fetchers {
 func TestFactoriesCoverEveryDescriptor(t *testing.T) {
 	t.Parallel()
 
-	factories := sourceFactories(testFetchers(), testGrafanaFetchers(t), testPostHogFetchers(t), testGiteaFetchers(t), rss.NewFetchers(zerolog.Nop()), execenv.NewResolver(execenv.Options{}))
+	factories := sourceFactories(Fetchers{GitHub: testFetchers(), Grafana: testGrafanaFetchers(t), PostHog: testPostHogFetchers(t), Gitea: testGiteaFetchers(t), RSS: rss.NewFetchers(zerolog.Nop())}, execenv.NewResolver(execenv.Options{}))
 
 	for _, connectorType := range sources.Types() {
 		factory, ok := factories[connectorType]
@@ -86,7 +86,7 @@ func TestFactoriesCoverEveryDescriptor(t *testing.T) {
 func TestFactoriesMatchDescribedCapabilities(t *testing.T) {
 	t.Parallel()
 
-	factories := sourceFactories(testFetchers(), testGrafanaFetchers(t), testPostHogFetchers(t), testGiteaFetchers(t), rss.NewFetchers(zerolog.Nop()), execenv.NewResolver(execenv.Options{}))
+	factories := sourceFactories(Fetchers{GitHub: testFetchers(), Grafana: testGrafanaFetchers(t), PostHog: testPostHogFetchers(t), Gitea: testGiteaFetchers(t), RSS: rss.NewFetchers(zerolog.Nop())}, execenv.NewResolver(execenv.Options{}))
 
 	for _, connectorType := range sources.Types() {
 		descriptor, _ := sources.Lookup(connectorType)
@@ -135,7 +135,7 @@ func TestFactoriesMatchDescribedCapabilities(t *testing.T) {
 func TestPullFactoriesCarryTheConfiguredInterval(t *testing.T) {
 	t.Parallel()
 
-	factories := sourceFactories(testFetchers(), testGrafanaFetchers(t), testPostHogFetchers(t), testGiteaFetchers(t), rss.NewFetchers(zerolog.Nop()), execenv.NewResolver(execenv.Options{}))
+	factories := sourceFactories(Fetchers{GitHub: testFetchers(), Grafana: testGrafanaFetchers(t), PostHog: testPostHogFetchers(t), Gitea: testGiteaFetchers(t), RSS: rss.NewFetchers(zerolog.Nop())}, execenv.NewResolver(execenv.Options{}))
 	const floor = 90 * time.Minute
 
 	for _, connectorType := range sources.Types() {
@@ -165,7 +165,7 @@ func TestPullFactoriesCarryTheConfiguredInterval(t *testing.T) {
 func TestGithubFactoryIsAbsentWithoutAFetcher(t *testing.T) {
 	t.Parallel()
 
-	factories := sourceFactories(nil, nil, nil, nil, nil, execenv.NewResolver(execenv.Options{}))
+	factories := sourceFactories(Fetchers{}, execenv.NewResolver(execenv.Options{}))
 
 	_, ok := factories[ghsource.Descriptor.Type]
 	assert.False(t, ok, "the GitHub connector is wired without a fetcher to construct it over")
