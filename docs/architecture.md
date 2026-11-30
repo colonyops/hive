@@ -157,8 +157,8 @@ the one method table both ends read, and `daemonclient.Client.Chats` is the
 remote `Backend`. It edits workspace grants and the MCP catalogue, so no MCP
 tool or CLI command maps to it (ADR a-workspace-declares-its-own-authority).
 A process that runs as the user can still dial the socket, as it can edit
-the workspace files themselves; the socket's mode is the boundary (D6 of the
-daemon pipeline plan).
+the workspace files themselves; the socket's mode is the boundary (ADR
+hive-desktop-reaches-a-server-s-chats-through-one-desktop-only-chatcall-rpc).
 
 `hive` (the CLI/TUI in `cmd/hive`) is the other program in the same
 repository. Both run on the hive engine under `internal/`. The CLI does
