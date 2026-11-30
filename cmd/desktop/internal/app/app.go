@@ -195,6 +195,12 @@ type App struct {
 	// app last asked. With the lock held elsewhere, it makes this app the
 	// daemon's client.
 	daemonPipeline atomic.Bool
+	// notifier and notifyGate show the notifications the daemon's pipeline
+	// renders, while this app is its client.
+	notifier   dispatch.SystemNotifier
+	notifyGate dispatch.NotificationGate
+	// background joins the goroutines Start runs until Close.
+	background sync.WaitGroup
 	// A config reload swaps in a new fleet, so load it on each use.
 	hiveServers atomic.Pointer[servers.Fleet]
 	// hiveVersion is this build's version, which a server version error names.
@@ -285,6 +291,8 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		settings:      cfg.Settings,
 		settingsStore: cfg.SettingsStore,
 		paths:         cfg.Paths,
+		notifier:      cfg.Notifier,
+		notifyGate:    cfg.Gate,
 		ctx:           runCtx,
 		cancel:        cancel,
 	}
@@ -588,6 +596,7 @@ func (a *App) Start(ctx context.Context) error {
 	if err := a.pipeline.Start(ctx); err != nil {
 		return err
 	}
+	a.startPipelineRelay()
 	if a.webhook != nil {
 		a.webhook.PauseIngest(a.pipelineRefusal)
 		// Only the owner persists a port it was allocated: a reader writing its
@@ -693,6 +702,7 @@ func (a *App) HiveConn() *sql.DB {
 // tolerates it or a plugs release makes signal registration optional.
 func (a *App) Close() error {
 	a.cancel()
+	a.background.Wait()
 
 	if a.Applets != nil {
 		a.Applets.Stop()

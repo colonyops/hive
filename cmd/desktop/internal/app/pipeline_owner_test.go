@@ -1,8 +1,12 @@
 package app
 
 import (
+	"context"
+	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
@@ -13,6 +17,9 @@ import (
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	"github.com/colonyops/hive/internal/hive/hivetest"
 	"github.com/colonyops/hive/internal/hive/pipeline"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
+	"github.com/colonyops/hive/internal/hive/pipeline/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 	"github.com/colonyops/hive/internal/platform/desktopendpoint"
 )
@@ -21,17 +28,35 @@ import (
 // the way New does, and claims the pipeline on the daemon's state dir.
 func claimBeside(t *testing.T, flag bool) *App {
 	t.Helper()
+	a, _ := claimBesideIn(t, flag)
+	return a
+}
+
+// claimBesideIn is claimBeside that also answers the daemon's desktop config
+// dir.
+func claimBesideIn(t *testing.T, flag bool) (*App, string) {
+	t.Helper()
 	hostPipeline := daemontest.HostPipeline(t)
-	var stateDir string
+	var stateDir, configDir string
 	socket := daemontest.Socket(t, hivetest.Mux{}, func(o *daemon.Options) {
 		hostPipeline(o)
 		o.Config.Experimental.Daemon = flag
 		stateDir = filepath.Join(o.Config.DataDir, "desktop")
+		configDir = o.PipelineEnv(settings.EnvConfigDir)
 	})
+	ctx, cancel := context.WithCancel(t.Context())
 	a := &App{
 		logger:     zerolog.Nop(),
+		ctx:        ctx,
+		cancel:     cancel,
+		Events:     events.New(zerolog.Nop()),
 		hiveDaemon: daemonclient.New(daemonclient.Options{Dialer: daemonclient.UnixDialer(socket), Logger: zerolog.Nop()}),
 	}
+	t.Cleanup(func() {
+		cancel()
+		a.background.Wait()
+		a.Events.Close()
+	})
 	a.joinDaemonPipeline(t.Context())
 
 	db, err := queries.Open(t.Context(), stateDir, queries.DefaultOpenOptions())
@@ -42,7 +67,7 @@ func claimBeside(t *testing.T, flag bool) *App {
 		_ = db.Close()
 		_ = a.ownership.Release()
 	})
-	return a
+	return a, configDir
 }
 
 func TestDesktopBecomesTheClientOfADaemonThatHostsThePipeline(t *testing.T) {
@@ -71,4 +96,80 @@ func TestMockModesNeverAskTheDaemon(t *testing.T) {
 	})}
 	a.joinDaemonPipeline(t.Context())
 	assert.False(t, a.daemonPipeline.Load())
+}
+
+func TestClientRelaysTheDaemonPipelineEvents(t *testing.T) {
+	t.Parallel()
+	a, configDir := claimBesideIn(t, true)
+	got := make(chan events.ActionsUpdated, 8)
+	events.Subscribe(a.ctx, a.Events, "test", events.Buffer(8), func(_ context.Context, e events.ActionsUpdated) { got <- e })
+	a.startPipelineRelay()
+
+	path := filepath.Join(configDir, "actions.yml")
+	seeded, err := os.ReadFile(path)
+	require.NoError(t, err)
+	// The relay publishes a resync on connect, with no count. The daemon's own
+	// reload counts the seeded actions. Rewrites are spaced out, because each
+	// one restarts the watcher's debounce.
+	deadline := time.After(10 * time.Second)
+	for attempt := 0; ; attempt++ {
+		require.NoError(t, os.WriteFile(path, append(seeded, []byte(fmt.Sprintf("\n# touched %d\n", attempt))...), 0o600))
+		wait := time.After(time.Second)
+	drain:
+		for {
+			select {
+			case e := <-got:
+				if e.Count > 0 {
+					return
+				}
+			case <-wait:
+				break drain
+			case <-deadline:
+				t.Fatal("the daemon's actions reload never reached this app's bus")
+			}
+		}
+	}
+}
+
+type recordedNotifier struct {
+	got chan dispatch.SystemNotification
+}
+
+func (r recordedNotifier) Notify(_ context.Context, n dispatch.SystemNotification) error {
+	r.got <- n
+	return nil
+}
+
+type fixedGate dispatch.NotificationPolicy
+
+func (g fixedGate) NotificationPolicy() dispatch.NotificationPolicy {
+	return dispatch.NotificationPolicy(g)
+}
+
+func TestDaemonNotificationsFollowThisAppsPolicy(t *testing.T) {
+	t.Parallel()
+	notifier := recordedNotifier{got: make(chan dispatch.SystemNotification, 1)}
+	a := &App{logger: zerolog.Nop(), Events: events.New(zerolog.Nop()), notifier: notifier}
+	defer a.Events.Close()
+	raised := make(chan events.NotificationRaised, 1)
+	events.Subscribe(t.Context(), a.Events, "test", events.Buffer(1), func(_ context.Context, e events.NotificationRaised) { raised <- e })
+
+	a.notifyGate = fixedGate{Allowed: false}
+	a.deliverDaemonNotification(t.Context(), events.NotificationRequested{Title: "muted"})
+	assert.Empty(t, notifier.got)
+
+	a.notifyGate = fixedGate{Allowed: true, Sound: false, InApp: true}
+	a.deliverDaemonNotification(t.Context(), events.NotificationRequested{
+		Title: "PR merged", Sound: true, Data: map[string]any{"profileId": "work", "itemId": float64(9)},
+	})
+	shown := <-notifier.got
+	assert.True(t, shown.InApp, "focus is this app's call")
+	assert.False(t, shown.Sound, "the app's sound setting wins")
+	assert.Equal(t, int64(9), shown.Data["itemId"])
+	select {
+	case e := <-raised:
+		assert.Equal(t, events.NotificationRaised{ProfileID: "work", ItemID: 9, Title: "PR merged", InApp: true}, e)
+	case <-time.After(5 * time.Second):
+		t.Fatal("no NotificationRaised")
+	}
 }
