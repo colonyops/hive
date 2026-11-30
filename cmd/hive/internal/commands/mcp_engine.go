@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rs/zerolog"
 
+	"github.com/colonyops/hive/internal/hive/daemonclient"
 	"github.com/colonyops/hive/internal/hive/engineops"
 	sessionsvc "github.com/colonyops/hive/internal/hive/session"
 	"github.com/colonyops/hive/internal/ops"
@@ -138,8 +139,8 @@ func (e *localEngine) Close() error {
 
 // engines are the two in-process tables of hive mcp serve: engine opens
 // hive.db on its first call, and hosted serves the inbox and chat operations,
-// which only reach the desktop, so a hive.db that does not open never blocks
-// them.
+// which only reach the daemon or the desktop, so a hive.db that does not open
+// never blocks them.
 type engines struct {
 	engine *localEngine
 	hosted *localEngine
@@ -152,10 +153,10 @@ func (e engines) of(info ops.Info) *localEngine {
 	return e.engine
 }
 
-func openHosted(logger zerolog.Logger, client *DesktopClient) engineOpener {
+func openHosted(logger zerolog.Logger, client *DesktopClient, daemon *daemonclient.Client) engineOpener {
 	return func(context.Context) (*openedEngine, error) {
 		return &openedEngine{
-			handlers: engineops.New(logger, nil, engineops.WithHosts(desktopHosts(client))),
+			handlers: engineops.New(logger, nil, engineops.WithHosts(pipelineHosts(client, daemon))),
 			close:    func() error { return nil },
 		}, nil
 	}

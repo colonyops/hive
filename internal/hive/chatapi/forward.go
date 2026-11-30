@@ -3,6 +3,7 @@ package chatapi
 import (
 	"context"
 
+	"github.com/colonyops/hive/internal/hive/daemonclient"
 	"github.com/colonyops/hive/internal/ops"
 	"github.com/colonyops/hive/internal/ops/chats"
 	"github.com/colonyops/hive/internal/ops/mcpops"
@@ -74,3 +75,7 @@ func (f forward) SchedulePreview(ctx context.Context, in workspaces.SchedulePrev
 func (f forward) ScheduleRunList(ctx context.Context, in workspaces.ScheduleRunListIn) (ScheduleRuns, error) {
 	return mcpops.Call[workspaces.ScheduleRunListIn, ScheduleRuns](ctx, f.c, workspaces.ScheduleRunList, in)
 }
+
+// NewDaemon reaches the chats through the hive daemon, for a daemon whose
+// Hello lists wire.CapabilityChats.
+func NewDaemon(c *daemonclient.Client) API { return forward{c: c.EngineCaller()} }

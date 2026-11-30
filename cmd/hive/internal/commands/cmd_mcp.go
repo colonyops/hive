@@ -97,7 +97,7 @@ func (cmd *MCPCmd) runServe(ctx context.Context, c *cli.Command) error {
 	log := logutils.Component(cmd.app.Logger, "cli.mcp")
 	open := func(ctx context.Context) (*openedEngine, error) { return cmd.openEngine(ctx, client) }
 	engine := newLocalEngine(ctx, open, cmd.app.Build.Version, log)
-	hosted := newLocalEngine(ctx, openHosted(cmd.app.Logger, client), cmd.app.Build.Version, log)
+	hosted := newLocalEngine(ctx, openHosted(cmd.app.Logger, client, pipelineDaemon(cmd.app)), cmd.app.Build.Version, log)
 	srv, err := newMCPServer(client, engines{engine: engine, hosted: hosted}, caller, splitToolsets(c.StringSlice(toolsetFlag)), cmd.app.Build.Version, log)
 	if err != nil {
 		return err
@@ -127,7 +127,7 @@ func (cmd *MCPCmd) openEngine(ctx context.Context, client *DesktopClient) (*open
 	fleet := servers.New(cmd.app.Logger, local, cmd.app.Config.Servers, cmd.app.Build.Version)
 	return &openedEngine{
 		handlers: engineops.New(cmd.app.Logger, rt.Engine(),
-			engineops.WithFleet(func() *servers.Fleet { return fleet }), engineops.WithHosts(desktopHosts(client))),
+			engineops.WithFleet(func() *servers.Fleet { return fleet }), engineops.WithHosts(pipelineHosts(client, pipelineDaemon(cmd.app)))),
 		resolve: func(ctx context.Context, caller string) (sessionsvc.Caller, error) {
 			return rt.Engine().Sessions().ResolveCaller(ctx, caller, "", "")
 		},

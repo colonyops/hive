@@ -16,26 +16,19 @@ import (
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	"github.com/colonyops/hive/internal/hive/hivetest"
 	"github.com/colonyops/hive/internal/hive/pipeline"
-	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/platform/desktopendpoint"
 )
 
-// pipelineDaemon runs a daemon that may host the pipeline, with the desktop
-// paths in temp dirs and the feed mock mode, so no keychain or producer runs.
-// before runs with the daemon's data dir before the daemon starts.
+// pipelineDaemon runs a daemon that may host the pipeline. before runs with
+// the daemon's data dir before the daemon starts.
 func pipelineDaemon(t *testing.T, host bool, before func(dataDir string)) *daemonclient.Client {
 	t.Helper()
-	configDir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(configDir, "settings.yaml"),
-		[]byte("development:\n  mocks:\n    mode: feed\n"), 0o600))
+	hostPipeline := daemontest.HostPipeline(t)
 	socket := daemontest.Socket(t, hivetest.Mux{}, func(o *daemon.Options) {
-		dataDir := o.Config.DataDir
-		env := map[string]string{settings.EnvDataDir: dataDir, settings.EnvConfigDir: configDir}
+		hostPipeline(o)
 		o.HostPipeline = host
-		o.OwnershipCheckInterval = 50 * time.Millisecond
-		o.PipelineEnv = func(name string) string { return env[name] }
 		if before != nil {
-			before(dataDir)
+			before(o.Config.DataDir)
 		}
 	})
 	return daemonclient.New(daemonclient.Options{Dialer: daemonclient.UnixDialer(socket), Logger: zerolog.Nop(), CheckProtocol: true, ClientVersion: "test"})
