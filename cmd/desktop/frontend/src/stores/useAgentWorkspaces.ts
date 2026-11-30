@@ -145,9 +145,12 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
 
   // Create/update fold the returned view straight into the list the same way
   // openWorkspace does, then revalidate in the background — the row is correct
-  // immediately without waiting on a second round trip.
+  // immediately without waiting on a second round trip. This list is this
+  // machine's: a server's workspace reaches the sidebar through
+  // useAgentServers, which the caller reloads.
   async function createWorkspace(request: WorkspaceEditRequest): Promise<AgentWorkspace> {
     const view = await requireClient().createWorkspace(request)
+    if (view.server) return view
     workspaces.value = [...workspaces.value.filter((w) => w.dir !== view.dir), view]
     void reloadWorkspaces()
     return view
@@ -155,6 +158,7 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
 
   async function updateWorkspace(request: WorkspaceEditRequest): Promise<AgentWorkspace> {
     const view = await requireClient().updateWorkspace(request)
+    if (view.server) return view
     const idx = workspaces.value.findIndex((w) => w.dir === view.dir)
     workspaces.value =
       idx >= 0

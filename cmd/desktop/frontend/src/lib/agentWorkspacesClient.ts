@@ -40,6 +40,8 @@ export interface AgentWorkspace {
   problem: string
   /** The command carries a permission bypass this build recognizes. */
   danger: boolean
+  /** The command passes .Prompt, so a chat can open on a message. */
+  supportsPrompt?: boolean
   /** An unbounded-MCP or missing-manifest explanation, empty when neither applies. */
   notice: string
 }

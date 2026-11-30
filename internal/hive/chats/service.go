@@ -212,6 +212,9 @@ type WorkspaceView struct {
 	MCPs    []string `json:"mcps"`
 	Skills  []string `json:"skills"`
 	Problem string   `json:"problem"`
+	// SupportsPrompt reports that Command passes .Prompt, so a chat can open
+	// on a message. False for a manifest that failed to parse.
+	SupportsPrompt bool `json:"supportsPrompt"`
 	// Danger reports that Command carries a known permission bypass. It
 	// replaces the posture enum's self-labelling: `full` used to name itself,
 	// a free-form command has to be read
@@ -1615,9 +1618,10 @@ func (s *Service) workspaceView(ctx context.Context, st agentws.WorkspaceStatus)
 		Dir: st.Dir, Name: st.Workspace.Name,
 		Command: st.Workspace.Command, MCPs: st.Workspace.MCPs,
 		Skills: st.Workspace.Skills, Problem: problem,
-		Danger:    agentws.CommandIsDangerous(st.Workspace.Command),
-		Notice:    notice,
-		Schedules: s.history.rows(ctx, st.Workspace.Schedules, time.Now()),
+		Danger:         agentws.CommandIsDangerous(st.Workspace.Command),
+		SupportsPrompt: st.Valid && agentws.SupportsPrompt(st.Workspace.Command),
+		Notice:         notice,
+		Schedules:      s.history.rows(ctx, st.Workspace.Schedules, time.Now()),
 	}
 }
 

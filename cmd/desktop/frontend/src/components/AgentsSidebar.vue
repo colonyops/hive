@@ -26,6 +26,7 @@ import IconChevronDown from '~icons/lucide/chevron-down'
 import IconChevronRight from '~icons/lucide/chevron-right'
 import IconChevronsDownUp from '~icons/lucide/chevrons-down-up'
 import IconChevronsUpDown from '~icons/lucide/chevrons-up-down'
+import IconCircleAlert from '~icons/lucide/circle-alert'
 import IconEllipsisVertical from '~icons/lucide/ellipsis-vertical'
 import IconFolderPlus from '~icons/lucide/folder-plus'
 import IconMessageSquare from '~icons/lucide/message-square'
@@ -35,12 +36,19 @@ import IconPinOff from '~icons/lucide/pin-off'
 import IconPlay from '~icons/lucide/play'
 import IconPlus from '~icons/lucide/plus'
 import IconPower from '~icons/lucide/power'
+import IconServer from '~icons/lucide/server'
 import IconTrash2 from '~icons/lucide/trash-2'
 import IconTriangleAlert from '~icons/lucide/triangle-alert'
 import AppMenu from '@hive/ui/components/ui/AppMenu.vue'
+import BaseIconBadge from '@hive/ui/components/ui/BaseIconBadge.vue'
+import { useIntervalFn } from '@vueuse/core'
 import ConfirmationDialog from '@hive/ui/components/ui/ConfirmationDialog.vue'
 import PanelResizeHandle from '@hive/ui/components/ui/PanelResizeHandle.vue'
 import SidebarToolbar from './sidebar/SidebarToolbar.vue'
+import ServerConnectionStatus from './terminal/ServerConnectionStatus.vue'
+import { useServerConnectionNotices } from './terminal/useServerConnectionNotices'
+import { refServer, serverHue } from '../lib/servers'
+import { useAgentServers } from '../stores/useAgentServers'
 import TreeRail from '@hive/ui/components/ui/TreeRail.vue'
 import { useAgentWorkspaces } from '../stores/useAgentWorkspaces'
 import { useAgentSessionsAll } from '../stores/useAgentSessionsAll'
@@ -116,6 +124,40 @@ watch(
   { immediate: true },
 )
 
+// ── Servers ──────────────────────────────────────────────────────────────
+// A server's workspaces join the one list with a host badge, as Code badges a
+// server's sessions. reloadRecents reads the servers too; the poll keeps an
+// offline server's state current while the view is shown.
+const agentServers = useAgentServers()
+const SERVER_POLL_MS = 30_000
+useIntervalFn(() => {
+  if (props.paintedActive) void agentServers.reload()
+}, SERVER_POLL_MS)
+
+const serverNames = computed(() => agentServers.servers.value.map((server) => server.name))
+function hue(name: string) {
+  return serverHue(serverNames.value, name)
+}
+
+const offlineServers = computed(() =>
+  agentServers.servers.value
+    .filter((server) => server.state !== 'connected')
+    .map((server) => ({
+      ...server,
+      sessions: agentServers.chats.value.filter((chat) => chat.server === server.name).length,
+    })),
+)
+useServerConnectionNotices(
+  () => offlineServers.value,
+  () => agentServers.error.value,
+)
+
+function hostTitle(node: WorkspaceNode): string {
+  const ssh = agentServers.servers.value.find((server) => server.name === node.server)?.ssh
+  const host = ssh ? `${node.server} · ${ssh}` : node.server
+  return node.offline ? `${host}\nOffline: nothing here can be opened until it answers.` : host
+}
+
 // ── The tree ─────────────────────────────────────────────────────────────
 // One node per workspace, carrying its own chats. They keep the order the
 // cross-workspace read hands over (newest record first, stable under a resume —
@@ -124,6 +166,10 @@ watch(
 // something running in it.
 interface WorkspaceNode {
   dir: string
+  /** The server that hosts the workspace, '' for this machine. */
+  server: string
+  /** The server did not answer; the row is its last-known state and inert. */
+  offline: boolean
   name: string
   /** null for a directory the manifest listing no longer knows about. */
   workspace: AgentWorkspace | null
@@ -145,6 +191,8 @@ const tree = computed<WorkspaceNode[]>(() => {
     byWorkspace.delete(dir)
     nodes.push({
       dir,
+      server: workspace?.server ?? refServer(dir),
+      offline: !!workspace?.offline,
       name: workspace?.name || dir,
       workspace,
       sessions,
@@ -152,7 +200,7 @@ const tree = computed<WorkspaceNode[]>(() => {
     })
   }
 
-  for (const workspace of workspaces.value) claim(workspace.dir, workspace)
+  for (const workspace of [...workspaces.value, ...agentServers.workspaces.value]) claim(workspace.dir, workspace)
   // A directory removed outside the app leaves its chats in the database with
   // nowhere to hang. They get a row of their own rather than vanishing from a
   // list whose whole claim is that every chat is on it.
@@ -176,7 +224,11 @@ const filteredTree = computed<WorkspaceNode[]>(() => {
   if (!query) return tree.value
   const nodes: WorkspaceNode[] = []
   for (const node of tree.value) {
-    if (node.name.toLowerCase().includes(query) || node.dir.toLowerCase().includes(query)) {
+    if (
+      node.name.toLowerCase().includes(query) ||
+      node.dir.toLowerCase().includes(query) ||
+      node.server.toLowerCase().includes(query)
+    ) {
       nodes.push(node)
       continue
     }
@@ -207,14 +259,18 @@ const {
 })
 
 function editWorkspace(node: WorkspaceNode): void {
-  if (node.workspace) emit('edit-workspace', node.workspace)
+  if (node.workspace && !node.offline) emit('edit-workspace', node.workspace)
+}
+
+function selectSession(node: WorkspaceNode, session: AgentSession): void {
+  if (!node.offline) emit('select-session', session)
 }
 
 // Unfolded here rather than left to the focus watcher: starting a chat moves
 // the focus too, but not when the workspace already holds it, and the row it
 // lands on has to be visible either way.
 function startSessionIn(node: WorkspaceNode): void {
-  if (!node.workspace) return
+  if (!node.workspace || node.offline) return
   unfold(node.dir)
   emit('start-session', node.dir)
 }
@@ -228,9 +284,9 @@ let focusedHere = ''
 // pane, so on its own the row read as inert.
 function activateWorkspace(node: WorkspaceNode): void {
   toggleExpanded(node)
-  // A directory the listing cannot see cannot be focused, so its row folds and
-  // nothing more.
-  if (!node.workspace) return
+  // A directory the listing cannot see cannot be focused, nor can one on a
+  // server that does not answer, so its row folds and nothing more.
+  if (!node.workspace || node.offline) return
   focusedHere = node.dir
   emit('select-workspace', node.dir)
 }
@@ -618,6 +674,8 @@ defineExpose({
               :data-dir="node.dir"
               :data-focused="node.dir === selectedWorkspace"
               :data-expanded="expanded(node)"
+              :data-server="node.server || undefined"
+              :data-offline="node.offline || undefined"
               :title="workspaceTooltip(node)"
               @click="activateWorkspace(node)"
               @keydown.enter.self.prevent="activateWorkspace(node)"
@@ -633,11 +691,24 @@ defineExpose({
                 data-testid="agents-sidebar-workspace-problem"
                 aria-hidden="true"
               />
-              <span class="min-w-0 flex-1 truncate">{{ node.name }}</span>
+              <span class="min-w-0 flex-1 truncate" :class="{ 'text-text-3': node.offline }">{{ node.name }}</span>
+              <BaseIconBadge
+                v-if="node.server"
+                :size="18"
+                rounded="rounded-[5px]"
+                :class="node.offline ? 'bg-severity-error-tint text-severity-error' : hue(node.server).mark"
+                :title="hostTitle(node)"
+                :aria-label="node.offline ? `On ${node.server}, offline` : `On ${node.server}`"
+                role="img"
+                data-testid="agents-workspace-host"
+                :data-server="node.server"
+              >
+                <component :is="node.offline ? IconCircleAlert : IconServer" class="size-3" aria-hidden="true" />
+              </BaseIconBadge>
               <!-- Three controls on one pitch, revealed together: the header
                  says nothing at rest but its own name and whether it is open. -->
               <IconButton
-                v-if="node.workspace"
+                v-if="node.workspace && !node.offline"
                 label="Edit workspace"
                 :icon="IconPencil"
                 size="sm"
@@ -646,7 +717,7 @@ defineExpose({
                 @click.stop="editWorkspace(node)"
               />
               <IconButton
-                v-if="node.workspace"
+                v-if="node.workspace && !node.offline"
                 :label="`New chat in ${node.name}`"
                 :icon="IconPlus"
                 size="sm"
@@ -687,13 +758,16 @@ defineExpose({
                   data-testid="agents-sidebar-session-row"
                   :data-session-id="session.id"
                   :data-workspace="node.dir"
+                  :data-server="node.server || undefined"
+                  :data-offline="node.offline || undefined"
+                  :aria-disabled="node.offline || undefined"
                   :data-open="session.id === openSessionId"
                   :title="chatTooltip(session)"
-                  @click="emit('select-session', session)"
-                  @dblclick="startRename(session)"
-                  @keydown.enter.self.prevent="emit('select-session', session)"
-                  @keydown.space.self.prevent="emit('select-session', session)"
-                  @contextmenu.prevent="openSessionMenu(session, $event)"
+                  @click="selectSession(node, session)"
+                  @dblclick="!node.offline && startRename(session)"
+                  @keydown.enter.self.prevent="selectSession(node, session)"
+                  @keydown.space.self.prevent="selectSession(node, session)"
+                  @contextmenu.prevent="!node.offline && openSessionMenu(session, $event)"
                 >
                   <!-- A chat nobody clicked for wears the clock in the same
                      leading cell, so the tree says where it came from without
@@ -740,7 +814,7 @@ defineExpose({
                      not state. It goes through the same select the row's own
                      click does — selecting a stopped chat resumes it. -->
                   <IconButton
-                    v-if="!session.terminalId"
+                    v-if="!session.terminalId && !node.offline"
                     :label="`Start ${session.name}`"
                     :icon="IconPlay"
                     size="sm"
@@ -776,6 +850,7 @@ defineExpose({
                       />
                     </span>
                     <IconButton
+                      v-if="!node.offline"
                       label="Chat actions"
                       :icon="IconEllipsisVertical"
                       size="sm"
@@ -802,6 +877,24 @@ defineExpose({
           <TreeRail :rail="rails[0]" data-testid="agents-sidebar-session-rail" />
         </div>
       </template>
+    </div>
+    <div
+      v-if="offlineServers.length || agentServers.error.value"
+      class="flex shrink-0 items-center gap-1 border-t border-border px-1.5 py-0.5 text-caption text-text-3"
+      data-testid="agents-sidebar-servers"
+    >
+      <ServerConnectionStatus
+        :servers="offlineServers"
+        :list-error="agentServers.error.value"
+        @retry="agentServers.reload"
+      />
+      <span class="min-w-0 truncate">
+        {{
+          offlineServers.length
+            ? offlineServers.map((server) => `${server.name} ${server.state}`).join(', ')
+            : 'Could not reach your servers'
+        }}
+      </span>
     </div>
     <PanelResizeHandle edge="right" name="agents-sidebar" :start="startSidebarResize" :step="stepSidebar" />
   </aside>

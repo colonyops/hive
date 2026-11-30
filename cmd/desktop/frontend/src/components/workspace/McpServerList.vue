@@ -2,7 +2,7 @@
 // The shared library in mcps.yaml, with this workspace's own switch on each
 // row. Removing a server or importing some edits the library itself, so those
 // write straight away; the switches wait for the workspace's Save.
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import IconPlus from '~icons/lucide/plus'
 import IconTrash2 from '~icons/lucide/trash-2'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
@@ -16,12 +16,23 @@ import ListFooterButton from './ListFooterButton.vue'
 import { CodeField } from '../../pipeline/fields'
 import { useAgentWorkspaces } from '../../stores/useAgentWorkspaces'
 
-defineProps<{ busy?: boolean }>()
+const props = withDefaults(
+  defineProps<{
+    busy?: boolean
+    /** The host whose catalogue this lists: a server name, or '' for this machine. */
+    server?: string
+  }>(),
+  { busy: false, server: '' },
+)
 const selected = defineModel<string[]>({ required: true })
 
 const { mcpCatalogue, reloadMCPCatalogue, importMCPServers, removeMCPServer } = useAgentWorkspaces()
 
-onMounted(() => void reloadMCPCatalogue())
+watch(
+  () => props.server,
+  (server) => void reloadMCPCatalogue(server),
+  { immediate: true },
+)
 
 // A declared id the catalogue no longer resolves still rows, so a
 // hand-authored entry that went missing is visible and removable rather than
@@ -58,7 +69,7 @@ const error = ref('')
 async function remove(id: string): Promise<void> {
   error.value = ''
   try {
-    await removeMCPServer(id)
+    await removeMCPServer(id, props.server)
     selected.value = selected.value.filter((x) => x !== id)
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : 'The server could not be removed.'
@@ -84,7 +95,7 @@ async function submitImport(): Promise<void> {
   importBusy.value = true
   error.value = ''
   try {
-    const added = await importMCPServers(importText.value)
+    const added = await importMCPServers(importText.value, props.server)
     selected.value = [...new Set([...selected.value, ...added])]
     importText.value = ''
     importOpen.value = false

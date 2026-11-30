@@ -40,6 +40,9 @@ type agentWorkspaceView struct {
 	MCPs    []string `json:"mcps"`
 	Skills  []string `json:"skills"`
 	Problem string   `json:"problem"`
+	// SupportsPrompt reports that Command passes .Prompt, so a chat can open
+	// on a message.
+	SupportsPrompt bool `json:"supportsPrompt"`
 	// Danger reports that Command carries a permission bypass this build
 	// recognizes, so the row can warn without the user reading the flags.
 	Danger bool `json:"danger"`
@@ -103,7 +106,7 @@ func toAgentWorkspaceView(w chatsvc.WorkspaceView) agentWorkspaceView {
 	return agentWorkspaceView{
 		Server: w.Server, Dir: w.Dir, Name: w.Name, Command: w.Command,
 		MCPs: nonNilStrings(w.MCPs), Skills: nonNilStrings(w.Skills), Problem: w.Problem,
-		Danger: w.Danger, Notice: w.Notice, Schedules: schedules,
+		Danger: w.Danger, SupportsPrompt: w.SupportsPrompt, Notice: w.Notice, Schedules: schedules,
 	}
 }
 

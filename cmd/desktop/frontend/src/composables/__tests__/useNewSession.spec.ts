@@ -12,6 +12,10 @@ const mocks = vi.hoisted(() => ({
   pin: vi.fn(),
   pinWhenListed: vi.fn(),
   servers: { value: [] as { server: { name: string; state: string } }[] },
+  agentServerWorkspaces: { value: [] as Record<string, unknown>[] },
+}))
+vi.mock('../../stores/useAgentServers', () => ({
+  useAgentServers: () => ({ workspaces: mocks.agentServerWorkspaces }),
 }))
 vi.mock('../../stores/useTerminalSessions', () => ({
   useTerminalSessions: () => ({ servers: mocks.servers }),
@@ -151,6 +155,20 @@ describe('useNewSession', () => {
     const s = useNewSession()
     await s.openBlank('', 'workspace')
     expect(s.initialTarget.value).toBe('workspace')
+  })
+
+  it('offers the workspaces of each answering server to a chat from Chats', async () => {
+    mocks.agentServerWorkspaces.value = [
+      { dir: 'box:demo', name: 'Demo', server: 'box', problem: '', supportsPrompt: true },
+      { dir: 'gone:old', name: 'Old', server: 'gone', problem: '', offline: true },
+      { dir: 'box:broken', name: 'Broken', server: 'box', problem: 'bad yaml' },
+    ]
+    const s = useNewSession()
+    await s.openBlank('', 'workspace', { workspace: '', launch: vi.fn() })
+    expect(s.options.value?.workspaces?.slice(-1)).toEqual([
+      { dir: 'box:demo', name: 'Demo · box', supportsPrompt: true },
+    ])
+    mocks.agentServerWorkspaces.value = []
   })
 
   // The Chats pane shows the chat it starts, so a chat submitted from there

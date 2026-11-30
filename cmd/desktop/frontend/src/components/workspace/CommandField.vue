@@ -8,11 +8,17 @@ import AppSelect, { type AppSelectOption } from '@hive/ui/components/ui/AppSelec
 import SettingsSection from '../settings/SettingsSection.vue'
 import { agentIcon } from '../../lib/agentIcon'
 import { useAgentWorkspaces } from '../../stores/useAgentWorkspaces'
+import type { AgentPreset } from '../../lib/agentWorkspacesClient'
 
-defineProps<{ busy?: boolean }>()
+const props = defineProps<{
+  busy?: boolean
+  /** The presets to offer: the workspace host's. Omitted means this machine's. */
+  hostPresets?: readonly AgentPreset[]
+}>()
 const command = defineModel<string>({ required: true })
 
-const { presets } = useAgentWorkspaces()
+const store = useAgentWorkspaces()
+const presets = computed(() => props.hostPresets ?? store.presets.value)
 
 const CUSTOM = '__custom__'
 

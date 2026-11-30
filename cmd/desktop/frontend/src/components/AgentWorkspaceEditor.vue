@@ -17,6 +17,7 @@ import FormField from '@hive/ui/components/ui/FormField.vue'
 import InlineConfirm from '@hive/ui/components/ui/InlineConfirm.vue'
 import InlineError from '@hive/ui/components/ui/InlineError.vue'
 import TextInput from '@hive/ui/components/ui/TextInput.vue'
+import AppSelect, { type AppSelectOption } from '@hive/ui/components/ui/AppSelect.vue'
 import CommandField from './workspace/CommandField.vue'
 import McpServerList from './workspace/McpServerList.vue'
 import ScheduleEditor from './workspace/ScheduleEditor.vue'
@@ -24,8 +25,9 @@ import ScheduleList from './workspace/ScheduleList.vue'
 import SkillPackageList from './workspace/SkillPackageList.vue'
 import { TextField } from '../pipeline/fields'
 import { useScheduleDraft } from '../composables/useScheduleDraft'
+import { useAgentServers } from '../stores/useAgentServers'
 import { useAgentWorkspaces } from '../stores/useAgentWorkspaces'
-import type { AgentWorkspace, WorkspaceEditRequest } from '../lib/agentWorkspacesClient'
+import type { AgentPreset, AgentWorkspace, WorkspaceEditRequest } from '../lib/agentWorkspacesClient'
 import { seedRef } from '@hive/ui/lib/seedRef'
 
 const props = defineProps<{
@@ -40,15 +42,36 @@ const emit = defineEmits<{
   delete: [dir: string]
 }>()
 
-const { root, editor, presets, openWorkspaceInEditor, revealWorkspace } = useAgentWorkspaces()
+const { root, editor, presets, hostPresets, openWorkspaceInEditor, revealWorkspace } = useAgentWorkspaces()
+const agentServers = useAgentServers()
 
 const creating = computed(() => !props.workspace)
 
+// The host is the workspace's own when it exists. A new one picks it: this
+// machine, or a server that answered the last list.
+const host = seedRef(() => props.workspace?.server ?? '')
+const hostOptions = computed<AppSelectOption[]>(() => [
+  { value: '', label: 'This Mac' },
+  ...agentServers.servers.value
+    .filter((server) => server.state === 'connected')
+    .map((server) => ({ value: server.name, label: server.name, hint: server.ssh })),
+])
+// A server's presets come from that server; null means this machine's.
+const serverPresets = ref<AgentPreset[] | null>(null)
+const hostPresetRows = computed(() => serverPresets.value ?? presets.value)
+
+/** A server workspace's dir without its "<server>:" prefix, for display. */
+function bareDir(workspace: AgentWorkspace): string {
+  return workspace.server ? workspace.dir.slice(workspace.server.length + 1) : workspace.dir
+}
+
 // The confirm strip names the folder it is about to delete, in full: the
 // directory name alone reads as a label in the app, not as a path on disk.
-const deletedPath = computed(() =>
-  root.value ? `${root.value}/${props.workspace?.dir ?? ''}` : (props.workspace?.dir ?? ''),
-)
+const deletedPath = computed(() => {
+  const workspace = props.workspace
+  if (workspace?.server) return `${bareDir(workspace)} on ${workspace.server}`
+  return root.value ? `${root.value}/${workspace?.dir ?? ''}` : (workspace?.dir ?? '')
+})
 
 // A manifest the loader could not read leaves every list on this form empty,
 // and Save reconciles the file to what the form holds, so it would rewrite
@@ -76,6 +99,7 @@ const schedules = reactive(
 // must not make the form dirty.
 function formState(): string {
   return JSON.stringify({
+    host: host.value,
     dir: dir.value.trim(),
     name: name.value.trim(),
     command: command.value.trim(),
@@ -89,15 +113,19 @@ const baseline = ref(formState())
 const dirty = computed(() => formState() !== baseline.value)
 
 // A watch, not an initializer: presets arrive with the area's overview, which
-// can land after this sheet is mounted.
+// can land after this sheet is mounted. Picking another host swaps a command
+// the form seeded for that host's first preset, and keeps one the user chose.
+let seededCommand = ''
 watch(
-  presets,
+  hostPresetRows,
   (rows) => {
-    if (!creating.value || command.value || !rows.length) return
-    command.value = rows[0].command
+    if (!creating.value || !rows.length) return
+    if (command.value && command.value !== seededCommand) return
+    const first = !command.value
+    command.value = seededCommand = rows[0].command
     // A default the form fills in for itself is not an edit the user has to be
     // asked about on the way out.
-    baseline.value = formState()
+    if (first) baseline.value = formState()
   },
   { immediate: true },
 )
@@ -111,10 +139,27 @@ const headerSubtitle = computed(() => {
   const draft = schedules.draft
   if (draft)
     return schedules.draftId(draft) || `Starts a chat in ${name.value.trim() || 'this workspace'} on its own timetable`
-  return creating.value ? 'A directory an agent works in' : props.workspace!.dir
+  if (creating.value) return 'A directory an agent works in'
+  const workspace = props.workspace!
+  return workspace.server ? `${bareDir(workspace)} on ${workspace.server}` : workspace.dir
 })
 
 const actionError = ref('')
+
+watch(
+  host,
+  async (server) => {
+    serverPresets.value = server ? [] : null
+    if (!server) return
+    try {
+      const rows = await hostPresets(server)
+      if (host.value === server) serverPresets.value = rows
+    } catch (failure) {
+      actionError.value = failure instanceof Error ? failure.message : `The presets of ${server} could not be read.`
+    }
+  },
+  { immediate: true },
+)
 
 async function openOutside(open: (dir: string) => Promise<void>, fallback: string): Promise<void> {
   actionError.value = ''
@@ -136,7 +181,7 @@ const discarding = ref(false)
 function submit(): void {
   if (props.busy || confirming.value || schedules.draft || !valid.value) return
   emit('save', {
-    dir: creating.value ? dir.value.trim() : props.workspace!.dir,
+    dir: !creating.value ? props.workspace!.dir : host.value ? `${host.value}:${dir.value.trim()}` : dir.value.trim(),
     name: name.value.trim(),
     command: command.value.trim(),
     mcps: selectedMCPs.value,
@@ -243,7 +288,8 @@ onMounted(async () => {
             data-testid="agent-workspace-editor-open-editor"
             @click="openOutside(openWorkspaceInEditor, 'The editor could not be opened.')"
           >
-            <template #icon><IconExternalLink class="size-3.5" /></template>Open in {{ editor.title }}
+            <template #icon><IconExternalLink class="size-3.5" /></template>Open in {{ editor.title
+            }}{{ workspace?.server ? ' over SSH' : '' }}
           </BaseButton>
           <BaseButton
             variant="secondary"
@@ -253,7 +299,8 @@ onMounted(async () => {
             data-testid="agent-workspace-editor-reveal"
             @click="openOutside(revealWorkspace, 'The directory could not be opened.')"
           >
-            <template #icon><IconFolderOpen class="size-3.5" /></template>Show in Finder
+            <template #icon><IconFolderOpen class="size-3.5" /></template
+            >{{ workspace?.server ? 'Show over SSH' : 'Show in Finder' }}
           </BaseButton>
         </div>
         <span v-if="!editor.command" class="text-xs text-text-4"
@@ -268,6 +315,21 @@ onMounted(async () => {
       </div>
 
       <div class="flex flex-col gap-3">
+        <FormField
+          v-if="creating && hostOptions.length > 1"
+          v-slot="{ id }"
+          label="Host"
+          hint="Where the workspace lives and its chats run. A server's MCP servers and skill packages are its own."
+        >
+          <AppSelect
+            :id="id"
+            v-model="host"
+            :options="hostOptions"
+            :disabled="busy"
+            aria-label="Host"
+            testid="agent-workspace-editor-host"
+          />
+        </FormField>
         <FormField
           v-if="creating"
           v-slot="{ id }"
@@ -299,9 +361,9 @@ onMounted(async () => {
         />
       </div>
 
-      <CommandField v-model="command" :busy="busy" />
-      <McpServerList v-model="selectedMCPs" :busy="busy" />
-      <SkillPackageList v-model="selectedSkills" :busy="busy" />
+      <CommandField v-model="command" :busy="busy" :host-presets="hostPresetRows" />
+      <McpServerList v-model="selectedMCPs" :busy="busy" :server="host" />
+      <SkillPackageList v-model="selectedSkills" :busy="busy" :server="host" />
       <ScheduleList v-model:cards="schedules.cards" :busy="busy" @open="schedules.open" @run="schedules.runNow" />
 
       <p v-if="!creating" class="border-t border-border pt-4 text-xs leading-relaxed text-text-4">

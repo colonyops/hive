@@ -39,6 +39,7 @@ import { appletIdOf, appletTab, appletTabOfId } from '../lib/appletTabs'
 import { useApplets } from '../stores/useApplets'
 import { useAgentWorkspaces } from '../stores/useAgentWorkspaces'
 import { useAgentSessionsAll } from '../stores/useAgentSessionsAll'
+import { refServer } from '../lib/servers'
 import { useDriveRoute } from '../composables/useDriveRoute'
 import { useWailsEvent } from '../composables/useWailsEvent'
 import { useChatPanels } from './agents/useChatPanels'
@@ -603,6 +604,8 @@ async function saveWorkspace(request: WorkspaceEditRequest): Promise<void> {
       await createWorkspace(request)
       void selectWorkspace(request.dir)
     }
+    // A server's workspace lists through useAgentServers, which this reads.
+    if (refServer(request.dir)) void reloadRecents()
     workspaceEditorOpen.value = false
   } catch (failure) {
     workspaceEditorError.value = failure instanceof Error ? failure.message : 'The workspace could not be saved.'

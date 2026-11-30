@@ -13,6 +13,7 @@ import type {
   SessionDraft,
   SessionLaunchOptions as SessionLaunchOptionsView,
 } from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/dispatch/models'
+import { useAgentServers } from '../stores/useAgentServers'
 import { useTerminalPinnedChats } from '../stores/useTerminalPinnedChats'
 import { useNewSessionServer } from '../stores/useNewSessionServer'
 import { useTerminalSessions } from '../stores/useTerminalSessions'
@@ -84,6 +85,21 @@ function resolveOptions(): Promise<SessionLaunchOptionsView> {
     })
     .catch(() => {})
   return Promise.resolve(cachedOptions)
+}
+
+// A chat opened from the Chats view can start on any host, so its workspace
+// choices add each server's workspace that its server answered for. The
+// launch options themselves are this machine's.
+function withServerWorkspaces(opts: SessionLaunchOptionsView): SessionLaunchOptionsView {
+  const remote = useAgentServers()
+    .workspaces.value.filter((workspace) => !workspace.offline && !workspace.problem)
+    .map((workspace) => ({
+      dir: workspace.dir,
+      name: `${workspace.name || workspace.dir} · ${workspace.server}`,
+      supportsPrompt: !!workspace.supportsPrompt,
+    }))
+  if (!remote.length) return opts
+  return { ...opts, workspaces: [...(opts.workspaces ?? []), ...remote] }
 }
 
 // A read failure and an empty answer are the same thing to a caller.
@@ -213,7 +229,8 @@ export function useNewSession() {
         await showRestored(pending, localOpts, draftItemIDs(pending))
         return
       }
-      const opts = onServer ? await ServerLaunchOptions(onServer) : localOpts
+      const hostOpts = onServer ? await ServerLaunchOptions(onServer) : localOpts
+      const opts = chat ? withServerWorkspaces(hostOpts) : hostOpts
       show(
         {
           repository: preferred || opts.defaultRepository || '',
