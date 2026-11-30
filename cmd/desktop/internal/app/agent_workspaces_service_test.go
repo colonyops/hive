@@ -1507,9 +1507,11 @@ func TestPresetsSeedFromHiveProfiles(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	svc := newManifestOnlyService(t, root, map[string]string{
-		"claude": "claude --dangerously-skip-permissions",
-		"pi":     "pi",
-		"fable":  "claude --dangerously-skip-permissions --model claude-fable-5",
+		"claude":  "claude --dangerously-skip-permissions",
+		"pi":      "pi",
+		"amp":     "amp",
+		"fable":   "claude --dangerously-skip-permissions --model claude-fable-5",
+		"pi-opus": "pi --model opus",
 	})
 
 	byID := map[string]agentws.Preset{}
@@ -1521,10 +1523,19 @@ func TestPresetsSeedFromHiveProfiles(t *testing.T) {
 	assert.NotContains(t, byID, "hive-claude",
 		"a shipped agent's own presets are more precise than hive's single profile line")
 
-	pi, ok := byID["hive-pi"]
+	assert.NotContains(t, byID, "hive-pi")
+
+	amp, ok := byID["hive-amp"]
 	require.True(t, ok, "an agent only hive names is offered")
-	assert.Equal(t, "pi", pi.Command)
-	assert.False(t, pi.Danger)
+	assert.Equal(t, "amp", amp.Command)
+	assert.False(t, amp.Danger)
+
+	piOpus, ok := byID["hive-pi-opus"]
+	require.True(t, ok)
+	assert.Equal(t, "pi", piOpus.Agent)
+	assert.Contains(t, piOpus.Command, "--model opus")
+	assert.Contains(t, piOpus.Command, "--session-id {{ .SessionID }}", "a profile running pi gets pi's wiring")
+	assert.True(t, agentws.SupportsPrompt(piOpus.Command))
 
 	fable, ok := byID["hive-fable"]
 	require.True(t, ok)

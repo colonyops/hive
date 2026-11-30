@@ -14,7 +14,7 @@ A workspace contains its instructions, chats, launch command, skill packages, MC
 - tmux 3.2 or newer;
 - an agent CLI or custom launch command available on Hive's `PATH`.
 
-Hive includes command presets for Claude Code and Codex. A custom command can start another agent CLI or wrap a preset with model flags, environment variables, or other tools. See [Troubleshooting](../getting-started/troubleshooting.md#a-coding-agent-is-not-found) if Hive cannot find a command.
+Hive includes command presets for Claude Code, Codex, and Pi. A custom command can start another agent CLI or wrap a preset with model flags, environment variables, or other tools. See [Troubleshooting](../getting-started/troubleshooting.md#a-coding-agent-is-not-found) if Hive cannot find a command.
 
 ## The Hive workspace
 
@@ -32,7 +32,7 @@ Use **New workspace** in Chats. A workspace chooses:
 - MCP servers;
 - optional schedules.
 
-The command picker includes **Ask**, **Auto**, and **Full** presets for Claude Code and Codex. **Custom** lets you edit the complete command template. Add model or provider flags to the command itself.
+The command picker includes **Ask**, **Auto**, and **Full** presets for Claude Code and Codex, and one preset for Pi, which has no approval prompts. The Pi preset passes `--approve` so Pi loads the workspace's MCP servers from `.pi/mcp.json` and its skills, and `--session-id` so a restarted chat resumes. **Custom** lets you edit the complete command template. Add model or provider flags to the command itself.
 
 Schedules, feed-item launches, and chats started with a prompt need a command
 that passes the opening prompt as a shell-quoted argument. Keep this suffix from the shipped presets:

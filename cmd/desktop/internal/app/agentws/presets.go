@@ -51,6 +51,13 @@ const PromptTail = ` {{ if .Prompt }}-- {{ .Prompt | shq }}{{ end }}`
 const claudeTail = ` --strict-mcp-config --mcp-config {{ .MCPConfig | shq }}` +
 	` {{ if .Resume }}--resume{{ else }}--session-id{{ end }} {{ .SessionID }}` + PromptTail
 
+// piTail is pi's wiring. pi has no permission prompts, so it gets one preset
+// rather than three postures. --approve trusts the workspace for the run,
+// which is what makes pi load the generated .pi/mcp.json and .agents/skills.
+// --session-id opens the conversation under that id or creates it, so the
+// same flag serves a fresh launch and a resume.
+const piTail = ` --approve --session-id {{ .SessionID }}` + PromptTail
+
 // builtinPresets are the shortcuts for the CLIs this build knows the flags
 // for. Codex has no launch-time MCP flag and no resume-by-id form, so its
 // presets are the bare invocation plus the prompt: it discovers
@@ -85,6 +92,11 @@ var builtinPresets = []Preset{
 	{
 		ID: "codex-full", Agent: "codex", Label: "Full",
 		Command: "codex --dangerously-bypass-approvals-and-sandbox" + PromptTail,
+		Source:  PresetSourceBuiltin,
+	},
+	{
+		ID: "pi", Agent: "pi", Label: "pi",
+		Command: "pi" + piTail,
 		Source:  PresetSourceBuiltin,
 	},
 }
@@ -160,8 +172,11 @@ func SortPresets(presets []Preset) {
 // match is on the command word, which is the only thing that decides which
 // flags the binary accepts.
 func WiringTailFor(command string) string {
-	if AgentFor(command) == "claude" {
+	switch AgentFor(command) {
+	case "claude":
 		return claudeTail
+	case "pi":
+		return piTail
 	}
 	return ""
 }

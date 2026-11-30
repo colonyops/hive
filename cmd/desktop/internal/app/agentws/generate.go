@@ -156,11 +156,9 @@ func generateMCPFiles(dir string, servers map[string]mcpcatalog.Server) error {
 			return fmt.Errorf("agentws: render %s MCP config: %w", k, err)
 		}
 
-		// A file nested under a subdirectory (.codex/config.toml) owns that
-		// whole subdirectory, which is reconciled like the skills trees; a
-		// top-level file (.mcp.json) has nothing else in its "tree" to
-		// remove.
-		if treeDir := filepath.Dir(wiring.File); treeDir != "." {
+		// A wiring that owns its subdirectory (.codex/) has it reconciled
+		// like the skills trees, so nothing stale survives in it.
+		if treeDir := filepath.Dir(wiring.File); wiring.OwnsDir && treeDir != "." {
 			target := map[string][]byte{filepath.Base(wiring.File): content}
 			if err := reconcileTree(filepath.Join(dir, treeDir), target); err != nil {
 				return err

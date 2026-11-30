@@ -97,6 +97,24 @@ func TestSupportsResumeComparesBothRenderings(t *testing.T) {
 	assert.False(t, SupportsResume("claude {{ .Broken"), "an unparseable template cannot resume")
 }
 
+// pi's --session-id opens the conversation or creates it, so its one line
+// both launches and resumes.
+func TestSupportsResumeForAnAgentThatReopensBySessionID(t *testing.T) {
+	t.Parallel()
+
+	assert.True(t, SupportsResume(PresetCommand("pi")))
+	assert.True(t, SupportsResume("/opt/bin/pi --session-id {{ .SessionID }}"))
+	assert.False(t, SupportsResume("pi"), "a pi line that pins no session cannot resume")
+}
+
+func TestPiPresetLaunchesWithItsWiring(t *testing.T) {
+	t.Parallel()
+
+	line, err := Resolve(Workspace{Command: PresetCommand("pi"), Dir: "/abs/demo"}, "sid-1", false, "- Summarize")
+	require.NoError(t, err)
+	assert.Equal(t, "cd '/abs/demo' && pi --approve --session-id sid-1 -- '- Summarize'", line)
+}
+
 func TestCommandIsDangerousReadsTheCommand(t *testing.T) {
 	t.Parallel()
 

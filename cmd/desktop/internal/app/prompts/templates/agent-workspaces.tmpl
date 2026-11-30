@@ -13,7 +13,7 @@ Every workspace lives under {{.Env.AgentWorkspacesDir}}:
 `<dir>` is the workspace's directory name and its whole identity — there is no
 separate id field, so create one by creating the directory. Opening a
 workspace regenerates everything else under `<dir>` (`CLAUDE.md`, `.mcp.json`,
-`.codex/config.toml`, `.claude/`, `.agents/`, an empty `docs/`) from the
+`.codex/config.toml`, `.pi/mcp.json`, `.claude/`, `.agents/`, an empty `docs/`) from the
 manifest and `AGENTS.md`. None of that generated output is meant to be
 hand-edited — it is silently replaced the next time the workspace opens. The
 documents a chat's agent writes through the `hive-drive` MCP
@@ -34,7 +34,7 @@ prose in `AGENTS.md`, not in the manifest: `agent-workspace.yaml` carries no
 
   The line runs as `cd <workspace> && <your command>` under a login shell, so an env prefix or a pipeline works. Break it across several lines for readability; they are folded before rendering.
 
-  Pin the session id (`--session-id {{ "{{ .SessionID }}" }}`) or Hive cannot address the conversation later. Branch on `.Resume` or a reopened session relaunches fresh — Hive decides a command supports resume by rendering it both ways and checking that the output differs.
+  Pin the session id (`--session-id {{ "{{ .SessionID }}" }}`) or Hive cannot address the conversation later. Branch on `.Resume` or a reopened session relaunches fresh — Hive decides a command supports resume by rendering it both ways and checking that the output differs. pi is the exception: its `--session-id` opens the conversation or creates it, so one unbranched line both launches and resumes.
 
   A claude workspace usually wants:
 
@@ -43,6 +43,14 @@ prose in `AGENTS.md`, not in the manifest: `agent-workspace.yaml` carries no
     claude --permission-mode acceptEdits
     --strict-mcp-config --mcp-config {{ "{{ .MCPConfig | shq }}" }}
     {{ "{{ if .Resume }}--resume{{ else }}--session-id{{ end }} {{ .SessionID }}" }}
+    {{ "{{ if .Prompt }}-- {{ .Prompt | shq }}{{ end }}" }}
+  ```
+
+  A pi workspace usually wants the line below. pi loads `.pi/mcp.json` and `.agents/skills` only from a trusted project, and `--approve` trusts the workspace for that run.
+
+  ```yaml
+  command: >-
+    pi --approve --session-id {{ "{{ .SessionID }}" }}
     {{ "{{ if .Prompt }}-- {{ .Prompt | shq }}{{ end }}" }}
   ```
 
