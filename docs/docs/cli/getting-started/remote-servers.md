@@ -74,6 +74,7 @@ The `hive chat` commands take `--server <name>` too, and a chat on a server is `
 hive chat workspace create --server box --name Ops --preset claude-ask ops
 hive chat create --server box --workspace ops --name "Check the logs"
 hive chat attach box:<chat id>
+hive chat update box:<chat id> --name "Check the deploy logs"
 ```
 
 - `hive chat workspace list --server box` lists the presets. A workspace from a preset grants no MCP servers. Edit `agent-workspace.yaml` in the server's workspace directory to add them.
