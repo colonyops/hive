@@ -16,6 +16,12 @@ service DaemonService {
   // answers failed_precondition while the daemon hosts no pipeline, and it
   // ends when the daemon stops hosting it.
   rpc Watch(WatchRequest) returns (stream WatchResponse);
+  // InvokeAction runs one inbox action the user confirmed in Hive Desktop,
+  // through the same authorization as the in-process call: the item must
+  // exist and the catalog's action must apply to it. Only the desktop calls
+  // it, while it is this daemon's pipeline client; no MCP or CLI operation
+  // reaches it.
+  rpc InvokeAction(InvokeActionRequest) returns (InvokeActionResponse);
 }
 
 // SessionService is sessionapi.API over the wire. A create failure carries a
@@ -131,6 +137,19 @@ message ReloadRequest {
 }
 
 message ReloadResponse {}
+
+message InvokeActionRequest {
+  string action_id = 1;
+  int64 item_id = 2;
+  // input is the JSON of the collected inputs and session choices
+  // (dispatch.ActionInvocationInput).
+  bytes input = 3;
+}
+
+message InvokeActionResponse {
+  // run is the JSON of the queued run (dispatch.ActionRunView).
+  bytes run = 1;
+}
 
 message WatchRequest {
   // topics limits the stream to these event names. Empty is every topic.

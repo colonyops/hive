@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	"github.com/colonyops/hive/internal/hive/inboxapi"
+	"github.com/colonyops/hive/internal/hive/pipeline"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/ingest"
 	"github.com/colonyops/hive/internal/hive/refusal"
 	"github.com/colonyops/hive/internal/ops"
@@ -35,6 +37,18 @@ func (s routedSources) RunSources(ctx context.Context) (ingest.TickSummary, erro
 		return s.a.pipeline.RunSources(ctx)
 	}
 	return ingest.TickSummary{}, nil
+}
+
+// routedActions runs a confirmed action where the pipeline runs. Only the
+// desktop reaches the daemon's InvokeAction; no MCP or CLI operation does
+// (hc-sydc5n7q, option c).
+type routedActions struct{ a *App }
+
+func (r routedActions) InvokeAction(ctx context.Context, req pipeline.InvokeActionRequest) (dispatch.ActionRunView, error) {
+	if !r.a.PipelineClient() {
+		return r.a.inbox.InvokeAction(ctx, req)
+	}
+	return r.a.hiveDaemon.InvokeAction(ctx, req.ActionID, req.ItemID, req.Input)
 }
 
 // opsRefusal turns a daemon's operation error into the refusal the Wails

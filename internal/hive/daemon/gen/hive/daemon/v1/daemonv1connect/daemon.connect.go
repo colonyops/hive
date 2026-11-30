@@ -45,6 +45,9 @@ const (
 	DaemonServiceReloadProcedure = "/hive.daemon.v1.DaemonService/Reload"
 	// DaemonServiceWatchProcedure is the fully-qualified name of the DaemonService's Watch RPC.
 	DaemonServiceWatchProcedure = "/hive.daemon.v1.DaemonService/Watch"
+	// DaemonServiceInvokeActionProcedure is the fully-qualified name of the DaemonService's
+	// InvokeAction RPC.
+	DaemonServiceInvokeActionProcedure = "/hive.daemon.v1.DaemonService/InvokeAction"
 	// SessionServiceListProcedure is the fully-qualified name of the SessionService's List RPC.
 	SessionServiceListProcedure = "/hive.daemon.v1.SessionService/List"
 	// SessionServiceGetProcedure is the fully-qualified name of the SessionService's Get RPC.
@@ -122,6 +125,12 @@ type DaemonServiceClient interface {
 	// answers failed_precondition while the daemon hosts no pipeline, and it
 	// ends when the daemon stops hosting it.
 	Watch(context.Context, *connect.Request[v1.WatchRequest]) (*connect.ServerStreamForClient[v1.WatchResponse], error)
+	// InvokeAction runs one inbox action the user confirmed in Hive Desktop,
+	// through the same authorization as the in-process call: the item must
+	// exist and the catalog's action must apply to it. Only the desktop calls
+	// it, while it is this daemon's pipeline client; no MCP or CLI operation
+	// reaches it.
+	InvokeAction(context.Context, *connect.Request[v1.InvokeActionRequest]) (*connect.Response[v1.InvokeActionResponse], error)
 }
 
 // NewDaemonServiceClient constructs a client for the hive.daemon.v1.DaemonService service. By
@@ -165,16 +174,23 @@ func NewDaemonServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(daemonServiceMethods.ByName("Watch")),
 			connect.WithClientOptions(opts...),
 		),
+		invokeAction: connect.NewClient[v1.InvokeActionRequest, v1.InvokeActionResponse](
+			httpClient,
+			baseURL+DaemonServiceInvokeActionProcedure,
+			connect.WithSchema(daemonServiceMethods.ByName("InvokeAction")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // daemonServiceClient implements DaemonServiceClient.
 type daemonServiceClient struct {
-	hello  *connect.Client[v1.HelloRequest, v1.HelloResponse]
-	health *connect.Client[v1.HealthRequest, v1.HealthResponse]
-	stop   *connect.Client[v1.StopRequest, v1.StopResponse]
-	reload *connect.Client[v1.ReloadRequest, v1.ReloadResponse]
-	watch  *connect.Client[v1.WatchRequest, v1.WatchResponse]
+	hello        *connect.Client[v1.HelloRequest, v1.HelloResponse]
+	health       *connect.Client[v1.HealthRequest, v1.HealthResponse]
+	stop         *connect.Client[v1.StopRequest, v1.StopResponse]
+	reload       *connect.Client[v1.ReloadRequest, v1.ReloadResponse]
+	watch        *connect.Client[v1.WatchRequest, v1.WatchResponse]
+	invokeAction *connect.Client[v1.InvokeActionRequest, v1.InvokeActionResponse]
 }
 
 // Hello calls hive.daemon.v1.DaemonService.Hello.
@@ -202,6 +218,11 @@ func (c *daemonServiceClient) Watch(ctx context.Context, req *connect.Request[v1
 	return c.watch.CallServerStream(ctx, req)
 }
 
+// InvokeAction calls hive.daemon.v1.DaemonService.InvokeAction.
+func (c *daemonServiceClient) InvokeAction(ctx context.Context, req *connect.Request[v1.InvokeActionRequest]) (*connect.Response[v1.InvokeActionResponse], error) {
+	return c.invokeAction.CallUnary(ctx, req)
+}
+
 // DaemonServiceHandler is an implementation of the hive.daemon.v1.DaemonService service.
 type DaemonServiceHandler interface {
 	Hello(context.Context, *connect.Request[v1.HelloRequest]) (*connect.Response[v1.HelloResponse], error)
@@ -213,6 +234,12 @@ type DaemonServiceHandler interface {
 	// answers failed_precondition while the daemon hosts no pipeline, and it
 	// ends when the daemon stops hosting it.
 	Watch(context.Context, *connect.Request[v1.WatchRequest], *connect.ServerStream[v1.WatchResponse]) error
+	// InvokeAction runs one inbox action the user confirmed in Hive Desktop,
+	// through the same authorization as the in-process call: the item must
+	// exist and the catalog's action must apply to it. Only the desktop calls
+	// it, while it is this daemon's pipeline client; no MCP or CLI operation
+	// reaches it.
+	InvokeAction(context.Context, *connect.Request[v1.InvokeActionRequest]) (*connect.Response[v1.InvokeActionResponse], error)
 }
 
 // NewDaemonServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -252,6 +279,12 @@ func NewDaemonServiceHandler(svc DaemonServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(daemonServiceMethods.ByName("Watch")),
 		connect.WithHandlerOptions(opts...),
 	)
+	daemonServiceInvokeActionHandler := connect.NewUnaryHandler(
+		DaemonServiceInvokeActionProcedure,
+		svc.InvokeAction,
+		connect.WithSchema(daemonServiceMethods.ByName("InvokeAction")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hive.daemon.v1.DaemonService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DaemonServiceHelloProcedure:
@@ -264,6 +297,8 @@ func NewDaemonServiceHandler(svc DaemonServiceHandler, opts ...connect.HandlerOp
 			daemonServiceReloadHandler.ServeHTTP(w, r)
 		case DaemonServiceWatchProcedure:
 			daemonServiceWatchHandler.ServeHTTP(w, r)
+		case DaemonServiceInvokeActionProcedure:
+			daemonServiceInvokeActionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -291,6 +326,10 @@ func (UnimplementedDaemonServiceHandler) Reload(context.Context, *connect.Reques
 
 func (UnimplementedDaemonServiceHandler) Watch(context.Context, *connect.Request[v1.WatchRequest], *connect.ServerStream[v1.WatchResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("hive.daemon.v1.DaemonService.Watch is not implemented"))
+}
+
+func (UnimplementedDaemonServiceHandler) InvokeAction(context.Context, *connect.Request[v1.InvokeActionRequest]) (*connect.Response[v1.InvokeActionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hive.daemon.v1.DaemonService.InvokeAction is not implemented"))
 }
 
 // SessionServiceClient is a client for the hive.daemon.v1.SessionService service.

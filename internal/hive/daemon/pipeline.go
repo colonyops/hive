@@ -309,6 +309,8 @@ type hostedPipeline struct {
 
 	inbox inboxapi.API
 	chats chatapi.API
+	// invoker runs the actions the desktop client invokes.
+	invoker *pipeline.Inbox
 }
 
 // open builds the pipeline over the state dir. It answers nil and no error
@@ -465,11 +467,12 @@ func (p *hostedPipeline) build(ctx context.Context, h *pipelineHost, paths setti
 		}
 	}
 
+	p.invoker = pipeline.NewInbox(pipeline.InboxDeps{
+		Items: st.InboxItems, Commands: st.OutputCommands, NodeRuns: st.NodeRuns, Catalog: p.actions,
+		Worker: p.runner.Worker(), Remotes: remotes, Paused: p.own.Refusal,
+	})
 	p.inbox = inboxapi.NewLocal(inboxapi.LocalDeps{
-		Inbox: pipeline.NewInbox(pipeline.InboxDeps{
-			Items: st.InboxItems, Commands: st.OutputCommands, NodeRuns: st.NodeRuns, Catalog: p.actions,
-			Worker: p.runner.Worker(), Remotes: remotes, Paused: p.own.Refusal,
-		}),
+		Inbox:      p.invoker,
 		ActionRuns: pipeline.NewActionRuns(st.ActionRuns, dispatch.NewFlowActions(p.flows, p.actions)),
 		ItemSessions: pipeline.NewItemSessions(pipeline.ItemSessionsDeps{
 			Items: st.InboxItems, Links: st.ItemSessions, Sessions: h.sessions.ListSessions,

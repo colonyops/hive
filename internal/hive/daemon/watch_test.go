@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"testing"
@@ -14,7 +15,10 @@ import (
 	"github.com/colonyops/hive/internal/hive/daemon/daemonpath"
 	"github.com/colonyops/hive/internal/hive/daemon/gen/hive/daemon/v1/daemonv1connect"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
+	"github.com/colonyops/hive/internal/hive/refusal"
+	"github.com/colonyops/hive/internal/ops"
 )
 
 // watchDaemon serves the control service over a socket with host as its
@@ -184,4 +188,13 @@ func TestWatchDropsForASlowClientAndLeavesAGap(t *testing.T) {
 			t.Fatal("the last event never arrived")
 		}
 	}
+}
+
+func TestInvokeActionWithoutAPipelineIsUnavailable(t *testing.T) {
+	t.Parallel()
+	client := watchDaemon(t, &pipelineHost{})
+	_, err := client.InvokeAction(t.Context(), "open", 1, dispatch.ActionInvocationInput{})
+	r, ok := errors.AsType[*refusal.Error](err)
+	require.True(t, ok, "%v", err)
+	assert.Equal(t, ops.KindUnavailable, r.Kind)
 }

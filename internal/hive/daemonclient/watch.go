@@ -21,6 +21,8 @@ type WatchEvent struct {
 var (
 	// ErrWatchUnsupported is a daemon whose hive predates Watch.
 	ErrWatchUnsupported = errors.New("the daemon's hive is too old to stream pipeline changes; update hive and restart its daemon")
+	// ErrInvokeActionUnsupported is a daemon whose hive predates InvokeAction.
+	ErrInvokeActionUnsupported = errors.New("the daemon's hive is too old to run inbox actions; update hive and restart its daemon")
 	// ErrNotHostingPipeline is a daemon that hosts no inbox pipeline.
 	ErrNotHostingPipeline = errors.New("the daemon does not host the inbox pipeline")
 )

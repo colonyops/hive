@@ -13,11 +13,17 @@ import (
 // views the sidebar renders and the explicit action invocations a user
 // confirms from the detail pane. pipeline.Inbox does the work.
 type InboxService struct {
-	inbox *pipeline.Inbox
+	inbox   *pipeline.Inbox
+	invoker actionInvoker
+}
+
+// actionInvoker runs a confirmed action where the pipeline runs.
+type actionInvoker interface {
+	InvokeAction(ctx context.Context, req pipeline.InvokeActionRequest) (dispatch.ActionRunView, error)
 }
 
 func newInboxService(inbox *pipeline.Inbox) *InboxService {
-	return &InboxService{inbox: inbox}
+	return &InboxService{inbox: inbox, invoker: inbox}
 }
 
 func (s *InboxService) ListByFeed(ctx context.Context, profileID, feedID string, limit int) ([]stores.InboxItem, error) {
@@ -109,7 +115,7 @@ type InvokeActionRequest struct {
 // kind, and the item must have an id. Executable configuration is always
 // re-resolved from the catalog rather than taken from the caller.
 func (s *InboxService) InvokeAction(ctx context.Context, req InvokeActionRequest) (dispatch.ActionRunView, error) {
-	return fromRefusal1(s.inbox.InvokeAction(ctx, pipeline.InvokeActionRequest(req)))
+	return fromRefusal1(s.invoker.InvokeAction(ctx, pipeline.InvokeActionRequest(req)))
 }
 
 // RenderClipboardAction renders one clipboard action once per ordered item and

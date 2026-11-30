@@ -492,6 +492,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.ActionRuns = newActionRunsService(a.actionRuns)
 	a.inbox = pipeline.NewInbox(pipeline.InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.pipeline.Worker(), Remotes: a.generatedRemote, Paused: a.pipelineRefusal})
 	a.Inbox = newInboxService(a.inbox)
+	a.Inbox.invoker = routedActions{a}
 	a.MenuBar = newMenuBarService(MenuBarDeps{
 		Settings: cfg.SettingsStore,
 		Flows:    a.flowStore,

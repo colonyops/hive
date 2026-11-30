@@ -195,3 +195,17 @@ func TestClientRefreshesSourcesInTheDaemon(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, catalog.Valid)
 }
+
+func TestClientInvokesActionsInTheDaemon(t *testing.T) {
+	t.Parallel()
+	a := claimBeside(t, true)
+	service := &InboxService{invoker: routedActions{a}}
+
+	// A reader refuses as unavailable before it looks at the item; the
+	// daemon's not_found proves the call ran there, with its kind intact.
+	_, err := service.InvokeAction(t.Context(), InvokeActionRequest{ActionID: "open", ItemID: 424242})
+	var appErr *Error
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, KindNotFound, appErr.Kind, appErr.Msg)
+	assert.Contains(t, appErr.Msg, "inbox item 424242 not found")
+}
