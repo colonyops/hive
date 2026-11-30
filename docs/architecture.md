@@ -82,14 +82,14 @@ individual choices; this document describes the shape everything fits into.
 > [Terminal sessions](#terminal-sessions).
 >
 > Agent workspaces are a third driving surface, behind the same terminal
-> transport rather than a new one: `cmd/desktop/internal/app/agentws` owns a
+> transport rather than a new one: `internal/hive/chats/agentws` owns a
 > generated-and-disposable on-disk root (ADR workspace-directories-are-generated-and-disposable) and drives sessions as tmux
 > sessions named `agentws-<terminal id>` — not hive ones, but riding the same
 > `tmuxcc.Manager` and tmux stream a hive session's terminal does, which is
 > what lets a session survive an app restart (ADR agent-workspace-sessions-are-tmux-sessions). The persisted random terminal id avoids row-id collisions across isolated databases
 > (ADR agent-workspace-tmux-sessions-use-persisted-random-ids); its control plane
 > rides `httpapi`'s `/api/terminal/` prefix and authenticates per handler
-> because it spawns processes too. `cmd/desktop/internal/app/mcpcatalog` is the shipped
+> because it spawns processes too. `internal/hive/chats/mcpcatalog` is the shipped
 > MCP server registry it wires workspaces against. See
 > [Agent workspaces](#agent-workspaces).
 >
@@ -285,6 +285,7 @@ needs no lint edit:
 | Web | `internal/web/` | Shared HTTP plumbing every program's HTTP surface uses: the error wire shape, `mid/` middleware, `extractors/` input decoding | everything except `hive/` and `store/` | `web-is-plumbing` |
 | Engine | `internal/hive/` | One subpackage per application service (`drive` owns the document tree under the context root), the event bus, and `hive.Engine`, which composes them | everything above | |
 | Pipeline | `internal/hive/pipeline/` | The inbox pipeline's own module: `desktop-pipeline.db` (`store/`), `settings.yaml` (`settings/`), the Runner and its lock, the pipeline bus, the producer (`ingest/`), the flow engine (`runtime/`), the output worker (`dispatch/`), the flow schema (`flow/`), the actions catalog (`actions/`), the source connectors and their registry (`sources/`), and the leaves the connectors share. It keeps its own store and settings, so `store-is-persistence` and `config-is-data` do not apply to it, and the desktop may import it | everything the engine may import | |
+| Chats | `internal/hive/chats/` | The chat backend: agent workspaces (`agentws/`), schedules (`schedule/`), the shipped MCP catalog (`mcpcatalog/`), skills and prompts. It persists through the pipeline's store. `chats.Service` launches, resumes, ends and lists chats on a `Terminals` port and never attaches; the desktop's `AgentWorkspacesService` attaches panes, resizes them, reads their screens, and hands everything else to it | everything the engine may import, and `pipeline/` | |
 | Engine consumers | `internal/hive/sessionapi`, `daemon`, `daemon/daemonpath`, `daemonclient`, `servers`, `hivetest` | Code both programs share that runs on a whole `hive.Engine`: the session API over the engine or over RPC, the hive daemon that serves it, the socket and lock paths a client finds it by, the fleet of the local session API and each remote server, and the engine test fakes | everything above, including the engine root | |
 | Programs | `cmd/hive/internal/`, `cmd/desktop/internal/`, `cmd/drive-server/internal/` | Input, rendering, program-only features, program-only config | any shared layer except the stores, their own tree | `core`, `programs-use-services`, `cli-no-desktop-deps`, `desktop-no-cli-deps`, `drive-server-no-program-deps` |
 
@@ -601,6 +602,13 @@ internal/                         # the hive engine both programs run on (see
       icons/  slug/  sourcemark/  #     feed glyphs, slugs, webhook image marks
       dirwatch/                   #     the debounced directory watcher behind
                                   #     actions, flows and agentws hot-reload
+    chats/                        #   the chat backend, moving out of the desktop
+                                  #   app with the pipeline (D9)
+      agentws/                    #     workspaces: manifests, the MCP and skill
+                                  #     libraries, generation, the launch line
+      schedule/                   #     cron specs and the scheduler loop
+      mcpcatalog/                 #     the shipped MCP servers and their docs
+      skills/  prompts/           #     SKILL.md rendering; the Go-owned LLM prompts
     messaging/  drive/            #   drive: the document tree under the context root
     todo/  gitstatus/  doctor/
   releasenotes/                   # release tooling, outside the layers: the
@@ -640,7 +648,7 @@ has per-type config.
 | **Action type** | `pipeline/actions` | config struct + `Validate`, one registry line, `actions/docs/<type>.md`, an `Executor`, one dispatcher line, the editable-catalog branch, and the YAML writer branch (`actionNode` in `store.go`) — the writer and the editable catalog both fail closed on a registered type with no branch, enforced by a registry-ranging roundtrip test. **Envelope fields are not part of that checklist**: `targets`, `icon`, `applies_to`, `show_in_detail` and the declared `inputs` a new type inherits for free, because every type renders over the same `OutputData` (ADR action-declared-inputs, ADR actions-target-terminal-sessions-and-windows, ADR the-code-status-bar-offers-configured-actions-as-a-statusbar-target). A type that cannot serve a terminal target says so in `TerminalCapable`, beside `HeadlessCapable`, and `validateActions` refuses the declaration. A thing that does not dispatch at all is not an action type: the pop-up launchers are their own list in the same file, with their own struct and no envelope (ADR launchers-are-their-own-list-in-actions-yml) |
 | **Source connector** | `pipeline/sources` | a `Descriptor`, a config struct with `Validate`, and a `Factory` — plus one line in `sources/registry.go` and one in `app`'s factory map. `flow`'s and `runtime`'s registries derive their entries, so neither is touched, and a test pins the Go registry against the frontend's `nodes/<type>/` directories. Still needs `flow/docs/<type>.md` and a `nodes/<type>/` editor entry until forms are schema-driven — but not a Settings ▸ Integrations entry: its presentation/drawer maps are an optional frontend nicety keyed by connector type, and a type they don't know still renders a generic card rather than being dropped (a spec pins that fallback), so a connector is functional in Settings before its presentation lands |
 | **Script runtime** | `app/runtime` | a `ScriptRuntime` implementation and one registry line |
-| **MCP server type** | `app/mcpcatalog` | a `Descriptor` carrying a fixed `Server` (transport, command/args/env or url/headers) and one registry line, plus `mcpcatalog/docs/<type>.md` — a registry↔docs bijection test fails an entry with no doc. This is the connector precedent (`pipeline/sources`) extended minus its config factory: a shipped entry carries no per-workspace configuration in M1, so there is nothing for a factory to construct |
+| **MCP server type** | `chats/mcpcatalog` | a `Descriptor` carrying a fixed `Server` (transport, command/args/env or url/headers) and one registry line, plus `mcpcatalog/docs/<type>.md` — a registry↔docs bijection test fails an entry with no doc. This is the connector precedent (`pipeline/sources`) extended minus its config factory: a shipped entry carries no per-workspace configuration in M1, so there is nothing for a factory to construct |
 
 ### Documentation is part of the declaration
 
@@ -2423,7 +2431,7 @@ Applets are the exception to the prefix: see "Applets".
 
 ### Agent workspaces
 
-`cmd/desktop/internal/app/agentws` owns the on-disk agent-workspace root
+`internal/hive/chats/agentws` owns the on-disk agent-workspace root
 (`settings.Paths.AgentWorkspacesDir`, default `<ConfigDir>/workspaces`):
 `mcps.yaml`, `skills.yml`, the shared skills directory `.shared/skills/`, and
 one directory per
@@ -2917,11 +2925,11 @@ schedule state is one store call and the session and schedule deletes join
 one `Stores.WithinTx`
 (ADR scheduled-chats-are-declared-in-the-workspace-manifest-and-their-run-state-lives-in-sqlite).
 
-`cmd/desktop/internal/app/schedule` is a leaf: cron parsing, the `text/template` prompt
+`internal/hive/chats/schedule` is a leaf: cron parsing, the `text/template` prompt
 renderer, and `Evaluate`, the pure catch-up decision. It declares the
-consumer-defined ports `Source`, `Store` and `Launcher`; `App` satisfies them
-in `schedule_adapters.go` over `agentws` and `stores.ScheduleStore`, and the
-package imports neither. The adapter is the only place `time.Time` meets the
+consumer-defined ports `Source`, `Store` and `Launcher`; `chats.Service`
+satisfies them in `internal/hive/chats/scheduler.go` over `agentws` and
+`stores.ScheduleStore`, and the package imports neither. The adapter is the only place `time.Time` meets the
 store's unix milliseconds. The rules the planner keeps: a schedule with no cursor, or whose
 `cron` differs from the cursor's, starts from now with no run; every
 occurrence since the cursor folds into one run tagged `catch_up`, or one
@@ -2930,14 +2938,14 @@ run's chat is live; a failed launch is recorded and never retried.
 
 `App.scheduler` is one `*schedule.Scheduler` on the App-owned lifecycle,
 started after the agent-workspace watcher and stopped before
-`terminals.Stop`. It reloads on `AgentWorkspacesService.OnSchedulesChanged`
-and on the watcher's reload. `AgentWorkspacesService` publishes
+`terminals.Stop`. It reloads on `chats.Service.OnSchedulesChanged`
+and on the watcher's reload. `chats.Service` publishes
 `events.SchedulesUpdated{Workspace}` after a manifest write and after a
 scheduled chat ends itself, and the scheduler's `OnRun` publishes it after a
 run; the Wails boundary degrades it to the coalesced `schedules:updated`
 wake-up. Both services list schedules through one `scheduleHistory`, so the
 workspace view and the MCP tools cannot disagree about a row's last run.
-`app.SchedulesService` fronts the scheduler with
+`chats.Schedules`, behind `app.SchedulesService`, fronts the scheduler with
 `RunNow`, `Runs` and `Preview`, on the token-guarded
 `/api/terminal/agents/schedules/...` prefix because "run now" spawns a
 process. The MCP server carries `workspace_list`, `schedule_list`,

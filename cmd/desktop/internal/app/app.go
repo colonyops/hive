@@ -16,18 +16,18 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/applets"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/hivewatch"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/profileimg"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/ptyterm"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/report"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/schedule"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/terminalimg"
 	"github.com/colonyops/hive/internal/config"
 	"github.com/colonyops/hive/internal/domain/multiplexer"
 	"github.com/colonyops/hive/internal/domain/review"
 	"github.com/colonyops/hive/internal/hive"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
+	"github.com/colonyops/hive/internal/hive/chats/schedule"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	hiveevents "github.com/colonyops/hive/internal/hive/events"
 	"github.com/colonyops/hive/internal/hive/pipeline"
@@ -602,20 +602,19 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		Logger:  cfg.Logger,
 	})
 
-	// After AgentWorkspaces: the scheduler launches chats through it, and the
-	// service reads the same workspace store the scheduler takes its specs
-	// from.
-	a.scheduler = a.buildScheduler(cfg.Logger)
-	a.Schedules = newSchedulesService(SchedulesDeps{
-		Workspaces: a.agentWorkspaceStore,
-		Schedules:  a.Stores.Schedules,
-		Sessions:   a.Stores.AgentSessions,
-		Scheduler:  a.scheduler,
-		Logger:     cfg.Logger,
+	// After AgentWorkspaces: the scheduler launches chats through its chat
+	// service. It runs in every mode, mock ones included: a fixture root
+	// declares no schedules, so the loop passes over an empty set rather than
+	// becoming a second startup path to keep in step.
+	a.scheduler = a.AgentWorkspaces.Chats().NewScheduler(cfg.Logger, func(run schedule.Run) {
+		a.Events.Publish(a.ctx, events.SchedulesUpdated{Workspace: run.Workspace})
+		a.Activity.Record(a.ctx, activity.ScheduleRun(
+			run.ScheduleName, run.Workspace, string(run.Status), scheduleRunDetail(run)))
 	})
+	a.Schedules = &SchedulesService{schedules: a.AgentWorkspaces.Chats().Schedules(a.scheduler)}
 	// Schedules are saved with the manifest, so the write that reaches the
 	// running loop is the workspace editor's, not a route of its own.
-	a.AgentWorkspaces.OnSchedulesChanged = func(string) { a.scheduler.Reload() }
+	a.AgentWorkspaces.Chats().OnSchedulesChanged = func(string) { a.scheduler.Reload() }
 	a.pipeline.Own(a.scheduler)
 
 	built = true
@@ -1076,12 +1075,12 @@ func (a *App) generatedRemote(repo, itemURL string) string {
 	return a.hive.Sessions().GeneratedRemote(repo, itemURL)
 }
 
-// workspaceLauncher reaches AgentWorkspaces at launch time, because the
-// pipeline is built before that service is.
+// workspaceLauncher reaches the chat service at launch time, because the
+// pipeline is built before it is.
 type workspaceLauncher struct{ a *App }
 
 func (w workspaceLauncher) LaunchWorkspaceSession(ctx context.Context, req dispatch.LaunchWorkspaceSessionRequest) (dispatch.SessionExecutionOutcome, error) {
-	return w.a.AgentWorkspaces.LaunchWorkspaceSession(ctx, req)
+	return w.a.AgentWorkspaces.Chats().LaunchWorkspaceSession(ctx, req)
 }
 
 type defaultAgentEnvReader struct{ env *execenv.Resolver }

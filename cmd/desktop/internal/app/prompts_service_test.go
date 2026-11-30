@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/prompts"
+	"github.com/colonyops/hive/internal/hive/chats/prompts"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 )
 

@@ -99,7 +99,7 @@ is reachable by URL only, which is the same as not existing.
   made** goes in an ADR. A user page says what a thing does and what it needs,
   never how it is implemented.
 - **A change to a config schema also changes what the agent is told.** The
-  shipped skills under `cmd/desktop/internal/app/prompts/templates/` and the per-type docs
+  shipped skills under `internal/hive/chats/prompts/templates/` and the per-type docs
   they splice in (`flow/docs/*.md`, `actions/docs/*.md`, `mcpcatalog/docs/*.md`)
   are the agent's reference. A field documented on the site but not there
   means the Hive workspace writes it wrong. That is the `desktop-shipped-skills`

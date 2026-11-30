@@ -15,12 +15,13 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/colonyops/hive/internal/hive/chats/prompts"
 	"github.com/colonyops/hive/internal/hive/pipeline/slug"
 )
 
 const (
 	// FileName is the file that makes a directory under the applets root an applet.
-	FileName = "applet.yaml"
+	FileName = prompts.AppletFileName
 	// DefaultEntry is the page an applet opens on.
 	DefaultEntry = "index.html"
 	// DefaultTitlebarWidth matches the bar's square icon buttons.

@@ -25,7 +25,7 @@ func TestLeafPackage_DoesNotImportDomainPackages(t *testing.T) {
 		"github.com/colonyops/hive/internal/hive/pipeline/settings",
 		"github.com/colonyops/hive/internal/hive/pipeline/flow",
 		"github.com/colonyops/hive/internal/hive/pipeline/actions",
-		"github.com/colonyops/hive/cmd/desktop/internal/app/agentws",
+		"github.com/colonyops/hive/internal/hive/chats/agentws",
 	}
 
 	for _, dep := range deps {

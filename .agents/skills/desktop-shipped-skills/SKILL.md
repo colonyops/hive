@@ -6,8 +6,8 @@ compatibility: Requires Go and mise. Editing a template changes generated output
 
 # Change a shipped skill
 
-A shipped skill is a **rendered prompt**, not a file. `cmd/desktop/internal/app/prompts`
-owns the text (ADR go-owned-llm-prompts) and `cmd/desktop/internal/app/skills` wraps it in
+A shipped skill is a **rendered prompt**, not a file. `internal/hive/chats/prompts`
+owns the text (ADR go-owned-llm-prompts) and `internal/hive/chats/skills` wraps it in
 the Agent Skills `SKILL.md` format. `app.SkillsService` composes the two: slug
 is `hive-<prompt id>` and the frontmatter description is the prompt's
 description plus `Use when configuring this in Hive Desktop (<target>).`
@@ -23,7 +23,7 @@ have nothing to do with these — do not confuse the two.
 
 ## Edit what a skill says
 
-Prompt text lives in `cmd/desktop/internal/app/prompts/templates/*.tmpl`, never in a Go
+Prompt text lives in `internal/hive/chats/prompts/templates/*.tmpl`, never in a Go
 string literal or a frontend component. Three rules decide which file to open:
 
 - Wording shared by more than one prompt goes in `fragments.tmpl` and is
@@ -40,7 +40,7 @@ string literal or a frontend component. Three rules decide which file to open:
 ## Add a skill
 
 A template in `templates/` plus one entry in `definitions`
-(`cmd/desktop/internal/app/prompts/prompts.go`) with `listed: true`. Nothing else changes:
+(`internal/hive/chats/prompts/prompts.go`) with `listed: true`. Nothing else changes:
 `SkillsService.ShippedSkills` reports whatever the catalog holds, so the
 seeded `hive` package's `hive-*` pattern picks the new slug up and every
 workspace that enabled that package carries it on its next open — no manifest
@@ -62,7 +62,7 @@ go test ./cmd/desktop/internal/app/...   # prompts, the SKILL.md renderer, and S
 mise run check                   # the pre-push gate: generate, tidy, lint, test
 ```
 
-`cmd/desktop/internal/app/prompts/prompts_test.go` is the real specification and asserts
+`internal/hive/chats/prompts/prompts_test.go` is the real specification and asserts
 against the registries, not fixed lists: every definition renders with no
 unresolved template field, the flows and actions prompts cover every registered
 node/action type, each prompt carries this install's paths, and rendering is

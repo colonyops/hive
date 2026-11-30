@@ -9,8 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/applets"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/mcpcatalog"
+	"github.com/colonyops/hive/internal/hive/chats/mcpcatalog"
 	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
@@ -359,11 +358,4 @@ func TestAppletsPromptWithoutABriefLeavesTheTaskOpen(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, prompt.Text, "<describe it here>")
 	assert.NotContains(t, prompt.Text, "## Style:")
-}
-
-func TestAppletsPromptSchemaParses(t *testing.T) {
-	prompt, err := newTestService(t).Render("applets", Input{})
-	require.NoError(t, err)
-	_, err = applets.Parse("containers", []byte(fencedBlock(t, prompt.Text, "yaml")), "")
-	require.NoError(t, err)
 }

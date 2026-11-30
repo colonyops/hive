@@ -3,7 +3,7 @@ package agentws
 import (
 	"fmt"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/mcpcatalog"
+	"github.com/colonyops/hive/internal/hive/chats/mcpcatalog"
 )
 
 // Library is the user's own MCP server library (mcps.yaml). The field set is

@@ -7,10 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/colonyops/hive/internal/hive/chats"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
@@ -26,7 +28,7 @@ func TestCreateChatStartsDetachedWithTheUnframedPromptAndPins(t *testing.T) {
 	updated := make(chan struct{}, 4)
 	events.Subscribe(t.Context(), svc.events, "test", events.Buffer(4), func(context.Context, events.AgentChatsUpdated) { updated <- struct{}{} })
 
-	view, err := svc.CreateChat(t.Context(), CreateChat{
+	view, err := svc.CreateChat(t.Context(), chats.CreateChat{
 		Workspace: "orchestrator", Name: " Manage sessions ", Prompt: "watch these sessions", PinToCode: true,
 	})
 	require.NoError(t, err)

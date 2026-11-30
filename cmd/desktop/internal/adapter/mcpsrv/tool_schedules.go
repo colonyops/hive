@@ -5,7 +5,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app"
+	chatsvc "github.com/colonyops/hive/internal/hive/chats"
+
 	"github.com/colonyops/hive/internal/ops"
 	"github.com/colonyops/hive/internal/ops/workspaces"
 )
@@ -106,7 +107,7 @@ func (ctrl *Controller) ListSchedules(ctx context.Context, in workspaces.Workspa
 }
 
 func (ctrl *Controller) PutSchedule(ctx context.Context, in workspaces.SchedulePutIn) (scheduleView, error) {
-	row, err := ctrl.core.AgentWorkspaces.PutSchedule(ctx, ctrl.workspaceDir(in.Workspace), app.SchedulePatch{
+	row, err := ctrl.core.AgentWorkspaces.PutSchedule(ctx, ctrl.workspaceDir(in.Workspace), chatsvc.SchedulePatch{
 		ID: in.ID, Name: in.Name, Cron: in.Cron, Prompt: in.Prompt, Disabled: in.Disabled, OnMissed: in.OnMissed,
 	})
 	if err != nil {
@@ -124,7 +125,7 @@ func (ctrl *Controller) RemoveSchedule(ctx context.Context, in workspaces.Schedu
 }
 
 func (ctrl *Controller) PreviewSchedule(ctx context.Context, in workspaces.SchedulePreviewIn) (previewScheduleOutput, error) {
-	preview, err := ctrl.core.Schedules.Preview(ctx, app.PreviewRequest{Workspace: ctrl.workspaceDir(in.Workspace), Cron: in.Cron, Prompt: in.Prompt})
+	preview, err := ctrl.core.Schedules.Preview(ctx, chatsvc.PreviewRequest{Workspace: ctrl.workspaceDir(in.Workspace), Cron: in.Cron, Prompt: in.Prompt})
 	if err != nil {
 		return previewScheduleOutput{}, err
 	}
@@ -165,7 +166,7 @@ func (ctrl *Controller) workspaceDir(arg string) string {
 	return filepath.Base(arg)
 }
 
-func scheduleViewFrom(row app.ScheduleView) scheduleView {
+func scheduleViewFrom(row chatsvc.ScheduleView) scheduleView {
 	view := scheduleView{
 		ID: row.ID, Name: row.Name, Cron: row.Cron, Prompt: row.Prompt,
 		Disabled: row.Disabled, OnMissed: row.OnMissed,
@@ -180,7 +181,7 @@ func scheduleViewFrom(row app.ScheduleView) scheduleView {
 	return view
 }
 
-func scheduleRunViewFrom(run app.RunView) scheduleRunView {
+func scheduleRunViewFrom(run chatsvc.RunView) scheduleRunView {
 	return scheduleRunView{
 		ID: run.ID, ScheduleID: run.ScheduleID,
 		ScheduledFor: localTime(run.ScheduledFor), StartedAt: localTime(run.StartedAt),

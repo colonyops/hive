@@ -54,9 +54,9 @@ pre-commit:
         - "internal/hive/pipeline/jobs/jobs.go"
         - "internal/hive/pipeline/store/models/classify.go"
         - "internal/hive/pipeline/flow/flow.go"
-        - "cmd/desktop/internal/app/mcpcatalog/mcpcatalog.go"
-        - "cmd/desktop/internal/app/agentws/workspace.go"
-        - "cmd/desktop/internal/app/schedule/spec.go"
+        - "internal/hive/chats/mcpcatalog/mcpcatalog.go"
+        - "internal/hive/chats/agentws/workspace.go"
+        - "internal/hive/chats/schedule/spec.go"
       run: mise run check:generate
 
 # Push is the meaningful boundary for headless work — the wrap/PR step — so the

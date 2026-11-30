@@ -1,18 +1,15 @@
-package app
+package chats
 
 import (
 	"context"
-	"fmt"
-	"strings"
 	"time"
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/schedule"
-	"github.com/colonyops/hive/internal/hive/pipeline/activity"
-	"github.com/colonyops/hive/internal/hive/pipeline/events"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
+	"github.com/colonyops/hive/internal/hive/chats/schedule"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
+	"github.com/colonyops/hive/internal/ops"
 )
 
 // scheduleWorkspaces is both the scheduler's Source and its WorkspaceNamer: a
@@ -126,7 +123,7 @@ func scheduleRunFromRecord(rec stores.ScheduleRun) schedule.Run {
 
 // scheduleLauncher goes through the same service a hand-started chat does, so
 // a scheduled run gets the regenerated artifacts and the same session cap.
-type scheduleLauncher struct{ workspaces *AgentWorkspacesService }
+type scheduleLauncher struct{ workspaces *Service }
 
 func (l scheduleLauncher) Launch(ctx context.Context, req schedule.LaunchRequest) (string, error) {
 	view, err := l.workspaces.StartScheduledSession(ctx, StartScheduledSession{
@@ -141,7 +138,7 @@ func (l scheduleLauncher) Launch(ctx context.Context, req schedule.LaunchRequest
 	// to reach the run history as a failure -- a CLI that is not on PATH, or a
 	// flag it rejected, is not a chat that ran.
 	if view.ExitedEarly {
-		return "", Errorf(KindInternal, "%s", view.Notice)
+		return "", errorf(ops.KindInternal, "%s", view.Notice)
 	}
 	return view.ID, nil
 }
@@ -150,35 +147,16 @@ func (l scheduleLauncher) SessionLive(ctx context.Context, sessionID string) (bo
 	return l.workspaces.SessionLive(ctx, sessionID)
 }
 
-// buildScheduler runs in every mode, mock ones included: a fixture root
-// declares no schedules, so the loop passes over an empty set rather than
-// becoming a second startup path to keep in step.
-func (a *App) buildScheduler(logger zerolog.Logger) *schedule.Scheduler {
-	workspaces := scheduleWorkspaces{store: a.agentWorkspaceStore}
+// NewScheduler builds the loop that launches each workspace's scheduled chats
+// when they come due. onRun sees every run it records.
+func (s *Service) NewScheduler(logger zerolog.Logger, onRun func(schedule.Run)) *schedule.Scheduler {
+	workspaces := scheduleWorkspaces{store: s.store}
 	return schedule.New(schedule.Options{
 		Source:   workspaces,
 		Names:    workspaces,
-		Store:    scheduleStore{schedules: a.Stores.Schedules},
-		Launcher: scheduleLauncher{workspaces: a.AgentWorkspaces},
+		Store:    scheduleStore{schedules: s.schedules},
+		Launcher: scheduleLauncher{workspaces: s},
 		Logger:   logger,
-		OnRun: func(run schedule.Run) {
-			a.Events.Publish(a.ctx, events.SchedulesUpdated{Workspace: run.Workspace})
-			a.Activity.Record(a.ctx, activity.ScheduleRun(
-				run.ScheduleName, run.Workspace, string(run.Status), scheduleRunDetail(run)))
-		},
+		OnRun:    onRun,
 	})
-}
-
-func scheduleRunDetail(run schedule.Run) string {
-	parts := []string{string(run.Reason)}
-	if run.Missed > 0 {
-		parts = append(parts, fmt.Sprintf("%d missed", run.Missed))
-	}
-	if run.SessionID != "" {
-		parts = append(parts, fmt.Sprintf("chat %s", run.SessionID))
-	}
-	if run.Error != "" {
-		parts = append(parts, run.Error)
-	}
-	return strings.Join(parts, " · ")
 }

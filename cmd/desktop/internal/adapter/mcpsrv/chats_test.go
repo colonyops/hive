@@ -14,8 +14,8 @@ import (
 
 	"github.com/colonyops/hive/cmd/desktop/internal/adapter/mcpsrv"
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/apptest"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
 )
 
 const chatsToken = "test-token"

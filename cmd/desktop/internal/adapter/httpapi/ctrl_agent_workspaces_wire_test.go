@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	chatsvc "github.com/colonyops/hive/internal/hive/chats"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/colonyops/hive/cmd/desktop/internal/app"
 )
 
 // The schedule fields the Chats area reads: a workspace always carries its
@@ -19,15 +19,15 @@ import (
 // are what get pinned.
 func TestAgentViewsCarryTheScheduleFields(t *testing.T) {
 	t.Parallel()
-	session, err := json.Marshal(toAgentSessionView(app.SessionView{ID: "0199bd8f-e6a8-74e2-a10b-3d717cf6abf5", ScheduleID: "weekly"}))
+	session, err := json.Marshal(toAgentSessionView(chatsvc.SessionView{ID: "0199bd8f-e6a8-74e2-a10b-3d717cf6abf5", ScheduleID: "weekly"}))
 	require.NoError(t, err)
 	assert.Contains(t, string(session), `"scheduleId":"weekly"`)
 
-	byHand, err := json.Marshal(toAgentSessionView(app.SessionView{ID: "0199bd8f-f306-713f-a745-79173c8ea605"}))
+	byHand, err := json.Marshal(toAgentSessionView(chatsvc.SessionView{ID: "0199bd8f-f306-713f-a745-79173c8ea605"}))
 	require.NoError(t, err)
 	assert.Contains(t, string(byHand), `"scheduleId":""`, "a chat a person started names no schedule")
 
-	workspace, err := json.Marshal(toAgentWorkspaceView(app.WorkspaceView{Dir: "demo"}))
+	workspace, err := json.Marshal(toAgentWorkspaceView(chatsvc.WorkspaceView{Dir: "demo"}))
 	require.NoError(t, err)
 	assert.Contains(t, string(workspace), `"schedules":[]`, "never null on the wire")
 }

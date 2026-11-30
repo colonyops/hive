@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/mcpcatalog"
+	"github.com/colonyops/hive/internal/hive/chats/mcpcatalog"
 )
 
 // ErrInvalidSkillSlug reports a skill slug that does not resolve to a direct

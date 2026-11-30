@@ -5,7 +5,7 @@ import (
 	"net"
 	"strconv"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/prompts"
+	"github.com/colonyops/hive/internal/hive/chats/prompts"
 	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
@@ -201,7 +201,7 @@ func (s *GiteaService) Disconnect(ctx context.Context, account string) error {
 }
 
 // PromptsService owns the paste-ready LLM prompts. Prompt text lives in
-// app/prompts; this resolves the install-specific environment they render
+// chats/prompts; this resolves the install-specific environment they render
 // against.
 type PromptsService struct {
 	paths    settings.Paths

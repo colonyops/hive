@@ -1,4 +1,4 @@
-package app
+package chats
 
 import (
 	"testing"
@@ -7,10 +7,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/schedule"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
+	"github.com/colonyops/hive/internal/hive/chats/schedule"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
+	"github.com/colonyops/hive/internal/ops"
 )
 
 func newTestScheduleStore(t *testing.T) scheduleStore {
@@ -115,16 +116,15 @@ func TestScheduleSnapshotListsOnlyTheValidWorkspaces(t *testing.T) {
 // PATH has to reach the run history as a failure rather than as a launched run
 // carrying a chat id nothing is running behind.
 func TestScheduleLauncherFailsOnAnImmediateExit(t *testing.T) {
-	isolateConfig(t)
+	t.Parallel()
 	root := t.TempDir()
 	writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", "this-binary-does-not-exist-anywhere-12345"+agentws.PromptTail, ""))
-	svc := newTestAgentWorkspacesService(t, root, nil)
-	svc.earlyExitWindow = testExitWindow
+	svc := newTestService(t, root, withEarlyExitWindow(testExitWindow))
 
-	launcher := scheduleLauncher{workspaces: svc}
+	launcher := scheduleLauncher{workspaces: svc.Service}
 	_, err := launcher.Launch(t.Context(), schedule.LaunchRequest{Workspace: "demo", Name: "weekly", Prompt: "go"})
 
 	require.Error(t, err)
-	assert.Equal(t, KindInternal, KindOf(err))
+	assert.Equal(t, ops.KindInternal, KindOf(err))
 	assert.Contains(t, err.Error(), "exited immediately")
 }

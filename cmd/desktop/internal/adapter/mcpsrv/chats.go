@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 
+	chatsvc "github.com/colonyops/hive/internal/hive/chats"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rs/zerolog"
 
@@ -109,7 +111,7 @@ type chatView struct {
 	Notice    string `json:"notice,omitempty"`
 }
 
-func toChatView(v app.SessionView) chatView {
+func toChatView(v chatsvc.SessionView) chatView {
 	return chatView{
 		ID: v.ID, Workspace: v.Workspace, Name: v.Name, Agent: v.Agent, Slug: v.Slug,
 		Running: v.TerminalID != "", PinnedAt: v.PinnedAt, Notice: v.Notice,
@@ -133,7 +135,7 @@ func (ctrl *ChatsController) ListChats(ctx context.Context, in chats.ChatListIn)
 }
 
 func (ctrl *ChatsController) CreateChat(ctx context.Context, in chats.ChatCreateIn) (chatView, error) {
-	view, err := ctrl.core.AgentWorkspaces.CreateChat(ctx, app.CreateChat{
+	view, err := ctrl.core.AgentWorkspaces.CreateChat(ctx, chatsvc.CreateChat{
 		Workspace: in.Workspace, Name: in.Name, Prompt: in.Prompt, PinToCode: in.PinToCode,
 	})
 	if err != nil {

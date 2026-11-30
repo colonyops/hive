@@ -9,13 +9,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/colonyops/hive/internal/hive/chats"
+
 	"github.com/colonyops/hive/internal/platform/tmuxtest"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
 	"github.com/colonyops/hive/internal/hive/pipeline/configmigrate"
 	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
@@ -27,39 +29,76 @@ import (
 	tmuxcc "github.com/colonyops/hive/internal/platform/tmux/control"
 )
 
-// newTestAgentWorkspacesService builds a service over root with a real
-// tmuxcc.Manager pointed at a private tmux server (tmuxtest.New,
-// terminals_service_test.go — a session's liveness is a real tmux fact, and a
-// faked one would only prove the fake), a real sqlite-backed queries.DB, and a
-// real SkillsService (newTestSkillsService). commands stands in for
-// agentCommands(hiveCfg) — the caller picks which agent keys are "configured"
-// and what they run.
-func newTestAgentWorkspacesService(t *testing.T, root string, commands map[string]string) *AgentWorkspacesService {
-	t.Helper()
-	return newTestAgentWorkspacesServiceOn(t, tmuxtest.New(t), root, commands)
+// testWorkspaces is the service under test plus the stores and bus it was
+// built over, so a test can seed and inspect them.
+type testWorkspaces struct {
+	*AgentWorkspacesService
+	store     *agentws.Store
+	sessions  *stores.AgentSessionStore
+	schedules *stores.ScheduleStore
+	itemLinks *stores.ItemSessionStore
+	events    *events.Bus
 }
 
-func newTestAgentWorkspacesServiceOn(t *testing.T, server *tmuxtest.Server, root string, commands map[string]string) *AgentWorkspacesService {
+type workspacesOption func(*AgentWorkspacesDeps)
+
+// newTestAgentWorkspacesService builds a service over root with a real
+// tmuxcc.Manager on a private tmux server (tmuxtest.New): a chat's liveness is
+// a real tmux fact, and a faked one would only prove the fake. commands
+// stands in for agentCommands(hiveCfg).
+func newTestAgentWorkspacesService(t *testing.T, root string, commands map[string]string, opts ...workspacesOption) *testWorkspaces {
 	t.Helper()
+	return newTestAgentWorkspacesServiceOn(t, tmuxtest.New(t), root, commands, opts...)
+}
 
-	db := queries.OpenForTest(t)
-
+func newTestAgentWorkspacesServiceOn(t *testing.T, server *tmuxtest.Server, root string, commands map[string]string, opts ...workspacesOption) *testWorkspaces {
+	t.Helper()
 	manager := tmuxcc.NewManager(t.Context(), tmuxcc.ManagerOptions{Logger: zerolog.Nop(), Runner: server})
 	t.Cleanup(func() { _ = manager.Stop(context.WithoutCancel(t.Context())) })
+	return buildTestWorkspaces(t, root, commands, append([]workspacesOption{func(d *AgentWorkspacesDeps) { d.Terminals = manager }}, opts...)...)
+}
 
+func buildTestWorkspaces(t *testing.T, root string, commands map[string]string, opts ...workspacesOption) *testWorkspaces {
+	t.Helper()
+	db := queries.OpenForTest(t)
+	st := stores.New(db, stores.Options{})
 	awStore := agentws.NewStore(root)
 	require.NoError(t, awStore.Reload())
+	bus := events.New(zerolog.Nop())
 
-	return newAgentWorkspacesService(AgentWorkspacesDeps{
+	deps := AgentWorkspacesDeps{
 		Store:           awStore,
-		Terminals:       manager,
-		Stores:          stores.New(db, stores.Options{}),
+		Stores:          st,
 		Skills:          newTestSkillsService(t),
 		ProfileCommands: func() map[string]string { return commands },
 		MCPBase:         mcpBaseFunc(func(context.Context) string { return testMCPBaseURL }),
-		Events:          events.New(zerolog.Nop()),
-	})
+		Events:          bus,
+	}
+	for _, opt := range opts {
+		opt(&deps)
+	}
+	return &testWorkspaces{
+		AgentWorkspacesService: newAgentWorkspacesService(deps),
+		store:                  awStore,
+		sessions:               st.AgentSessions,
+		schedules:              st.Schedules,
+		itemLinks:              st.ItemSessions,
+		events:                 bus,
+	}
 }
+
+func withMCPBase(base string) workspacesOption {
+	return func(d *AgentWorkspacesDeps) {
+		d.MCPBase = mcpBaseFunc(func(context.Context) string { return base })
+	}
+}
+
+func withEarlyExitWindow(window time.Duration) workspacesOption {
+	return func(d *AgentWorkspacesDeps) { d.EarlyExitWindow = window }
+}
+
+// brokenScheduleManifest is a manifest the loader refuses: its cron is not one.
+const brokenScheduleManifest = "version: 5\nname: Broken\ncommand: claude" + agentws.PromptTail + "\nschedules:\n  - id: weekly\n    cron: not a cron\n    prompt: go\n"
 
 // testExitWindow is for a test that expects a session to exit early: the wait
 // ends at the exit, and the exit must land inside it on a loaded machine.
@@ -80,9 +119,9 @@ func (f editorCommandFunc) Editor(ctx context.Context) (string, error) { return 
 // liveAgentSessionCount is the test-side equivalent of the service's own
 // liveSessionCount, used to assert how many agentws-* tmux sessions a call
 // left running.
-func liveAgentSessionCount(t *testing.T, svc *AgentWorkspacesService) int {
+func liveAgentSessionCount(t *testing.T, svc *testWorkspaces) int {
 	t.Helper()
-	names, err := svc.terminals.SessionNames(t.Context(), agentSessionPrefix)
+	names, err := svc.terminals.SessionNames(t.Context(), chats.SessionPrefix)
 	require.NoError(t, err)
 	return len(names)
 }
@@ -110,22 +149,10 @@ func writeSharedSkill(t *testing.T, root, slug, body string) {
 
 // newManifestOnlyService builds the service without a tmux manager, for the
 // reads that never launch anything (presets, the agent list, manifest
-// validation). newTestAgentWorkspacesService needs a real tmux server and so
-// skips outside CI; these assertions do not, and skipping them locally would
-// hide the parts of this surface a developer is most likely to break.
-func newManifestOnlyService(t *testing.T, root string, profileCommands map[string]string) *AgentWorkspacesService {
+// validation). These run where tmux is missing too.
+func newManifestOnlyService(t *testing.T, root string, profileCommands map[string]string, opts ...workspacesOption) *testWorkspaces {
 	t.Helper()
-
-	db := queries.OpenForTest(t)
-
-	awStore := agentws.NewStore(root)
-	require.NoError(t, awStore.Reload())
-
-	return newAgentWorkspacesService(AgentWorkspacesDeps{
-		Store: awStore, Stores: stores.New(db, stores.Options{}), Skills: newTestSkillsService(t),
-		ProfileCommands: func() map[string]string { return profileCommands }, MCPBase: mcpBaseFunc(func(context.Context) string { return testMCPBaseURL }),
-		Events: events.New(zerolog.Nop()),
-	})
+	return buildTestWorkspaces(t, root, profileCommands, opts...)
 }
 
 // resumableCommand is a fake-agent command that distinguishes a resume from a
@@ -294,39 +321,12 @@ func TestLaunchWorkspaceSessionPassesOversizedPromptThroughTempFile(t *testing.T
 	assert.Equal(t, prompt, string(written))
 }
 
-func TestStartSessionUsesTheResolvedWorkspaceSnapshot(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
-	capture := filepath.Join(t.TempDir(), "prompt")
-	agent := filepath.Join(t.TempDir(), "codex")
-	require.NoError(t, os.WriteFile(agent, []byte("#!/bin/sh\nprintf '%s' \"$2\" > "+capture+"\nexec cat\n"), 0o755))
-	writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", agent, ""))
-	svc := newTestAgentWorkspacesService(t, root, map[string]string{"codex": agent})
-
-	_, err := svc.StartSession(t.Context(), StartSession{
-		Workspace: "demo", Name: "current", Prompt: "do not drop this", Detached: true,
-	})
-	require.ErrorContains(t, err, "does not pass a prompt")
-
-	resolved := agentws.Workspace{Dir: "demo", Name: "Demo", Command: agent + agentws.PromptTail}
-	started, err := svc.startSession(t.Context(), resolved, StartSession{
-		Workspace: "demo", Name: "resolved", Prompt: "keep this prompt", Detached: true,
-	})
-	require.NoError(t, err)
-	assert.Equal(t, "demo", started.Workspace)
-	require.Eventually(t, func() bool {
-		got, readErr := os.ReadFile(capture)
-		return readErr == nil && string(got) == "keep this prompt"
-	}, 10*time.Second, 10*time.Millisecond)
-}
-
 func TestLaunchWorkspaceSessionReportsAnImmediateExit(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	agent := fakeAgentBinary(t, "codex", "exit 1")
 	writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", agent+agentws.PromptTail, ""))
-	svc := newTestAgentWorkspacesService(t, root, map[string]string{"codex": agent})
-	svc.earlyExitWindow = testExitWindow
+	svc := newTestAgentWorkspacesService(t, root, map[string]string{"codex": agent}, withEarlyExitWindow(testExitWindow))
 
 	_, err := svc.LaunchWorkspaceSession(t.Context(), dispatch.LaunchWorkspaceSessionRequest{
 		Workspace: "demo", Name: "alert", Prompt: "triage this",
@@ -534,8 +534,7 @@ func TestStartSessionReportsAnImmediateExit(t *testing.T) {
 	root := t.TempDir()
 	agentCmd := "this-binary-does-not-exist-anywhere-12345"
 	writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", agentCmd, ""))
-	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": agentCmd})
-	svc.earlyExitWindow = testExitWindow
+	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": agentCmd}, withEarlyExitWindow(testExitWindow))
 
 	started, err := svc.StartSession(t.Context(), StartSession{Workspace: "demo", Name: "s1", Cols: 80, Rows: 24})
 	require.NoError(t, err, "a command not on PATH is a live shell that exits 127, not an exec error")
@@ -559,7 +558,7 @@ func TestStartFirstRunChatOpensTheHiveWorkspaceOnTheInterview(t *testing.T) {
 	started, err := svc.StartFirstRunChat(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, agentws.HiveWorkspaceDir, started.Workspace)
-	assert.Equal(t, firstRunChatName, started.Name)
+	assert.Equal(t, "Getting started", started.Name)
 	assert.Empty(t, started.TerminalID, "a detached launch hands back no pane; the route attaches")
 	assert.FileExists(t, filepath.Join(root, agentws.HiveWorkspaceDir, ".mcp.json"), "the workspace was generated before the launch")
 
@@ -586,44 +585,6 @@ func TestStartFirstRunChatSeedsAMissingHiveWorkspace(t *testing.T) {
 	assert.True(t, st.Valid)
 	assert.Equal(t, []string{"hive-desktop", "hive-drive"}, st.Workspace.MCPs)
 	assert.FileExists(t, filepath.Join(root, agentws.HiveWorkspaceDir, "AGENTS.md"))
-}
-
-// TestDetachedLaunchThatNeverStartedLeavesNoRecord: the session row is written
-// before tmux is asked for anything, so a launch that fails there leaves a
-// record for a chat that does not exist. A user-driven launch keeps it -- the
-// error is on screen and the row is what they retry from -- but a schedule
-// firing every minute against a reached cap or a tmux that is down would add
-// one dead row a minute to the sidebar, with nobody watching.
-func TestDetachedLaunchThatNeverStartedLeavesNoRecord(t *testing.T) {
-	t.Parallel()
-	root := t.TempDir()
-	agentCmd := fakeAgentBinary(t, "claude", "cat")
-	writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", agentCmd, ""))
-	server := tmuxtest.New(t)
-	svc := newTestAgentWorkspacesServiceOn(t, server, root, map[string]string{"claude": agentCmd})
-
-	// tmux refuses a session name it already holds, which is how a launch is
-	// made to fail after its record exists.
-	launchBlocked := func(name, terminalID string, detached bool) {
-		rec, err := svc.sessions.Create(t.Context(), stores.AgentSessionCreate{
-			Workspace: "demo", Name: name, Agent: "claude", TerminalID: terminalID,
-		})
-		require.NoError(t, err)
-		require.NoError(t, server.Run("new-session", "-d", "-s", sessionName(rec)))
-
-		_, err = svc.launchTerminal(t.Context(), rec, terminalLaunch{dir: root, line: agentCmd, detached: detached})
-		require.Error(t, err)
-	}
-
-	launchBlocked("scheduled", "blocked1", true)
-	records, err := svc.sessions.List(t.Context(), "demo")
-	require.NoError(t, err)
-	assert.Empty(t, records, "a scheduled launch that never started must not leave a row the sidebar lists")
-
-	launchBlocked("by hand", "blocked2", false)
-	records, err = svc.sessions.List(t.Context(), "demo")
-	require.NoError(t, err)
-	assert.Len(t, records, 1, "a launch the user made keeps its record to retry from")
 }
 
 // TestLaunchAcceptsAnAgentNoConfigNames is the regression this schema change
@@ -857,17 +818,17 @@ func TestCreateAndUpdateWorkspace(t *testing.T) {
 	root := t.TempDir()
 	svc := newManifestOnlyService(t, root, map[string]string{"claude": "true", "codex": "true"})
 
-	created, err := svc.CreateWorkspace(t.Context(), WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude"})
+	created, err := svc.CreateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude"})
 	require.NoError(t, err)
 	assert.Equal(t, "demo", created.Dir)
 	assert.Equal(t, "Demo", created.Name)
 	assert.Equal(t, "claude", created.Command)
 	assert.FileExists(t, filepath.Join(root, "demo", "agent-workspace.yaml"))
 
-	_, err = svc.CreateWorkspace(t.Context(), WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude"})
+	_, err = svc.CreateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude"})
 	require.ErrorContains(t, err, "already exists")
 
-	updated, err := svc.UpdateWorkspace(t.Context(), WorkspaceEdit{Dir: "demo", Name: "Renamed", Command: "codex --sandbox workspace-write"})
+	updated, err := svc.UpdateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: "demo", Name: "Renamed", Command: "codex --sandbox workspace-write"})
 	require.NoError(t, err)
 	assert.Equal(t, "Renamed", updated.Name)
 	assert.Equal(t, "codex --sandbox workspace-write", updated.Command)
@@ -877,13 +838,13 @@ func TestCreateAndUpdateWorkspace(t *testing.T) {
 	require.Len(t, list, 1)
 	assert.Equal(t, "Renamed", list[0].Name)
 
-	_, err = svc.UpdateWorkspace(t.Context(), WorkspaceEdit{Dir: "demo", Name: "X", Command: "no-such-agent"})
+	_, err = svc.UpdateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: "demo", Name: "X", Command: "no-such-agent"})
 	require.NoError(t, err, "a CLI this build does not know is not a refusal")
 
-	_, err = svc.UpdateWorkspace(t.Context(), WorkspaceEdit{Dir: "demo", Name: "X", Command: "claude {{ .Nope }}"})
+	_, err = svc.UpdateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: "demo", Name: "X", Command: "claude {{ .Nope }}"})
 	require.ErrorContains(t, err, "command template", "a template the launch would refuse is refused by the editor that wrote it")
 	assert.Equal(t, KindInvalid, KindOf(err))
-	_, err = svc.UpdateWorkspace(t.Context(), WorkspaceEdit{Dir: "missing", Name: "X", Command: "claude"})
+	_, err = svc.UpdateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: "missing", Name: "X", Command: "claude"})
 	require.ErrorContains(t, err, "not found")
 }
 
@@ -892,16 +853,16 @@ func TestWorkspaceEditOwnsTheMCPList(t *testing.T) {
 	root := t.TempDir()
 	svc := newManifestOnlyService(t, root, map[string]string{"claude": "true"})
 
-	created, err := svc.CreateWorkspace(t.Context(), WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude", MCPs: []string{"playwright"}})
+	created, err := svc.CreateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude", MCPs: []string{"playwright"}})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"playwright"}, created.MCPs)
 	assert.FileExists(t, filepath.Join(root, "demo", "AGENTS.md"), "a created workspace starts with prose to shape")
 
-	updated, err := svc.UpdateWorkspace(t.Context(), WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude"})
+	updated, err := svc.UpdateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude"})
 	require.NoError(t, err)
 	assert.Empty(t, updated.MCPs)
 
-	_, err = svc.UpdateWorkspace(t.Context(), WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude", MCPs: []string{"playwright", "playwright"}})
+	_, err = svc.UpdateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude", MCPs: []string{"playwright", "playwright"}})
 	require.Error(t, err)
 	assert.Equal(t, KindInvalid, KindOf(err))
 }
@@ -911,17 +872,17 @@ func TestWorkspaceEditOwnsTheSkillPackageList(t *testing.T) {
 	root := t.TempDir()
 	svc := newManifestOnlyService(t, root, map[string]string{"claude": "true"})
 
-	created, err := svc.CreateWorkspace(t.Context(), WorkspaceEdit{
+	created, err := svc.CreateWorkspace(t.Context(), chats.WorkspaceEdit{
 		Dir: "demo", Name: "Demo", Command: "claude", Skills: []string{"hive"},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"hive"}, created.Skills)
 
-	updated, err := svc.UpdateWorkspace(t.Context(), WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude"})
+	updated, err := svc.UpdateWorkspace(t.Context(), chats.WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude"})
 	require.NoError(t, err)
 	assert.Empty(t, updated.Skills)
 
-	_, err = svc.UpdateWorkspace(t.Context(), WorkspaceEdit{
+	_, err = svc.UpdateWorkspace(t.Context(), chats.WorkspaceEdit{
 		Dir: "demo", Name: "Demo", Command: "claude", Skills: []string{"hive", "hive"},
 	})
 	require.Error(t, err)
@@ -936,11 +897,11 @@ func TestWorkspaceEditOwnsTheScheduleList(t *testing.T) {
 	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"})
 
 	var changed []string
-	svc.OnSchedulesChanged = func(workspace string) { changed = append(changed, workspace) }
+	svc.Chats().OnSchedulesChanged = func(workspace string) { changed = append(changed, workspace) }
 
-	base := WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude" + agentws.PromptTail}
+	base := chats.WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude" + agentws.PromptTail}
 	created := base
-	created.Schedules = []ScheduleEdit{
+	created.Schedules = []chats.ScheduleEdit{
 		{ID: "weekly", Name: "Weekly summary", Cron: "0 9 * * 5", Prompt: "Summarize the week."},
 		{ID: "daily", Cron: "@daily", Prompt: "Standup."},
 	}
@@ -953,7 +914,7 @@ func TestWorkspaceEditOwnsTheScheduleList(t *testing.T) {
 	assert.Equal(t, []string{"demo"}, changed, "a write has to reach the running scheduler")
 
 	updated := base
-	updated.Schedules = []ScheduleEdit{
+	updated.Schedules = []chats.ScheduleEdit{
 		{ID: "weekly", Name: "Weekly summary", Cron: "0 10 * * 1", Prompt: "Summarize the week.", Disabled: true},
 	}
 	view, err = svc.UpdateWorkspace(t.Context(), updated)
@@ -973,23 +934,23 @@ func TestWorkspaceEditRejectsAnInvalidSchedule(t *testing.T) {
 	root := t.TempDir()
 	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"})
 
-	base := WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude" + agentws.PromptTail}
+	base := chats.WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude" + agentws.PromptTail}
 	_, err := svc.CreateWorkspace(t.Context(), base)
 	require.NoError(t, err)
 
 	var changed []string
-	svc.OnSchedulesChanged = func(workspace string) { changed = append(changed, workspace) }
+	svc.Chats().OnSchedulesChanged = func(workspace string) { changed = append(changed, workspace) }
 
 	badCron := base
 	badCron.Name = "Renamed"
-	badCron.Schedules = []ScheduleEdit{{ID: "weekly", Cron: "not a cron", Prompt: "hi"}}
+	badCron.Schedules = []chats.ScheduleEdit{{ID: "weekly", Cron: "not a cron", Prompt: "hi"}}
 	_, err = svc.UpdateWorkspace(t.Context(), badCron)
 	require.Error(t, err)
 	assert.Equal(t, KindInvalid, KindOf(err))
 	assert.Contains(t, err.Error(), "not a cron", "the reason has to reach the editor")
 
 	duplicate := base
-	duplicate.Schedules = []ScheduleEdit{
+	duplicate.Schedules = []chats.ScheduleEdit{
 		{ID: "weekly", Cron: "@daily", Prompt: "hi"},
 		{ID: "weekly", Cron: "@weekly", Prompt: "hi"},
 	}
@@ -1018,7 +979,7 @@ func TestUpdateWorkspaceRefusesABrokenManifest(t *testing.T) {
 	before, err := os.ReadFile(path)
 	require.NoError(t, err)
 
-	_, err = svc.UpdateWorkspace(t.Context(), WorkspaceEdit{
+	_, err = svc.UpdateWorkspace(t.Context(), chats.WorkspaceEdit{
 		Dir: "demo", Name: "Renamed", Command: "claude",
 	})
 	require.Error(t, err)
@@ -1040,8 +1001,8 @@ func TestEndOwnSessionDeletesTheChatAfterTheDelay(t *testing.T) {
 	root := t.TempDir()
 	agentCmd := fakeAgentBinary(t, "claude", "cat")
 	writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", agentCmd, ""))
-	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": agentCmd})
-	svc.endDelay = FixedSessionEndDelay(100 * time.Millisecond)
+	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": agentCmd},
+		func(d *AgentWorkspacesDeps) { d.EndDelay = chats.FixedSessionEndDelay(100 * time.Millisecond) })
 	ended := make(chan events.SchedulesUpdated, 1)
 	cancel := events.Subscribe(t.Context(), svc.events, "test.ended", events.Buffer(1), func(_ context.Context, e events.SchedulesUpdated) { ended <- e })
 	t.Cleanup(cancel)
@@ -1089,10 +1050,9 @@ func TestStartScheduledSessionFramesThePromptAndHandsOutTheToken(t *testing.T) {
 	captured := filepath.Join(t.TempDir(), "launch")
 	agentCmd := fakeAgentBinary(t, "claude", `sh -c 'printf "%s\n" "$@" > "$0.args"; env > "$0.env"; exec cat' `+captured+` "$@"`)
 	writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", agentCmd+agentws.PromptTail, ""))
-	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": agentCmd})
-	svc.mcpBase = mcpBaseFunc(func(context.Context) string { return "http://127.0.0.1:4321" })
+	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": agentCmd}, withMCPBase("http://127.0.0.1:4321"))
 
-	started, err := svc.StartScheduledSession(t.Context(), StartScheduledSession{
+	started, err := svc.Chats().StartScheduledSession(t.Context(), chats.StartScheduledSession{
 		Workspace: "demo", ScheduleID: "weekly", ScheduleName: "Weekly summary",
 		Name: "Weekly summary - Sep 6 09:00", Prompt: "Summarize the week.",
 	})
@@ -1128,9 +1088,9 @@ func TestPutAndRemoveScheduleEditOneEntryInPlace(t *testing.T) {
 	writeAgentWorkspaceManifest(t, root, "broken", brokenScheduleManifest)
 	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"})
 	changed := 0
-	svc.OnSchedulesChanged = func(string) { changed++ }
+	svc.Chats().OnSchedulesChanged = func(string) { changed++ }
 
-	row, err := svc.PutSchedule(t.Context(), "demo", SchedulePatch{
+	row, err := svc.PutSchedule(t.Context(), "demo", chats.SchedulePatch{
 		ID: "weekly", Name: new("Weekly summary"), Cron: new("0 9 * * 5"), Prompt: new("Summarize the week."),
 	})
 	require.NoError(t, err)
@@ -1138,9 +1098,9 @@ func TestPutAndRemoveScheduleEditOneEntryInPlace(t *testing.T) {
 	require.NotNil(t, row.NextRunAt)
 	assert.Equal(t, 1, changed, "a write reaches the scheduler and the UI")
 
-	_, err = svc.PutSchedule(t.Context(), "demo", SchedulePatch{ID: "daily", Cron: new("@daily"), Prompt: new("Standup.")})
+	_, err = svc.PutSchedule(t.Context(), "demo", chats.SchedulePatch{ID: "daily", Cron: new("@daily"), Prompt: new("Standup.")})
 	require.NoError(t, err)
-	row, err = svc.PutSchedule(t.Context(), "demo", SchedulePatch{ID: "weekly", Disabled: new(true), OnMissed: new("skip")})
+	row, err = svc.PutSchedule(t.Context(), "demo", chats.SchedulePatch{ID: "weekly", Disabled: new(true), OnMissed: new("skip")})
 	require.NoError(t, err)
 	assert.True(t, row.Disabled)
 	assert.Equal(t, "Weekly summary", row.Name, "a field the patch omits keeps its stored value")
@@ -1148,13 +1108,13 @@ func TestPutAndRemoveScheduleEditOneEntryInPlace(t *testing.T) {
 
 	// Re-timing a paused schedule leaves it paused: the case an agent hits
 	// when told "move that schedule to 10:00" about one the user switched off.
-	row, err = svc.PutSchedule(t.Context(), "demo", SchedulePatch{ID: "weekly", Cron: new("0 10 * * 5")})
+	row, err = svc.PutSchedule(t.Context(), "demo", chats.SchedulePatch{ID: "weekly", Cron: new("0 10 * * 5")})
 	require.NoError(t, err)
 	assert.Equal(t, "0 10 * * 5", row.Cron)
 	assert.True(t, row.Disabled)
 	assert.Equal(t, "skip", row.OnMissed)
 	assert.Equal(t, "Weekly summary", row.Name)
-	row, err = svc.PutSchedule(t.Context(), "demo", SchedulePatch{ID: "weekly", Name: new("")})
+	row, err = svc.PutSchedule(t.Context(), "demo", chats.SchedulePatch{ID: "weekly", Name: new("")})
 	require.NoError(t, err)
 	assert.Empty(t, row.Name, "an explicit empty name clears the stored one")
 
@@ -1167,17 +1127,17 @@ func TestPutAndRemoveScheduleEditOneEntryInPlace(t *testing.T) {
 	require.Len(t, st.Workspace.Schedules, 2, "an existing id is replaced, not appended")
 	assert.Equal(t, "weekly", st.Workspace.Schedules[0].ID)
 
-	_, err = svc.PutSchedule(t.Context(), "demo", SchedulePatch{ID: "bad", Cron: new("not a cron"), Prompt: new("go")})
+	_, err = svc.PutSchedule(t.Context(), "demo", chats.SchedulePatch{ID: "bad", Cron: new("not a cron"), Prompt: new("go")})
 	require.Error(t, err)
 	assert.Equal(t, KindInvalid, KindOf(err))
-	_, err = svc.PutSchedule(t.Context(), "demo", SchedulePatch{ID: "new", Cron: new("@daily")})
+	_, err = svc.PutSchedule(t.Context(), "demo", chats.SchedulePatch{ID: "new", Cron: new("@daily")})
 	require.Error(t, err)
 	assert.Equal(t, KindInvalid, KindOf(err), "a new schedule needs a cron and a prompt")
 	require.ErrorContains(t, err, "does not exist")
-	_, err = svc.PutSchedule(t.Context(), "broken", SchedulePatch{ID: "weekly", Cron: new("@daily"), Prompt: new("go")})
+	_, err = svc.PutSchedule(t.Context(), "broken", chats.SchedulePatch{ID: "weekly", Cron: new("@daily"), Prompt: new("go")})
 	require.Error(t, err)
 	assert.Equal(t, KindInvalid, KindOf(err), "a broken manifest is fixed in the file, never written over")
-	_, err = svc.PutSchedule(t.Context(), "nope", SchedulePatch{ID: "weekly", Cron: new("@daily"), Prompt: new("go")})
+	_, err = svc.PutSchedule(t.Context(), "nope", chats.SchedulePatch{ID: "weekly", Cron: new("@daily"), Prompt: new("go")})
 	require.Error(t, err)
 	assert.Equal(t, KindNotFound, KindOf(err))
 
@@ -1207,7 +1167,7 @@ func TestSkillPackagesResolveMembers(t *testing.T) {
 
 	items, names, problem := svc.SkillPackages(t.Context())
 	assert.Empty(t, problem)
-	byName := map[string]SkillPackageItem{}
+	byName := map[string]chats.SkillPackageItem{}
 	for _, item := range items {
 		byName[item.Name] = item
 	}
@@ -1232,7 +1192,7 @@ func TestSkillPackagesResolveMembers(t *testing.T) {
 
 	// The name-space rides along so the editor can say what an enabled name
 	// that is not a package actually is.
-	bySlug := map[string]SkillNameItem{}
+	bySlug := map[string]chats.SkillNameItem{}
 	for _, name := range names {
 		bySlug[name.Slug] = name
 	}
@@ -1258,7 +1218,7 @@ func TestOpenInstallsWhatThePackagesSelect(t *testing.T) {
 
 	result, err := svc.Open(t.Context(), "with")
 	require.NoError(t, err, "a package with no definition does not fail the open")
-	assert.Equal(t, []MissingPackageItem{{Name: "ghost"}}, result.MissingPackages,
+	assert.Equal(t, []chats.MissingPackageItem{{Name: "ghost"}}, result.MissingPackages,
 		"a name matching no skill either is reported as the typo it is")
 
 	body, err := os.ReadFile(filepath.Join(root, "with", ".claude", "skills", "terraform-plan", "SKILL.md"))
@@ -1305,7 +1265,7 @@ func TestImportAndRemoveMCPServers(t *testing.T) {
 	assert.Equal(t, []string{"paperless"}, added)
 
 	catalogue := svc.MCPCatalogue(t.Context())
-	byID := make(map[string]MCPCatalogueItem, len(catalogue))
+	byID := make(map[string]chats.MCPCatalogueItem, len(catalogue))
 	for _, item := range catalogue {
 		byID[item.ID] = item
 	}
@@ -1338,7 +1298,7 @@ func TestCatalogueResolvesTheDesktopsOwnEndpoint(t *testing.T) {
 	root := t.TempDir()
 	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"})
 
-	byID := make(map[string]MCPCatalogueItem)
+	byID := make(map[string]chats.MCPCatalogueItem)
 	for _, item := range svc.MCPCatalogue(t.Context()) {
 		byID[item.ID] = item
 	}
@@ -1359,10 +1319,9 @@ func TestCatalogueResolvesTheDesktopsOwnEndpoint(t *testing.T) {
 func TestCatalogueReportsAProblemWhenTheServerIsDown(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"})
-	svc.mcpBase = mcpBaseFunc(func(context.Context) string { return "" })
+	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"}, withMCPBase(""))
 
-	byID := make(map[string]MCPCatalogueItem)
+	byID := make(map[string]chats.MCPCatalogueItem)
 	for _, item := range svc.MCPCatalogue(t.Context()) {
 		byID[item.ID] = item
 	}
@@ -1372,7 +1331,7 @@ func TestCatalogueReportsAProblemWhenTheServerIsDown(t *testing.T) {
 	assert.Contains(t, byID["hive-desktop"].Problem, "http.enabled")
 }
 
-func mcpCatalogueItem(t *testing.T, svc *AgentWorkspacesService, id string) MCPCatalogueItem {
+func mcpCatalogueItem(t *testing.T, svc *testWorkspaces, id string) chats.MCPCatalogueItem {
 	t.Helper()
 	for _, item := range svc.MCPCatalogue(t.Context()) {
 		if item.ID == id {
@@ -1380,7 +1339,7 @@ func mcpCatalogueItem(t *testing.T, svc *AgentWorkspacesService, id string) MCPC
 		}
 	}
 	t.Fatalf("no catalogue entry %q", id)
-	return MCPCatalogueItem{}
+	return chats.MCPCatalogueItem{}
 }
 
 // A stdio command is validated against the PATH a session launches with, not
@@ -1399,9 +1358,11 @@ func TestMCPCatalogueValidatesAgainstTheResolvedPATH(t *testing.T) {
 	require.NotEmpty(t, mcpCatalogueItem(t, svc, "local").Problem,
 		"the command is on no PATH this process inherited")
 
-	svc.execEnv = execenv.NewResolver(execenv.Options{Shell: "/bin/sh", Probe: func(context.Context, string) (map[string]string, error) {
-		return map[string]string{"PATH": binDir}, nil
-	}})
+	svc = newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"}, func(d *AgentWorkspacesDeps) {
+		d.ExecEnv = execenv.NewResolver(execenv.Options{Shell: "/bin/sh", Probe: func(context.Context, string) (map[string]string, error) {
+			return map[string]string{"PATH": binDir}, nil
+		}})
+	})
 	assert.Empty(t, mcpCatalogueItem(t, svc, "local").Problem,
 		"the resolver finds it on the login shell's PATH, so the entry must not warn")
 }
@@ -1492,7 +1453,7 @@ func TestOpenNamesTheFixWhenAnEnabledNameIsASkill(t *testing.T) {
 
 	result, err := svc.Open(t.Context(), "legacy")
 	require.NoError(t, err)
-	assert.Equal(t, []MissingPackageItem{
+	assert.Equal(t, []chats.MissingPackageItem{
 		{Name: "hive-flows", Skill: true, SelectedBy: []string{"hive"}},
 		{Name: "nonsense"},
 	}, result.MissingPackages)
