@@ -14,7 +14,6 @@ import IconX from '~icons/lucide/x'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import IconLayers from '~icons/lucide/layers'
 import RenameDialog from '@hive/ui/components/ui/RenameDialog.vue'
-import AppSelect from '@hive/ui/components/ui/AppSelect.vue'
 import ConfirmationHost from '@hive/ui/components/ui/ConfirmationHost.vue'
 import DrawerSheet from '@hive/ui/components/ui/DrawerSheet.vue'
 import ViewHeader from '@hive/ui/components/ui/ViewHeader.vue'
@@ -53,7 +52,8 @@ import TaskDetail from './TaskDetail.vue'
 import TaskDetailPane from './TaskDetailPane.vue'
 import TaskRow from './TaskRow.vue'
 import TaskViewBar from './TaskViewBar.vue'
-import TaskViewControls from './TaskViewControls.vue'
+import TaskFilterButton from './TaskFilterButton.vue'
+import TaskViewSwitcher from './TaskViewSwitcher.vue'
 import TaskViewsDrawer from './TaskViewsDrawer.vue'
 import { useTaskViewMenus } from './useTaskViewMenus'
 import { useTaskDelete } from './useTaskDelete'
@@ -75,7 +75,6 @@ const {
   filter,
   view,
   items,
-  repoKeys,
   selectedId,
   loading,
   loaded,
@@ -209,16 +208,6 @@ watch(navIds, (ids, previous) => {
   const index = previous.indexOf(id)
   if (index !== -1) select(ids[Math.min(index, ids.length - 1)])
 })
-
-// A scope pointing at a repo with no items — opened from a session whose
-// repo has none yet, or persisted and since pruned empty — must stay a
-// visible, re-selectable choice: TaskRepoKeys() only lists repos that still
-// hold items, and AppSelect renders an unmatched model value as blank.
-const repoOptions = computed(() => [
-  { value: '', label: 'All repositories' },
-  ...repoKeys.value.map((key) => ({ value: key, label: key })),
-  ...(repoKey.value && !repoKeys.value.includes(repoKey.value) ? [{ value: repoKey.value, label: repoKey.value }] : []),
-])
 
 // ── Board moves ─────────────────────────────────────────────────────────────
 const { showToast } = useToasts()
@@ -477,27 +466,16 @@ onUnmounted(() => {
       class="flex shrink-0 flex-wrap items-center gap-2 border-b border-row bg-pane px-4 py-2"
       data-testid="tasks-filters"
     >
-      <TaskViewControls :menus="viewMenus" />
+      <TaskViewSwitcher :menus="viewMenus" />
       <SearchField
         v-model="search"
         placeholder="Search, or tag:name is:assigned…"
         aria-label="Search tasks"
         testid="tasks-search"
-        class="h-7.75 w-65 max-w-full"
+        class="h-7.75 min-w-40 max-w-xl flex-1"
         @keydown.enter.prevent="applySearchQuery"
       />
-      <div class="w-55 max-w-full">
-        <AppSelect
-          :model-value="repoKey"
-          :options="repoOptions"
-          size="sm"
-          searchable
-          search-placeholder="Find a repository…"
-          aria-label="Repository"
-          testid="tasks-repo-select"
-          @update:model-value="setRepoKey($event)"
-        />
-      </div>
+      <TaskFilterButton :menus="viewMenus" />
       <div class="flex-1" />
       <SegmentedControl
         v-if="view === 'list'"

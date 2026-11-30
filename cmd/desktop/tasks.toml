@@ -43,6 +43,10 @@ go run ./devtools run -- wails3 dev -config ./build/config.yml
 description = "Create or reuse this worktree's desktop instance and generate launch.env"
 run = "go run ./cmd/desktop/devtools prepare"
 
+["desktop:dev:seed"]
+description = "Add fixture tasks to this worktree's desktop instance (fresh instances get them already)"
+run = "go run ./cmd/desktop/devtools seed-tasks"
+
 ["desktop:dev:fresh"]
 description = "Safely recreate this worktree's desktop instance and regenerate launch.env"
 run = "go run ./cmd/desktop/devtools fresh"

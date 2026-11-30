@@ -158,7 +158,7 @@ Switch between two layouts at the top of the view:
 - **List** shows epics with their subtasks nested under them. Filter it by status with the tabs on the right of the toolbar, or with a [task view](#task-views).
 - **Board** shows a column for every status (Open, In Progress, Done, Cancelled). Drag a card to another column to change its status. Click a card to open its details in a drawer over the columns. Press <kbd>Esc</kbd> or click outside the drawer to go back to the board.
 
-Search by title or ID, pick a repository (type in the picker to find one), and inspect epics, subtasks, blockers, comments, checkpoints, and linked sessions. You can change task status, follow blocker links, and prune completed work from the Tasks toolbar. Cancelling a task, or closing an epic that still has open subtasks, asks you to confirm first.
+Search by title or ID, pick a repository from **Filter** ▸ **Repository**, and inspect epics, subtasks, blockers, comments, checkpoints, and linked sessions. You can change task status, follow blocker links, and prune completed work from the Tasks toolbar. Cancelling a task, or closing an epic that still has open subtasks, asks you to confirm first.
 
 Each list row has its own actions. Click the status icon to pick a status, or hover the row for **Mark done** (**Reopen** on a closed task) and a menu with every status, **Copy ID**, and **Delete**. Right-clicking a row opens the same menu.
 
@@ -168,7 +168,7 @@ Use <kbd>J</kbd> and <kbd>K</kbd> (or the arrow keys) to move the selection. On 
 
 A task view is a saved filter and search over the task list and the board. Pick one from the view switcher at the left of the filter row. **All tasks** is built in.
 
-The filter button beside the switcher adds a condition on a tag, the status, the assignee (assigned to an agent session or not), the type (epic or task), or whether the task is blocked. You can also type a condition into the search box and press <kbd>Enter</kbd> to turn it into a chip:
+**Filter**, after the search box, adds a condition on a tag, the status, the assignee (assigned to an agent session or not), the type (epic or task), or whether the task is blocked. Its **Repository** entry limits the list to one repository and shows it as a `repo:` chip. The repository is not saved with a view. You can also type a condition into the search box and press <kbd>Enter</kbd> to turn it into a chip:
 
 | Qualifier | Matches |
 | --- | --- |

@@ -1,16 +1,18 @@
 <script setup lang="ts">
-// The active view's conditions as chips under the Tasks filter row; absent
-// when there are none.
+// The repository scope and the active view's conditions as chips under the
+// Tasks filter row; absent when there are none.
 import { proxyRefs, ref } from 'vue'
 import IconX from '~icons/lucide/x'
 import AppMenu from '@hive/ui/components/ui/AppMenu.vue'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import { describeTaskCondition, taskConditionQualifier } from '../../lib/taskViews'
+import { useTasks } from '../../stores/useTasks'
 import { useTaskViews } from '../../stores/useTaskViews'
 import type { TaskViewMenus } from './useTaskViewMenus'
 
 defineProps<{ menus: TaskViewMenus }>()
 const views = proxyRefs(useTaskViews())
+const { repoKey, setRepoKey } = useTasks()
 
 const openChip = ref(-1)
 const chipAnchors = ref<HTMLElement[]>([])
@@ -25,16 +27,29 @@ function removeChip(index: number): void {
 
 function clear(): void {
   openChip.value = -1
+  setRepoKey('')
   for (let index = views.draft.conditions.length - 1; index >= 0; index--) views.removeCondition(index)
 }
 </script>
 
 <template>
   <div
-    v-if="views.draft.conditions.length"
+    v-if="repoKey || views.draft.conditions.length"
     class="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-1.5 border-b border-row bg-pane px-4 py-1.5"
     data-testid="tasks-view-bar"
   >
+    <span v-if="repoKey" class="chip min-w-0" data-testid="tasks-view-repo-chip" :title="`Repository is ${repoKey}`">
+      <span class="min-w-0 truncate">repo:{{ repoKey }}</span>
+      <button
+        type="button"
+        class="chip-remove"
+        aria-label="Show all repositories"
+        data-testid="tasks-view-repo-chip-remove"
+        @click="setRepoKey('')"
+      >
+        <IconX class="size-2.5" />
+      </button>
+    </span>
     <template v-for="(condition, index) in views.draft.conditions" :key="index">
       <button
         v-if="index > 0"

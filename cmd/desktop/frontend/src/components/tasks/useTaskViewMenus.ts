@@ -8,6 +8,7 @@ import type { MenuEntry } from '@hive/ui/types/menu'
 import type { TaskItem } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
 import { TASK_STATUSES, type TaskStatus } from '../../lib/tasksPresentation'
 import { ALL_TASKS_VIEW_ID, BUILT_IN_TASK_VIEWS, taskStatusLabel, type TaskCondition } from '../../lib/taskViews'
+import { useTasks } from '../../stores/useTasks'
 import { useTaskViews } from '../../stores/useTaskViews'
 
 export type TaskViewMenus = ReturnType<typeof useTaskViewMenus>
@@ -20,6 +21,17 @@ function splitId(id: string): [string, string] {
 /** The menus that drive the Tasks view's saved views: the view switcher, the filter dropdown, and each chip's editor. */
 export function useTaskViewMenus(items: Ref<readonly TaskItem[]>) {
   const views = useTaskViews()
+  const { repoKey, repoKeys, setRepoKey } = useTasks()
+
+  // The repository is the list's scope, read from the backend per repo, so it
+  // lives in the filter menu but is not a saved condition. A scoped repo with
+  // no items (opened from a session whose repo has none yet) stays listed so
+  // it can be seen and unchecked.
+  const repoChoices = computed(() => {
+    const keys = [...repoKeys.value]
+    if (repoKey.value && !keys.includes(repoKey.value)) keys.push(repoKey.value)
+    return keys
+  })
 
   const knownTags = computed(() => {
     const tags = new Set<string>()
@@ -88,6 +100,22 @@ export function useTaskViewMenus(items: Ref<readonly TaskItem[]>) {
     { kind: 'label', text: 'Filter by' },
     {
       kind: 'submenu',
+      id: 'repo',
+      label: 'Repository',
+      search: { label: 'Find a repository', testid: 'tasks-filter-repo-search' },
+      testid: 'tasks-filter-repo',
+      entries: [
+        { kind: 'action', id: 'repo:', label: 'All repositories', checked: repoKey.value === '' },
+        ...repoChoices.value.map<MenuEntry>((key) => ({
+          kind: 'action',
+          id: `repo:${key}`,
+          label: key,
+          checked: repoKey.value === key,
+        })),
+      ],
+    },
+    {
+      kind: 'submenu',
       id: 'tag',
       label: 'Tag',
       search: { label: 'Filter tags' },
@@ -141,7 +169,8 @@ export function useTaskViewMenus(items: Ref<readonly TaskItem[]>) {
 
   function onFilterSelect(id: string): void {
     const [field, value] = splitId(id)
-    if (field === 'tag') views.addCondition({ field: 'tag', op: 'any', values: [value] })
+    if (field === 'repo') setRepoKey(value)
+    else if (field === 'tag') views.addCondition({ field: 'tag', op: 'any', values: [value] })
     else if (field === 'status') views.addCondition({ field: 'status', op: 'any', values: [value as TaskStatus] })
     else if (field === 'assignee')
       views.addCondition({ field: 'assignee', op: 'is', value: value as 'assigned' | 'unassigned' })

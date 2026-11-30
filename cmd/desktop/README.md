@@ -465,6 +465,7 @@ mise run desktop:serve       # Build and run the headless server build.
 mise run desktop:dev         # Run Wails directly with the generated launch.env.
 mise run desktop:dev:prepare # Create/reuse the isolated instance and launch.env.
 mise run desktop:dev:fresh      # Safely reseed the instance and regenerate launch.env.
+mise run desktop:dev:seed       # Add the fixture task tree to an existing instance.
 mise run desktop:dev:onboarding # Launch real onboarding against a separate blank instance.
 mise run desktop:dev:reset      # Safely remove the marked instance and launch.env.
 ```
@@ -486,7 +487,12 @@ as links to installed state. The configured agent-workspace root is copied to
 `.hive-desktop/config/workspaces` and pinned there by
 `HIVE_DESKTOP_AGENT_WORKSPACES_DIR` in `launch.env`, including when the installed
 root is in iCloud Drive or another File Provider. Separate worktrees therefore
-have separate config, workspaces, data, databases and logs. Explicit
+have separate config, workspaces, data, databases and logs. The installed
+`hive.db` is not copied, because its sessions name real checkouts. A new
+instance's `hive.db` gets a fixture task tree instead (`devtools seed-tasks`):
+two `example/*` repos with tags, assigned and unassigned tasks, blockers, and
+every status. `dev:seed` adds it to an older instance and does nothing when it
+is already there. Explicit
 `HIVE_DESKTOP_DATA_DIR` / `HIVE_DESKTOP_CONFIG_DIR` values still win.
 
 The instance's hive is isolated too: `hive.db` lives in `.hive-desktop/hive`,

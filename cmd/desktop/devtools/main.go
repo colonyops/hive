@@ -57,6 +57,14 @@ func main() {
 				}),
 			},
 			{
+				Name:        "seed-tasks",
+				Usage:       "add fixture tasks to this worktree's development instance",
+				Description: "Writes a fixed hc task tree to .hive-desktop/hive/hive.db: tags, assignees, blockers, and every status across two repos. Does nothing when the fixture is already there.",
+				Action: devtoolsAction(logger, func(tools *devtools) error {
+					return tools.withLock(func() error { return tools.seedTasks(context.Background()) })
+				}),
+			},
+			{
 				Name:        "fresh",
 				Usage:       "delete and reseed this worktree's development instance",
 				Description: "Safely removes the marked instance and launch.env, then snapshots installed state and allocates fresh framework ports.",

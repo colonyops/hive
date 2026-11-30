@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { chooseOption, openSelect } from '@hive/ui/test-utils/select'
 
@@ -63,6 +63,7 @@ interface TaskOverrides {
   repoKey: string
   title: string
   updatedAt: string
+  tags: string[]
 }
 
 function task(id: string, overrides: Partial<TaskOverrides> = {}) {
@@ -75,6 +76,7 @@ function task(id: string, overrides: Partial<TaskOverrides> = {}) {
     title: overrides.title ?? `Task ${id}`,
     type: overrides.type ?? 'task',
     status: overrides.status ?? 'open',
+    tags: overrides.tags ?? [],
     blocked: overrides.blocked ?? false,
     depth: 0,
     createdAt: '2026-01-01T00:00:00Z',
@@ -92,6 +94,18 @@ function detailFrom(
 async function selectRow(wrapper: ReturnType<typeof mount>, id: string): Promise<void> {
   await wrapper.get(`[data-testid="task-row"][data-id="${id}"]`).trigger('click')
   await flushPromises()
+}
+
+function menuButton(wrapper: VueWrapper, label: string): DOMWrapper<HTMLButtonElement> | undefined {
+  return wrapper
+    .findAll<HTMLButtonElement>('[data-testid="tasks-add-filter-menu"] button')
+    .find((b) => b.text() === label)
+}
+
+async function chooseRepo(wrapper: VueWrapper, key: string): Promise<void> {
+  await wrapper.get('[data-testid="tasks-add-filter"]').trigger('click')
+  await wrapper.get('[data-testid="tasks-filter-repo"]').trigger('click')
+  await menuButton(wrapper, key)!.trigger('click')
 }
 
 describe('TasksView', () => {
@@ -423,7 +437,7 @@ describe('TasksView', () => {
     await flushPromises()
     expect(wrapper.get('[data-testid="task-detail-title"]').text()).toBe('Task t1')
 
-    await chooseOption(wrapper, 'tasks-repo-select', 'acme/other')
+    await chooseRepo(wrapper, 'acme/other')
     await flushPromises()
 
     expect(wrapper.get('[data-testid="task-detail-title"]').text()).toBe('Task x1')
@@ -725,7 +739,11 @@ describe('TasksView', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="tasks-empty"]').text()).toContain('No tasks in acme/empty')
-    expect(wrapper.get('[data-testid="tasks-repo-select"]').text()).toContain('acme/empty')
+    expect(wrapper.get('[data-testid="tasks-view-repo-chip"]').text()).toBe('repo:acme/empty')
+    await wrapper.get('[data-testid="tasks-add-filter"]').trigger('click')
+    await wrapper.get('[data-testid="tasks-filter-repo"]').trigger('click')
+    expect(menuButton(wrapper, 'acme/empty')).toBeDefined()
+    await wrapper.get('[data-testid="tasks-add-filter"]').trigger('click')
 
     mocks.ListTasks.mockResolvedValue([task('t1')])
     await wrapper.get('[data-testid="tasks-empty-show-all"]').trigger('click')
@@ -1153,13 +1171,53 @@ describe('TasksView', () => {
     expect(wrapper.get('[data-testid="task-detail-parent"]').text()).toBe('Task e1')
   })
 
-  it('makes the repository picker searchable', async () => {
+  it('scopes the list to a repository from the filter menu and back from its chip', async () => {
     mocks.TaskRepoKeys.mockResolvedValue(['acme/site', 'acme/api'])
-    const wrapper = mount(TasksView, { attachTo: document.body })
+    mocks.ListTasks.mockImplementation((key: string) =>
+      Promise.resolve(key === 'acme/api' ? [task('a1', { repoKey: 'acme/api' })] : [task('t1'), task('a1')]),
+    )
+    const wrapper = mount(TasksView)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="tasks-view-bar"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="tasks-add-filter"]').trigger('click')
+    await wrapper.get('[data-testid="tasks-filter-repo"]').trigger('click')
+    expect(wrapper.find('[data-testid="tasks-filter-repo-search"]').exists()).toBe(true)
+    await menuButton(wrapper, 'acme/api')!.trigger('click')
+    await flushPromises()
+    expect(useTasks().repoKey.value).toBe('acme/api')
+    expect(wrapper.get('[data-testid="tasks-view-repo-chip"]').text()).toBe('repo:acme/api')
+    expect(wrapper.get('[data-testid="tasks-filter-count"]').text()).toBe('1')
+    expect(wrapper.findAll('[data-testid="task-row"]')).toHaveLength(1)
+
+    await wrapper.get('[data-testid="tasks-view-repo-chip-remove"]').trigger('click')
+    await flushPromises()
+    expect(useTasks().repoKey.value).toBe('')
+    expect(wrapper.find('[data-testid="tasks-view-bar"]').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('turns typed qualifiers into chips and filters by them', async () => {
+    mocks.ListTasks.mockResolvedValue([
+      task('t1', { tags: ['orchestrator'], sessionId: 's1' }),
+      task('t2', { tags: ['orchestrator'] }),
+      task('t3'),
+    ])
+    const wrapper = mount(TasksView)
     await flushPromises()
 
-    await openSelect(wrapper, 'tasks-repo-select')
-    expect(document.querySelector('[data-testid="tasks-repo-select-search"]')).not.toBeNull()
+    const input = wrapper.get('[data-testid="tasks-search"] input, input[aria-label="Search tasks"]')
+    await input.setValue('tag:orchestrator is:assigned')
+    await input.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid="tasks-view-chip"]').map((chip) => chip.text())).toEqual([
+      'tag:orchestrator',
+      'is:assigned',
+    ])
+    expect(wrapper.findAll('[data-testid="task-row"]').map((row) => row.attributes('data-id'))).toEqual(['t1'])
+    expect(wrapper.find('[data-testid="tasks-view-unsaved"]').exists()).toBe(true)
 
     wrapper.unmount()
   })
