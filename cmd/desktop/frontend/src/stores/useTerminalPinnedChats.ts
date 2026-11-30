@@ -71,13 +71,15 @@ export const useTerminalPinnedChats = defineStore('terminalPinnedChats', () => {
    * session name the core declares whether or not it is running, so a row is the
    * same row — poolable, routable, keyboard-reachable — either way; its liveness
    * is the sidebar's own window sweep to answer, exactly as for the scratch
-   * terminal.
+   * terminal. A server's chat carries its server, and stays listed while that
+   * server is offline.
    */
   const rows = computed<TerminalSessionRow[]>(() =>
     pinnedSessions.value
       .filter((session) => session.slug)
       .map((session) => ({
-        server: '',
+        server: session.server ?? '',
+        offline: session.offline,
         id: session.slug,
         name: session.name,
         slug: session.slug,

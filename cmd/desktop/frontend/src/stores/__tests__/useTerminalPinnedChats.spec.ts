@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   allSessions: vi.fn(),
   pinSession: vi.fn(),
   importPins: vi.fn(),
+  servers: vi.fn(),
   showToast: vi.fn(),
   events: new Map<string, () => void>(),
 }))
@@ -27,6 +28,7 @@ vi.mock('../../lib/agentWorkspacesClient', async (importOriginal) => ({
     allSessions: mocks.allSessions,
     pinSession: mocks.pinSession,
     importPins: mocks.importPins,
+    servers: mocks.servers,
   }),
 }))
 
@@ -66,6 +68,7 @@ describe('useTerminalPinnedChats', () => {
     mocks.getAgentsEndpoint.mockResolvedValue({ httpBaseURL: 'http://127.0.0.1:1', wsURL: 'ws://x', token: 't' })
     mocks.pinSession.mockResolvedValue(undefined)
     mocks.importPins.mockResolvedValue(undefined)
+    mocks.servers.mockResolvedValue([])
   })
 
   it('turns a pinned chat into a sidebar row keyed on the slug the core declared', async () => {
@@ -161,5 +164,26 @@ describe('useTerminalPinnedChats', () => {
     mocks.events.get('chats:updated')?.()
 
     await vi.waitFor(() => expect(isPinned('7')).toBe(true))
+  })
+
+  it('lists a pinned chat on a server with its server, offline while the server is', async () => {
+    const onBox: AgentSession = {
+      ...chat('box:c1', 'remote', 5),
+      server: 'box',
+      workspace: 'box:demo',
+      slug: 'box:agentws-c1',
+    }
+    const answer = (state: string) => [
+      { server: 'box', ssh: 'box', state, error: '', workspaces: [], chats: state === 'connected' ? [onBox] : [] },
+    ]
+    mocks.servers.mockResolvedValue(answer('connected'))
+    const pinned = useTerminalPinnedChats()
+    await listed([])
+    await vi.waitFor(() => expect(pinned.rows.value.map((row) => row.slug)).toEqual(['box:agentws-c1']))
+    expect(pinned.rows.value[0]).toMatchObject({ server: 'box', offline: undefined })
+
+    mocks.servers.mockResolvedValue(answer('offline'))
+    await listed([])
+    await vi.waitFor(() => expect(pinned.rows.value[0]).toMatchObject({ server: 'box', offline: true }))
   })
 })
