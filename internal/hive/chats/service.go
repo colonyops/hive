@@ -24,6 +24,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 	"github.com/colonyops/hive/internal/ops"
 	"github.com/colonyops/hive/internal/platform/promptfile"
+	"github.com/colonyops/hive/pkg/logutils"
 )
 
 const (
@@ -172,7 +173,7 @@ func New(d Deps) *Service {
 		endURL:          d.EndURL,
 		endDelay:        d.EndDelay,
 		events:          d.Events,
-		logger:          d.Logger,
+		logger:          logutils.Component(d.Logger, "chats"),
 	}
 }
 
@@ -445,7 +446,9 @@ func (s *Service) LaunchWorkspaceSession(ctx context.Context, req dispatch.Launc
 		return dispatch.SessionExecutionOutcome{}, err
 	}
 	if view.ExitedEarly {
-		_ = s.sessions.Delete(ctx, view.ID)
+		if err := s.sessions.Delete(ctx, view.ID); err != nil {
+			s.logger.Warn().Ctx(ctx).Err(err).Str("chat_id", view.ID).Msg("deleting a chat whose agent exited at launch")
+		}
 		return dispatch.SessionExecutionOutcome{}, errorf(ops.KindInternal, "%s", view.Notice)
 	}
 	// Logged, not returned: the chat exists, and a failed launch would invite a
@@ -666,8 +669,8 @@ func (s *Service) Records(ctx context.Context, dir string) ([]stores.AgentSessio
 // the agent's own conversation when it has a resume form and saying so when
 // it does not (spec §6.2). A chat the agent never persisted a conversation
 // for (closed before its first message) relaunches fresh, silently, instead
-// of dying on the agent's own unknown-session error. A live chat comes back
-// with TerminalID set; a relaunched one without it, until the host attaches.
+// of dying on the agent's own unknown-session error. A running chat, live or
+// relaunched, comes back with TerminalID set; the host attaches after.
 func (s *Service) ResumeSession(ctx context.Context, id string) (SessionView, error) {
 	rec, err := s.Get(ctx, id)
 	if err != nil {
@@ -730,10 +733,14 @@ func (s *Service) ResumeSession(ctx context.Context, id string) (SessionView, er
 		rec.AgentSessionID = sessionID
 	}
 
-	return s.launchTerminal(ctx, rec, terminalLaunch{
+	view, err := s.launchTerminal(ctx, rec, terminalLaunch{
 		dir: workspaceDir, line: line,
 		resumeAttempted: resumeAttempted, resumeNotice: resumeNotice,
 	})
+	if err == nil && !view.ExitedEarly {
+		view.TerminalID = view.Slug
+	}
+	return view, err
 }
 
 // CloseSession ends a session's live tmux session and reports whether there

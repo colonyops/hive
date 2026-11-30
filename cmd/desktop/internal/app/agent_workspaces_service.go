@@ -24,6 +24,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 	"github.com/colonyops/hive/internal/platform/execenv"
 	tmuxcc "github.com/colonyops/hive/internal/platform/tmux/control"
+	"github.com/colonyops/hive/pkg/logutils"
 	"github.com/colonyops/hive/pkg/osopen"
 )
 
@@ -122,7 +123,7 @@ func newAgentWorkspacesService(d AgentWorkspacesDeps) *AgentWorkspacesService {
 		host:          host,
 		execEnv:       d.ExecEnv,
 		editorCommand: d.EditorCommand,
-		logger:        d.Logger,
+		logger:        logutils.Component(d.Logger, "agent-workspaces"),
 	}
 }
 
@@ -130,12 +131,18 @@ func newAgentWorkspacesService(d AgentWorkspacesDeps) *AgentWorkspacesService {
 func (s *AgentWorkspacesService) Chats() *chats.Service { return s.chats }
 
 // fromChats gives a chats refusal the app's error type with the same kind,
-// message and cause, so its text, wire kind and HTTP status do not change.
+// message and cause, so its text, wire kind and HTTP status do not change. A
+// chats error wrapped in more context keeps that context as the cause.
 func fromChats(err error) error {
-	if e, ok := errors.AsType[*chats.Error](err); ok {
+	e, ok := errors.AsType[*chats.Error](err)
+	switch {
+	case !ok:
+		return err
+	case error(e) == err: //nolint:errorlint // identity, not equality: is the chats error the outermost one
 		return &Error{Kind: Kind(e.Kind), Msg: e.Msg, Err: e.Err}
+	default:
+		return &Error{Kind: Kind(e.Kind), Msg: e.Msg, Err: err}
 	}
-	return err
 }
 
 func fromChats1[T any](v T, err error) (T, error) { return v, fromChats(err) }
@@ -329,18 +336,11 @@ func (s *AgentWorkspacesService) ResumeSession(ctx context.Context, id string, c
 	if err != nil || view.ExitedEarly {
 		return view, fromChats(err)
 	}
-	if view.TerminalID != "" {
-		window, err := s.attach(ctx, view.Slug, cols, rows)
-		if err != nil {
-			return chats.SessionView{}, err
-		}
-		return withWindow(view, window), nil
-	}
 	return s.attachLaunched(ctx, view, cols, rows)
 }
 
-// attachLaunched attaches a pane to a chat the backend just launched. On a
-// loaded machine the command can outlive the early-exit window and still end
+// attachLaunched attaches a pane to a running chat. On a loaded machine a
+// just-launched command can outlive the early-exit window and still end
 // before the control client attaches, so a failed attach to a session that is
 // gone reports an early exit.
 func (s *AgentWorkspacesService) attachLaunched(ctx context.Context, view chats.SessionView, cols, rows int) (chats.SessionView, error) {
@@ -518,6 +518,9 @@ func (s *AgentWorkspacesService) SessionActivity(ctx context.Context, dir string
 	for _, rec := range records {
 		screen, err := s.terminals.CapturePane(ctx, chats.SessionName(rec))
 		if err != nil {
+			// Not running, or a transient tmux error; the row's TerminalID
+			// already reports liveness.
+			s.logger.Debug().Err(err).Str("chat_id", rec.ID).Msg("capturing a chat's pane for its activity")
 			continue
 		}
 		items = append(items, SessionActivityItem{ID: rec.ID, Status: string(classifyAgentScreen(rec.Agent, screen))})
@@ -566,10 +569,12 @@ func (s *AgentWorkspacesService) RunningChats(ctx context.Context) ([]RunningCha
 		group.Go(func() error {
 			pane, err := s.terminals.FirstPane(ctx, name)
 			if err != nil {
+				s.logger.Debug().Err(err).Str("chat_id", rec.ID).Msg("finding a running chat's pane")
 				return nil
 			}
 			screen, err := s.terminals.CapturePaneID(ctx, pane)
 			if err != nil {
+				s.logger.Debug().Err(err).Str("chat_id", rec.ID).Msg("capturing a running chat's pane")
 				return nil
 			}
 			chat := RunningChat{

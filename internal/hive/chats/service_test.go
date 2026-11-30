@@ -101,8 +101,8 @@ func TestLiveChatCapRefusesALaunchPastIt(t *testing.T) {
 	assert.Len(t, records, MaxLiveChats, "the refused detached launch leaves no record")
 }
 
-// ResumeSession never attaches. It reports a live chat as live, and relaunches
-// a dead one without a terminal id: the host attaches after.
+// ResumeSession never attaches. It reports a live chat as running, and
+// relaunches a dead one, which is then running too: the host attaches after.
 func TestResumeReportsALiveChatAndRelaunchesADeadOne(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
@@ -126,7 +126,8 @@ func TestResumeReportsALiveChatAndRelaunchesADeadOne(t *testing.T) {
 
 	relaunched, err := svc.ResumeSession(t.Context(), started.ID)
 	require.NoError(t, err)
-	assert.Empty(t, relaunched.TerminalID)
+	assert.Equal(t, started.Slug, relaunched.TerminalID, "a relaunched chat is running")
+	assert.Empty(t, relaunched.WindowID)
 	assert.False(t, relaunched.ExitedEarly)
 	alive, err := svc.SessionLive(t.Context(), started.ID)
 	require.NoError(t, err)

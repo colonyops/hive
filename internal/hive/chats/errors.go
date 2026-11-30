@@ -51,7 +51,7 @@ func terminalError(err error, format string, args ...any) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, tmuxcc.ErrLaunchPending):
-		return &Error{Kind: ops.KindConflict, Msg: fmt.Sprintf(format, args...) + ": " + err.Error(), Err: err}
+		return wrap(err, ops.KindConflict, format, args...)
 	case errors.Is(err, tmuxcc.ErrUnavailable):
 		return wrap(err, ops.KindUnavailable, format, args...)
 	case errors.Is(err, tmuxcc.ErrInvalidSize), errors.Is(err, tmuxcc.ErrInvalidName),
