@@ -44,8 +44,8 @@ type ConnectorsOptions struct {
 	// Bus hears ConnectionUpdated after a provider's caches are dropped.
 	Bus *events.Bus
 	// Changed runs after a provider's credentials change, for a host that
-	// must tell another process. Nil does nothing.
-	Changed func(provider string)
+	// must tell another process. ctx is NewConnectors' ctx. Nil does nothing.
+	Changed func(ctx context.Context, provider string)
 	Logger  zerolog.Logger
 }
 
@@ -91,7 +91,7 @@ func NewConnectors(ctx context.Context, o ConnectorsOptions) *Connectors {
 			o.Bus.Publish(ctx, events.ConnectionUpdated{Provider: provider})
 		}
 		if o.Changed != nil {
-			o.Changed(provider)
+			o.Changed(ctx, provider)
 		}
 	}
 

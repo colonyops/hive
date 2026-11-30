@@ -357,7 +357,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		PollInterval:  a.pollInterval,
 		Recorder:      a.Activity,
 		Bus:           a.Events,
-		Changed:       func(string) { a.nudgeDaemon(wire.ReloadCredentials) },
+		Changed:       func(ctx context.Context, _ string) { a.nudgeDaemon(ctx, wire.ReloadCredentials) },
 		Logger:        cfg.Logger,
 	})
 
@@ -1237,10 +1237,10 @@ func (a *App) profileCommands() map[string]string {
 // nudgeDaemon tells a daemon that hosts the pipeline to reload scope, because
 // a keychain write in this process raises no event the daemon sees. It never
 // starts a daemon, and a daemon that hosts nothing refuses, which is fine.
-func (a *App) nudgeDaemon(scope string) {
+func (a *App) nudgeDaemon(ctx context.Context, scope string) {
 	client := daemonclient.New(daemonclient.Options{Dialer: daemonclient.LocalDialer(a.hiveDataDir), Logger: a.logger})
 	go func() {
-		ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
 		if err := client.Reload(ctx, scope); err != nil {
 			a.logger.Debug().Err(err).Str("scope", scope).Msg("daemon reload nudge")
