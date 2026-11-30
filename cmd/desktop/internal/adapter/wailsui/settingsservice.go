@@ -146,11 +146,25 @@ type SessionView struct {
 }
 
 type SessionFilter struct {
-	Match      string             `json:"match"`
-	Conditions []SessionCondition `json:"conditions"`
+	Match      string          `json:"match"`
+	Conditions []ViewCondition `json:"conditions"`
 }
 
-type SessionCondition struct {
+// TaskView is a saved Tasks view. Like SessionView, Field and Op values pass
+// through unchecked.
+type TaskView struct {
+	ID     string     `json:"id"`
+	Name   string     `json:"name"`
+	Filter TaskFilter `json:"filter"`
+}
+
+type TaskFilter struct {
+	Match      string          `json:"match"`
+	Search     string          `json:"search"`
+	Conditions []ViewCondition `json:"conditions"`
+}
+
+type ViewCondition struct {
 	Field  string   `json:"field"`
 	Op     string   `json:"op"`
 	Values []string `json:"values,omitempty"`
@@ -165,18 +179,10 @@ func (s *SettingsService) CodeViews(ctx context.Context) ([]SessionView, error) 
 	}
 	out := make([]SessionView, 0, len(views))
 	for _, view := range views {
-		conditions := make([]SessionCondition, 0, len(view.Filter.Conditions))
-		for _, c := range view.Filter.Conditions {
-			conditions = append(conditions, SessionCondition(c))
-		}
-		match := view.Filter.Match
-		if match == "" {
-			match = "all"
-		}
 		out = append(out, SessionView{
 			ID:     view.ID,
 			Name:   view.Name,
-			Filter: SessionFilter{Match: match, Conditions: conditions},
+			Filter: SessionFilter{Match: matchOrAll(view.Filter.Match), Conditions: conditionsOut(view.Filter.Conditions)},
 		})
 	}
 	return out, nil
@@ -185,17 +191,72 @@ func (s *SettingsService) CodeViews(ctx context.Context) ([]SessionView, error) 
 func (s *SettingsService) SetCodeViews(ctx context.Context, views []SessionView) error {
 	in := make([]settings.SessionView, 0, len(views))
 	for _, view := range views {
-		conditions := make([]settings.SessionCondition, 0, len(view.Filter.Conditions))
-		for _, c := range view.Filter.Conditions {
-			conditions = append(conditions, settings.SessionCondition(c))
-		}
 		in = append(in, settings.SessionView{
 			ID:     view.ID,
 			Name:   view.Name,
-			Filter: settings.SessionFilter{Match: view.Filter.Match, Conditions: conditions},
+			Filter: settings.SessionFilter{Match: view.Filter.Match, Conditions: conditionsIn(view.Filter.Conditions)},
 		})
 	}
 	return s.settings.SetCodeViews(ctx, in)
+}
+
+func (s *SettingsService) TaskViews(ctx context.Context) ([]TaskView, error) {
+	views, err := s.settings.TaskViews(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TaskView, 0, len(views))
+	for _, view := range views {
+		out = append(out, TaskView{
+			ID:   view.ID,
+			Name: view.Name,
+			Filter: TaskFilter{
+				Match:      matchOrAll(view.Filter.Match),
+				Search:     view.Filter.Search,
+				Conditions: conditionsOut(view.Filter.Conditions),
+			},
+		})
+	}
+	return out, nil
+}
+
+func (s *SettingsService) SetTaskViews(ctx context.Context, views []TaskView) error {
+	in := make([]settings.TaskView, 0, len(views))
+	for _, view := range views {
+		in = append(in, settings.TaskView{
+			ID:   view.ID,
+			Name: view.Name,
+			Filter: settings.TaskFilter{
+				Match:      view.Filter.Match,
+				Search:     view.Filter.Search,
+				Conditions: conditionsIn(view.Filter.Conditions),
+			},
+		})
+	}
+	return s.settings.SetTaskViews(ctx, in)
+}
+
+func matchOrAll(match string) string {
+	if match == "" {
+		return "all"
+	}
+	return match
+}
+
+func conditionsOut(in []settings.ViewCondition) []ViewCondition {
+	out := make([]ViewCondition, 0, len(in))
+	for _, c := range in {
+		out = append(out, ViewCondition(c))
+	}
+	return out
+}
+
+func conditionsIn(in []ViewCondition) []settings.ViewCondition {
+	out := make([]settings.ViewCondition, 0, len(in))
+	for _, c := range in {
+		out = append(out, settings.ViewCondition(c))
+	}
+	return out
 }
 
 func (s *SettingsService) AppearanceSettings(ctx context.Context) (AppearanceSettings, error) {

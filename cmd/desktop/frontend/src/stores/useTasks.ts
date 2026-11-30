@@ -1,4 +1,4 @@
-import { readonly, ref, watch } from 'vue'
+import { readonly, ref, shallowReadonly, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
 import {
   DeleteTask,
@@ -176,7 +176,7 @@ export const useTasks = defineStore('tasks', () => {
     view: readonly(view),
     filter: readonly(filter),
     collapsedIds: readonly(collapsedIds),
-    items: readonly(list.data),
+    items: shallowReadonly(list.data),
     repoKeys: readonly(repoKeys),
     selectedId: readonly(selectedId),
     detail: readonly(detail),

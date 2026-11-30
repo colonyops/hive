@@ -12,6 +12,8 @@ import IconList from '~icons/lucide/list'
 import IconRefreshCw from '~icons/lucide/refresh-cw'
 import IconX from '~icons/lucide/x'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
+import IconLayers from '~icons/lucide/layers'
+import RenameDialog from '@hive/ui/components/ui/RenameDialog.vue'
 import AppSelect from '@hive/ui/components/ui/AppSelect.vue'
 import ConfirmationHost from '@hive/ui/components/ui/ConfirmationHost.vue'
 import DrawerSheet from '@hive/ui/components/ui/DrawerSheet.vue'
@@ -25,6 +27,8 @@ import { useOpenModalCount } from '@hive/ui/composables/useOpenModalCount'
 import type { TaskItem } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
 import { useToasts } from '../../composables/useToasts'
 import { useTasks } from '../../stores/useTasks'
+import { useTaskViews } from '../../stores/useTaskViews'
+import { matchesTaskView } from '../../lib/taskViews'
 import { useTerminalSessions } from '../../stores/useTerminalSessions'
 import { useSessionStatuses } from '../../composables/useSessionStatuses'
 import { taskAgent, type TaskAgent } from '../../lib/taskAgent'
@@ -48,6 +52,10 @@ import TaskBoard from './TaskBoard.vue'
 import TaskDetail from './TaskDetail.vue'
 import TaskDetailPane from './TaskDetailPane.vue'
 import TaskRow from './TaskRow.vue'
+import TaskViewBar from './TaskViewBar.vue'
+import TaskViewControls from './TaskViewControls.vue'
+import TaskViewsDrawer from './TaskViewsDrawer.vue'
+import { useTaskViewMenus } from './useTaskViewMenus'
 import { useTaskDelete } from './useTaskDelete'
 import { useTaskStatusChange } from './useTaskStatusChange'
 
@@ -91,7 +99,20 @@ const viewOptions: { value: TaskViewMode; label: string }[] = [
   { value: 'list', label: 'List' },
   { value: 'board', label: 'Board' },
 ]
-const search = ref('')
+const taskViews = useTaskViews()
+const viewMenus = useTaskViewMenus(items)
+const search = computed({
+  get: () => taskViews.draft.value.search,
+  set: (text: string) => taskViews.setSearch(text),
+})
+// The search rides in matchesTaskView, so the tree and board get no separate query.
+const matchesView = (item: TaskItem) => matchesTaskView(item, taskViews.draft.value)
+
+// Enter turns the qualifiers typed into the search box (tag:x, is:assigned)
+// into chips and leaves the other words as the search.
+function applySearchQuery(): void {
+  taskViews.applyQuery(search.value)
+}
 
 // TerminalMode keeps the session list loaded (it mounts once at app start),
 // so this reads the singleton rather than fetching. An id with no loaded row
@@ -133,7 +154,7 @@ function flatten(nodes: TaskTreeNode[], depth: number, out: TreeRow[]): void {
 
 const treeRows = computed(() => {
   const out: TreeRow[] = []
-  flatten(buildTaskTree(items.value, filter.value, search.value), 0, out)
+  flatten(buildTaskTree(items.value, filter.value, '', matchesView), 0, out)
   return out
 })
 
@@ -144,7 +165,7 @@ const treeRows = computed(() => {
 const BOARD_PAGE = 50
 const boardLimits = reactive<Partial<Record<TaskStatus, number>>>({})
 const boardColumns = computed<TaskBoardColumn[]>(() =>
-  groupByStatus(items.value, search.value).map((group) => ({
+  groupByStatus(items.value, '', matchesView).map((group) => ({
     status: group.status,
     items: group.items.slice(0, boardLimits[group.status] ?? BOARD_PAGE),
     total: group.items.length,
@@ -184,7 +205,7 @@ watch(navIds, (ids, previous) => {
   const id = selectedId.value
   if (view.value !== 'list' || !id || !ids.length || ids.includes(id)) return
   const item = items.value.find((candidate) => candidate.id === id)
-  if (!item || matchesTaskFilter(item, filter.value)) return
+  if (!item || (matchesTaskFilter(item, filter.value) && matchesView(item))) return
   const index = previous.indexOf(id)
   if (index !== -1) select(ids[Math.min(index, ids.length - 1)])
 })
@@ -456,12 +477,14 @@ onUnmounted(() => {
       class="flex shrink-0 flex-wrap items-center gap-2 border-b border-row bg-pane px-4 py-2"
       data-testid="tasks-filters"
     >
+      <TaskViewControls :menus="viewMenus" />
       <SearchField
         v-model="search"
-        placeholder="Search by title or ID…"
+        placeholder="Search, or tag:name is:assigned…"
         aria-label="Search tasks"
         testid="tasks-search"
         class="h-7.75 w-65 max-w-full"
+        @keydown.enter.prevent="applySearchQuery"
       />
       <div class="w-55 max-w-full">
         <AppSelect
@@ -492,6 +515,8 @@ onUnmounted(() => {
         </template>
       </SegmentedControl>
     </div>
+
+    <TaskViewBar :menus="viewMenus" />
 
     <!-- A transient load failure keeps the last-seen items on screen (see
          useTasks.ts) rather than blanking the list, so this is a banner, not
@@ -603,6 +628,18 @@ onUnmounted(() => {
     >
       <TaskDetail closable @close="peekOpen = false" />
     </DrawerSheet>
+
+    <RenameDialog
+      v-if="viewMenus.saving.value"
+      title="Save view"
+      label="Name"
+      confirm-label="Save"
+      :icon="IconLayers"
+      testid="tasks-view-save-dialog"
+      @close="viewMenus.saving.value = false"
+      @save="viewMenus.onSaveAs"
+    />
+    <TaskViewsDrawer v-if="viewMenus.managing.value" @close="viewMenus.managing.value = false" />
 
     <ConfirmationHost :confirmation="pruneConfirmation" />
     <ConfirmationHost :confirmation="statusChange.confirmation" />

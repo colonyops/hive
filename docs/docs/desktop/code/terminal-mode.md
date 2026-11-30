@@ -155,7 +155,7 @@ Open the **Tasks** page from the title bar's **+** menu, the command palette, or
 
 Switch between two layouts at the top of the view:
 
-- **List** shows epics with their subtasks nested under them. Filter it by status with the tabs on the right of the toolbar.
+- **List** shows epics with their subtasks nested under them. Filter it by status with the tabs on the right of the toolbar, or with a [task view](#task-views).
 - **Board** shows a column for every status (Open, In Progress, Done, Cancelled). Drag a card to another column to change its status. Click a card to open its details in a drawer over the columns. Press <kbd>Esc</kbd> or click outside the drawer to go back to the board.
 
 Search by title or ID, pick a repository (type in the picker to find one), and inspect epics, subtasks, blockers, comments, checkpoints, and linked sessions. You can change task status, follow blocker links, and prune completed work from the Tasks toolbar. Cancelling a task, or closing an epic that still has open subtasks, asks you to confirm first.
@@ -163,6 +163,26 @@ Search by title or ID, pick a repository (type in the picker to find one), and i
 Each list row has its own actions. Click the status icon to pick a status, or hover the row for **Mark done** (**Reopen** on a closed task) and a menu with every status, **Copy ID**, and **Delete**. Right-clicking a row opens the same menu.
 
 Use <kbd>J</kbd> and <kbd>K</kbd> (or the arrow keys) to move the selection. On the board, <kbd>H</kbd> and <kbd>L</kbd> move between columns. In the list, they fold and unfold epics. <kbd>D</kbd> marks the selected task done, or reopens it if it is closed. <kbd>Y</kbd> copies the selected task's ID.
+
+### Task views
+
+A task view is a saved filter and search over the task list and the board. Pick one from the view switcher at the left of the filter row. **All tasks** is built in.
+
+The filter button beside the switcher adds a condition on a tag, the status, the assignee (assigned to an agent session or not), the type (epic or task), or whether the task is blocked. You can also type a condition into the search box and press <kbd>Enter</kbd> to turn it into a chip:
+
+| Qualifier | Matches |
+| --- | --- |
+| `tag:orchestrator` | tasks with that tag; `tag:a,b` is any of them, `tag:a+b` is all of them |
+| `is:assigned`, `is:unassigned` | tasks with or without an agent session |
+| `status:open,in_progress` | tasks with one of those statuses |
+| `type:epic`, `type:task` | epics or tasks |
+| `is:blocked` | blocked tasks |
+
+A leading `-` means "not", as in `-tag:wip` or `-is:blocked`. Words that are not qualifiers stay in the search box. In the list, an epic stays visible when one of its subtasks matches. The status tabs still apply on top of the view.
+
+Chips work like the ones in the Code sidebar's [views](#views): click a chip to change it, click its × to remove it, and click **and** between chips to switch to **or**. When you change the chips or the search, a dot appears on the switcher, and its menu offers **Save changes**, **Save as new view…**, and **Reset**. The search is saved with the view. **Manage views…** renames, reorders, and deletes the views you made.
+
+Saved task views live in `settings.yaml` under `views.tasks`. Which view is showing stays per machine.
 
 ## Changes
 

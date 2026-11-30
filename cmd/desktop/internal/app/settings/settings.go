@@ -232,7 +232,8 @@ func (r ReviewSettings) EffectiveLabels() []ReviewLabel {
 
 // ViewsSettings holds the user's saved views, one list per surface.
 type ViewsSettings struct {
-	Code []SessionView `yaml:"code,omitempty"`
+	Code  []SessionView `yaml:"code,omitempty"`
+	Tasks []TaskView    `yaml:"tasks,omitempty"`
 }
 
 // SessionView is a named filter over the Code tab's sessions. The frontend
@@ -247,13 +248,30 @@ type SessionView struct {
 
 type SessionFilter struct {
 	// Match is "all" or "any"; empty reads as "all".
-	Match      string             `yaml:"match,omitempty"`
-	Conditions []SessionCondition `yaml:"conditions,omitempty"`
+	Match      string          `yaml:"match,omitempty"`
+	Conditions []ViewCondition `yaml:"conditions,omitempty"`
 }
 
-// SessionCondition is one filter chip. Which of Values, Value, and Days is
-// set depends on Field.
-type SessionCondition struct {
+// TaskView is a named filter over the Tasks view, a saved search included.
+// Like SessionView, the frontend owns the fields and operators.
+type TaskView struct {
+	ID     string     `yaml:"id"`
+	Name   string     `yaml:"name"`
+	Filter TaskFilter `yaml:"filter"`
+}
+
+type TaskFilter struct {
+	// Match is "all" or "any"; empty reads as "all".
+	Match string `yaml:"match,omitempty"`
+	// Search is the free text matched against a task's title and ID. It
+	// narrows the conditions whatever Match is.
+	Search     string          `yaml:"search,omitempty"`
+	Conditions []ViewCondition `yaml:"conditions,omitempty"`
+}
+
+// ViewCondition is one filter chip. Which of Values, Value, and Days is set
+// depends on Field.
+type ViewCondition struct {
 	Field  string   `yaml:"field"`
 	Op     string   `yaml:"op"`
 	Values []string `yaml:"values,omitempty"`
@@ -261,31 +279,51 @@ type SessionCondition struct {
 	Days   int      `yaml:"days,omitempty"`
 }
 
-// builtInCodeViewIDs are the ids the frontend gives its built-in views
-// (ALL_SESSIONS_VIEW_ID and RUNNING_VIEW_ID in lib/sessionViews.ts). A saved
-// view with one of them would sit behind the built-in, unreachable.
-var builtInCodeViewIDs = []string{"all", "running"}
+// The ids the frontend gives its built-in views (lib/sessionViews.ts and
+// lib/taskViews.ts). A saved view with one of them would sit behind the
+// built-in, unreachable.
+var (
+	builtInCodeViewIDs = []string{"all", "running"}
+	builtInTaskViewIDs = []string{"all"}
+)
+
+type viewHeader struct{ id, name, match string }
 
 func (v ViewsSettings) Validate() error {
-	seen := make(map[string]bool, len(v.Code))
+	code := make([]viewHeader, 0, len(v.Code))
 	for _, view := range v.Code {
-		if view.ID == "" {
-			return fmt.Errorf("views.code: every view needs an id")
+		code = append(code, viewHeader{view.ID, view.Name, view.Filter.Match})
+	}
+	if err := validateViews("views.code", builtInCodeViewIDs, code); err != nil {
+		return err
+	}
+	tasks := make([]viewHeader, 0, len(v.Tasks))
+	for _, view := range v.Tasks {
+		tasks = append(tasks, viewHeader{view.ID, view.Name, view.Filter.Match})
+	}
+	return validateViews("views.tasks", builtInTaskViewIDs, tasks)
+}
+
+func validateViews(key string, builtIns []string, views []viewHeader) error {
+	seen := make(map[string]bool, len(views))
+	for _, view := range views {
+		if view.id == "" {
+			return fmt.Errorf("%s: every view needs an id", key)
 		}
-		if slices.Contains(builtInCodeViewIDs, view.ID) {
-			return fmt.Errorf("views.code: view id %q is reserved for a built-in view", view.ID)
+		if slices.Contains(builtIns, view.id) {
+			return fmt.Errorf("%s: view id %q is reserved for a built-in view", key, view.id)
 		}
-		if seen[view.ID] {
-			return fmt.Errorf("views.code: view id %q is used twice", view.ID)
+		if seen[view.id] {
+			return fmt.Errorf("%s: view id %q is used twice", key, view.id)
 		}
-		seen[view.ID] = true
-		if strings.TrimSpace(view.Name) == "" {
-			return fmt.Errorf("views.code: view %q needs a name", view.ID)
+		seen[view.id] = true
+		if strings.TrimSpace(view.name) == "" {
+			return fmt.Errorf("%s: view %q needs a name", key, view.id)
 		}
-		switch view.Filter.Match {
+		switch view.match {
 		case "", "all", "any":
 		default:
-			return fmt.Errorf("views.code: view %q match must be all or any", view.ID)
+			return fmt.Errorf("%s: view %q match must be all or any", key, view.id)
 		}
 	}
 	return nil

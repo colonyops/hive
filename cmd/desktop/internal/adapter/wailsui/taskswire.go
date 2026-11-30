@@ -18,6 +18,7 @@ type TaskItem struct {
 	Title     string    `json:"title"`
 	Type      string    `json:"type"`
 	Status    string    `json:"status"`
+	Tags      []string  `json:"tags"`
 	Blocked   bool      `json:"blocked"`
 	Depth     int       `json:"depth"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -34,6 +35,7 @@ func taskItemOf(item hc.Item) TaskItem {
 		Title:     item.Title,
 		Type:      string(item.Type),
 		Status:    string(item.Status),
+		Tags:      item.Tags,
 		Blocked:   item.Blocked,
 		Depth:     item.Depth,
 		CreatedAt: item.CreatedAt,

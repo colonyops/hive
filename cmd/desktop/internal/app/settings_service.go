@@ -142,17 +142,45 @@ func (s *SettingsService) CodeViews(context.Context) ([]settings.SessionView, er
 
 // SetCodeViews replaces the Code tab's saved views. An empty list clears the key.
 func (s *SettingsService) SetCodeViews(_ context.Context, views []settings.SessionView) error {
-	next := settings.ViewsSettings{Code: views}
 	if len(views) == 0 {
-		next.Code = nil
+		views = nil
 	}
-	if err := next.Validate(); err != nil {
-		return Wrap(err, KindInvalid, "saving the code views")
+	return s.setViews("saving the code views", func(v *settings.ViewsSettings) { v.Code = views })
+}
+
+// TaskViews are the Tasks view's saved views, in the order the switcher lists them.
+func (s *SettingsService) TaskViews(context.Context) ([]settings.TaskView, error) {
+	cfg, err := s.store.Effective()
+	if err != nil {
+		return nil, Wrap(err, KindInternal, "reading settings")
 	}
+	return cfg.Views.Tasks, nil
+}
+
+// SetTaskViews replaces the Tasks view's saved views. An empty list clears the key.
+func (s *SettingsService) SetTaskViews(_ context.Context, views []settings.TaskView) error {
+	if len(views) == 0 {
+		views = nil
+	}
+	return s.setViews("saving the task views", func(v *settings.ViewsSettings) { v.Tasks = views })
+}
+
+// setViews changes one surface's list and keeps the others: each surface's
+// switcher sends only its own views.
+func (s *SettingsService) setViews(action string, change func(*settings.ViewsSettings)) error {
+	var invalid error
 	_, err := s.store.Update(func(current *settings.Settings) error {
+		next := current.Views
+		change(&next)
+		if invalid = next.Validate(); invalid != nil {
+			return invalid
+		}
 		current.Views = next
 		return nil
 	})
+	if invalid != nil {
+		return Wrap(invalid, KindInvalid, "%s", action)
+	}
 	return Wrap(err, KindInternal, "saving settings")
 }
 

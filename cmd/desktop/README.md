@@ -258,6 +258,8 @@ review:
 views:
   code: [] # saved Code sidebar views: {id, name, filter: {match: all|any, conditions}};
            # written by the view switcher
+  tasks: [] # saved Tasks views: {id, name, filter: {match: all|any, search, conditions}};
+            # written by the Tasks view switcher
 onboarding:
   completed: false # written by the app when first run ends; remove the key to walk first run again
 paths:

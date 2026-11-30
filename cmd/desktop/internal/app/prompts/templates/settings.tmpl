@@ -90,6 +90,15 @@ views:
         match: all         # all or any
         conditions:
           - { field: tag, op: any, values: [bug] }
+  tasks:                   # saved views in the Tasks view's switcher
+    - id: orchestrator     # unique; the app writes a UUID
+      name: Orchestrator
+      filter:
+        match: all         # all or any
+        search: ""         # free text over title and ID, saved with the view
+        conditions:
+          - { field: tag, op: any, values: [orchestrator] }
+          - { field: assignee, op: is, value: assigned }
 
 editor:
   command: ""              # single-word CLI launcher "Open in editor" actions run
@@ -156,5 +165,6 @@ development:
 - `menu_bar.feeds` names feeds by id, `<profile id>/<feed node id>`. A pin naming no feed is skipped. Settings ▸ Menu bar rewrites the whole list; a hand edit shows up on the next menu refresh.
 - `review.labels` replaces the shipped labels (Clarify this, Verify this, Needs tests, Looks good); omit it to keep them. Titles must be unique and non-empty. `icon` is one of circle-help, search-check, flask-conical, check, tag, triangle-alert, lightbulb, scissors, x. Settings ▸ Drive ▸ Comment labels rewrites the whole list; a hand edit shows the next time the comment box opens.
 - `views.code` holds the Code sidebar's saved views. Each needs a unique `id` and a non-empty `name`; `all` and `running` are taken by the built-in views. A condition's `field` is `tag` (`op` any, all, or none; `values`), `repo` (`op` any or none; `values` are repository identities such as `github.com/acme/site`), `status` (`op` is; `value` running or stopped), or `age` (`op` older or newer; `days`). The view switcher rewrites the whole list; a hand edit shows on the next launch.
+- `views.tasks` holds the Tasks view's saved views, the same shape as `views.code` plus an optional `filter.search`. `all` is taken by the built-in view. A condition's `field` is `tag` (`op` any, all, or none; `values`), `status` (`op` any or none; `values` from open, in_progress, done, cancelled), `assignee` (`op` is; `value` assigned or unassigned), `type` (`op` is; `value` epic or task), or `blocked` (`op` is; `value` yes or no). The view switcher rewrites the whole list; a hand edit shows on the next launch.
 - `keybindings` has its own command-id vocabulary. Read the ids off Settings ▸ Keyboard rather than guessing them. A binding can be a single combo (`j`) or a space-separated sequence of combos pressed in order (`g i`).
 {{template "task" .}}

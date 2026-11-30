@@ -702,14 +702,6 @@ export interface SessionCommit {
     "unix": number;
 }
 
-export interface SessionCondition {
-    "field": string;
-    "op": string;
-    "values"?: string[] | null;
-    "value"?: string;
-    "days"?: number;
-}
-
 /**
  * SessionDetail is one session read in full, for a detail view.
  */
@@ -754,7 +746,7 @@ export interface SessionFileImage {
 
 export interface SessionFilter {
     "match": string;
-    "conditions": SessionCondition[] | null;
+    "conditions": ViewCondition[] | null;
 }
 
 /**
@@ -887,6 +879,7 @@ export interface TaskDetail {
     "title": string;
     "type": string;
     "status": string;
+    "tags": string[] | null;
     "blocked": boolean;
     "depth": number;
     "createdAt": string;
@@ -894,6 +887,12 @@ export interface TaskDetail {
     "desc": string;
     "blockers": app$0.TaskBlocker[] | null;
     "comments": app$0.TaskComment[] | null;
+}
+
+export interface TaskFilter {
+    "match": string;
+    "search": string;
+    "conditions": ViewCondition[] | null;
 }
 
 /**
@@ -909,10 +908,21 @@ export interface TaskItem {
     "title": string;
     "type": string;
     "status": string;
+    "tags": string[] | null;
     "blocked": boolean;
     "depth": number;
     "createdAt": string;
     "updatedAt": string;
+}
+
+/**
+ * TaskView is a saved Tasks view. Like SessionView, Field and Op values pass
+ * through unchecked.
+ */
+export interface TaskView {
+    "id": string;
+    "name": string;
+    "filter": TaskFilter;
 }
 
 /**
@@ -965,6 +975,14 @@ export interface UpdateInfo {
      * anything.
      */
     "checkedAt": string;
+}
+
+export interface ViewCondition {
+    "field": string;
+    "op": string;
+    "values"?: string[] | null;
+    "value"?: string;
+    "days"?: number;
 }
 
 /**

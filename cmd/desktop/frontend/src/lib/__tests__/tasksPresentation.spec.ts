@@ -23,6 +23,7 @@ function task(partial: Partial<TaskItem> & { id: string }): TaskItem {
     title: partial.id,
     type: 'task',
     status: 'open',
+    tags: [],
     blocked: false,
     depth: 0,
     createdAt: '2026-08-01T00:00:00.000Z',
