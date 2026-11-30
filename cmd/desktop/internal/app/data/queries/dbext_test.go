@@ -148,7 +148,7 @@ func TestMigration12RekeysAgentWorkspaceReferences(t *testing.T) {
 	assert.Zero(t, links, "deleting a migrated chat still cascades to its inbox links")
 }
 
-func TestOpen_RecoversInterruptedRunningCommandWithoutRetry(t *testing.T) {
+func TestRecoverInterruptedOutputCommands_FailsRunningCommandWithoutRetry(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	ctx := t.Context()
@@ -169,6 +169,7 @@ func TestOpen_RecoversInterruptedRunningCommandWithoutRetry(t *testing.T) {
 	reopened, err := Open(t.Context(), dir, DefaultOpenOptions())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = reopened.Close() })
+	require.NoError(t, reopened.RecoverInterruptedOutputCommands(ctx))
 	row, err := reopened.GetOutputCommand(ctx, command.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "failed", row.Status)
@@ -185,6 +186,24 @@ func TestOpen_RecoversInterruptedRunningCommandWithoutRetry(t *testing.T) {
 		assert.Equal(t, "Failed", job.Step)
 		assert.Contains(t, job.Error, "interrupted")
 	}
+}
+
+func TestOpen_LeavesRunningCommandsToTheOwner(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ctx := t.Context()
+	first, err := Open(ctx, dir, DefaultOpenOptions())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = first.Close() })
+	command, err := first.ConfirmOutputCommand(ctx, ConfirmOutputCommandParams{ActionID: "review", Key: "item-1", Payload: []byte(`{}`), CreatedAt: 1})
+	require.NoError(t, err)
+
+	second, err := Open(ctx, dir, DefaultOpenOptions())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = second.Close() })
+	row, err := second.GetOutputCommand(ctx, command.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "running", row.Status, "a second open must not fail the first process's live command")
 }
 
 func TestOpen_Idempotent(t *testing.T) {

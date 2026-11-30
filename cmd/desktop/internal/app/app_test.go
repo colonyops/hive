@@ -127,6 +127,46 @@ func TestAppLifecycle(t *testing.T) {
 	assert.LessOrEqual(t, after, before, "Close leaked a goroutine")
 }
 
+// TestSecondAppOnADataDirOnlyReads covers a dev build beside the installed app:
+// the second process must not poll, route or run actions against the first
+// one's pipeline, and it takes the pipeline over once the owner closes.
+func TestSecondAppOnADataDirOnlyReads(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(settings.EnvDataDir, filepath.Join(root, "data"))
+	t.Setenv("HIVE_CONFIG", filepath.Join(root, "hive.yaml"))
+	t.Setenv(settings.EnvConfigDir, filepath.Join(root, "config"))
+	t.Setenv(settings.EnvMockMode, "feed")
+	newApp := func() *App {
+		t.Helper()
+		core, err := New(t.Context(), Config{Settings: settings.DefaultSettings(), MockMode: settings.MockMode(), Logger: zerolog.Nop()})
+		require.NoError(t, err)
+		return core
+	}
+
+	owner := newApp()
+	require.True(t, owner.OwnsPipeline())
+	require.NoError(t, owner.Start(t.Context()))
+
+	reader := newApp()
+	assert.False(t, reader.OwnsPipeline())
+	assert.Equal(t, os.Getpid(), reader.PipelineOwnerPID())
+	require.NoError(t, reader.Start(t.Context()))
+
+	_, err := reader.Sources.Run(t.Context())
+	assert.Equal(t, KindUnavailable, KindOf(err))
+	_, err = reader.Inbox.InvokeAction(t.Context(), InvokeActionRequest{ActionID: "any", ItemID: 1})
+	assert.Equal(t, KindUnavailable, KindOf(err))
+
+	require.NoError(t, owner.Close())
+	assert.Eventually(t, reader.OwnsPipeline, 5*time.Second, 20*time.Millisecond, "a reader takes over when the owner closes")
+
+	next := newApp()
+	assert.False(t, next.OwnsPipeline())
+	require.NoError(t, next.Start(t.Context()))
+	require.NoError(t, next.Close(), "Close ends a reader's wait for the lock")
+	require.NoError(t, reader.Close())
+}
+
 // settle waits for goroutines left over from earlier tests in this package to
 // exit, so the baseline is this test's own.
 func settle(t *testing.T) {

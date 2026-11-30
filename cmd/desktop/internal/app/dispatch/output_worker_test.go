@@ -458,6 +458,7 @@ func TestWorker_DoesNotRetryInterruptedInteractiveCommandAfterReopen(t *testing.
 	reopened, err := queries.Open(t.Context(), dir, queries.DefaultOpenOptions())
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, reopened.Close()) })
+	require.NoError(t, reopened.RecoverInterruptedOutputCommands(t.Context()))
 	exec := &fakeExecutor{}
 	worker := NewWorker(testOutputCommands(reopened), fakeActionLister{"review-action": launchSessionAction("review-action", false)}, NewDispatcher(map[string]Executor{"launch-session": exec}, nil), 0, zerolog.Nop())
 	worker.Tick(t.Context())

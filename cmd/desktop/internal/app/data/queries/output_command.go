@@ -21,8 +21,9 @@ const interruptedOutputCommandError = "interrupted: application stopped while ac
 // have performed its side effect before a crash, so retrying it in the
 // background would be unauthorized and unsafe.
 //
-// Open runs this at startup before any store exists, and it writes both job
-// and output_command rows, so it lives on DB (placement clause 4).
+// Only the pipeline owner calls this, once, after it takes the pipeline lock
+// and before any store exists. It writes both job and output_command rows, so
+// it lives on DB (placement clause 4).
 func (db *DB) RecoverInterruptedOutputCommands(ctx context.Context) error {
 	now := time.Now().UnixMilli()
 	return db.WithinTx(ctx, func(ctx context.Context, tx *DB) error {

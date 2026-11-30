@@ -111,9 +111,12 @@ One headless core, several thin adapters, all in one process.
 ```
 
 Everything runs inside the desktop binary. The producer, the output worker,
-and the flow engine are process singletons; a second process running them
-would double-poll sources and re-execute actions. Adapters are therefore
-in-process callers of the same `App`, not clients over a wire.
+the flow engine, the scheduler and retention run in one process per data
+directory: the one that holds the flock on `<dataDir>/desktop/pipeline.lock`
+(ADR the-pipeline-has-one-owner-per-data-directory). A second process on the
+same directory only reads; running them twice would double-poll sources and
+re-execute actions. Adapters are in-process callers of the same `App`, not
+clients over a wire.
 
 `hive` (the CLI/TUI in `cmd/hive`) is the other program in the same
 repository. Both run on the hive engine under `internal/`. The CLI does
@@ -168,7 +171,7 @@ Domain-Driven Design, (Go) an idiom specific to the language.
 | **Single declaration, many consumers** | node and action types, later connector config | One Go declaration — schema plus prose — feeds the editor form, the node drawer, and an LLM. A bijection test fails if a registered type has no doc. ADR go-owned-llm-prompts. This is the pattern every new extension point should extend. |
 | **Typed errors, mapped once per adapter** | every boundary | Core returns an error carrying a `Kind`; each adapter maps `Kind` to its own vocabulary exactly once. Nothing anywhere matches on error *text*. |
 | **Options struct** (Go) | store and subsystem constructors | `queries.DefaultOpenOptions()`, `stores.Options{Logger: …}`. A new optional dependency is a field on the options struct, not a new constructor. |
-| **One instance per process** | producer, output worker, flow engine | Constructed once by `App` and injected. Deliberately **not** GoF Singleton: no global access point and no lazy self-construction — the constraint is "exactly one exists", not "anyone can reach it". Two would double-poll sources and re-execute actions. |
+| **One owner per data directory** | producer, output worker, flow engine, scheduler, retention | Constructed once by `App` and injected, and started only by the process that holds `pipeline.lock` (ADR the-pipeline-has-one-owner-per-data-directory). Deliberately **not** GoF Singleton: no global access point and no lazy self-construction — the constraint is "exactly one runs", not "anyone can reach it". Two would double-poll sources and re-execute actions. |
 
 ### Which pattern governs what
 
@@ -189,9 +192,9 @@ column is the section that specifies it.
 | A new **HTTP endpoint** | Error chain — `errchain` handler, `internal/web/extractors` input, `ctrl_*.go` + routes in one place. Only for the frontend's own transport: an agent capability is a tool | ADR http-handler-conventions, ADR mcp-replaces-the-agent-facing-http-api |
 | A new **streaming endpoint** (WebSocket/SSE) | Data-plane mount — raw handler at its own prefix, REST control plane beside it | [Terminal sessions](#terminal-sessions), ADR terminal-transport |
 | A new **event** | Observer — payload in core, degraded to a wake-up in `wailsui` | [Events](#events) |
-| A new **background subsystem** | One instance per process, App-owned lifecycle (plugs once unblocked) | [Background lifecycle](#background-lifecycle) |
+| A new **background subsystem** | One owner per data directory, App-owned lifecycle (plugs once unblocked) | [Background lifecycle](#background-lifecycle) |
 | A new **metric, span, or log field** | Package-level instrument via `platform/observe` against the global provider; bounded attributes only; a span is a trigger or a wait; the SDK stays in `app/telemetry` | [Telemetry](#telemetry), ADR a-span-is-a-trigger-or-a-wait-and-its-count-per-trigger-is-bounded-by-configuration |
-| A new **scheduled/recurring launch** | Registry-free, One instance per process, App-owned lifecycle, Consumer-defined interfaces, Store | [Scheduled chats](#scheduled-chats), ADR scheduled-chats-are-declared-in-the-workspace-manifest-and-their-run-state-lives-in-sqlite |
+| A new **scheduled/recurring launch** | Registry-free, One owner per data directory, App-owned lifecycle, Consumer-defined interfaces, Store | [Scheduled chats](#scheduled-chats), ADR scheduled-chats-are-declared-in-the-workspace-manifest-and-their-run-state-lives-in-sqlite |
 | A new **app mode** | Closed union over sibling active flags — never an `else` branch | [App modes](#app-modes) |
 | A new **persisted field** | Config-vs-data boundary; Value Object for anything secret-bearing. A secret-bearing field holds an `internal/platform/secrets` reference, never a value | [Config versus data](#config-versus-data), [Credentials](#credentials) |
 | A new **persisted entity** | Store, Unit of Work, Options struct, Consumer-defined interface | [Stores and services](#stores-and-services) |

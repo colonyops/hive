@@ -193,6 +193,8 @@ type App struct {
 	// There is no auth beside it: the connector reads public feeds.
 	rssFetchers *rss.Fetchers
 
+	pipeline pipelineOwner
+
 	// sources resolves the current flow set into live connector instances.
 	// Both ingress paths go through it — the poll producer takes its
 	// pull-mode instances, the webhook listener its push-mode ones — so a
@@ -346,6 +348,16 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		a.fetchers.SetSearchTTL(a.pollInterval)
 	}
 
+	if err := a.claimPipeline(ctx, cfg.Paths.StateDir); err != nil {
+		cancel()
+		return nil, err
+	}
+	built := false
+	defer func() {
+		if !built {
+			_ = a.pipeline.lock.Release()
+		}
+	}()
 	dbOptions := queries.DefaultOpenOptions()
 	dbOptions.PauseCommit = cfg.Settings.Development.Debug.PauseCommit
 	dbOptions.Logger = cfg.Logger
@@ -354,7 +366,15 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		cancel()
 		return nil, fmt.Errorf("open desktop store: %w", err)
 	}
-	compactPipelineStoreAtStartup(ctx, db, queries.DatabasePath(cfg.Paths.StateDir), cfg.Logger)
+	if a.OwnsPipeline() {
+		// Both rewrite rows another process may be using, so only the owner
+		// runs them.
+		compactPipelineStoreAtStartup(ctx, db, queries.DatabasePath(cfg.Paths.StateDir), cfg.Logger)
+		if err := db.RecoverInterruptedOutputCommands(ctx); err != nil {
+			cancel()
+			return nil, errors.Join(fmt.Errorf("recover interrupted commands: %w", err), db.Close())
+		}
+	}
 	a.db = db
 	a.Stores = datastores.New(db, datastores.Options{Logger: cfg.Logger})
 
@@ -447,7 +467,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.producer = a.buildProducer(cfg.Logger)
 	a.openWebhook(runCtx, cfg)
 
-	a.Sources = newSourcesService(a.producer, a.fetchers, a.rssFetchers)
+	a.Sources = newSourcesService(a.producer, a.fetchers, a.rssFetchers, a.pipelineRefusal)
 	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.producer, Fetchers: a.fetchers, LookPath: a.execEnv.LookPath})
 	a.TerminalImages = &TerminalImagesService{store: terminalimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "terminal-images"))}
 	profileImages := profileimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "profiles"))
@@ -532,7 +552,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.outputs = a.buildOutputWorker(cfg)
 	a.Jobs.setCommandCanceller(a.outputs.Cancel)
 	a.ActionRuns = newActionRunsService(a.Stores.ActionRuns, dispatch.NewFlowActions(a.flowStore, a.actionStore))
-	a.Inbox = newInboxService(InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.outputs, Remotes: a.generatedRemote})
+	a.Inbox = newInboxService(InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.outputs, Remotes: a.generatedRemote, Paused: a.pipelineRefusal})
 	a.MenuBar = newMenuBarService(MenuBarDeps{
 		Settings: cfg.SettingsStore,
 		Flows:    a.flowStore,
@@ -602,6 +622,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	// running loop is the workspace editor's, not a route of its own.
 	a.AgentWorkspaces.OnSchedulesChanged = func(string) { a.scheduler.Reload() }
 
+	built = true
 	return a, nil
 }
 
@@ -688,29 +709,23 @@ func (a *App) Start(ctx context.Context) error {
 			a.logger.Warn().Err(err).Msg("drive watcher unavailable; documents written outside the app will not refresh")
 		}
 	}
-	// After the watcher, so the first pass evaluates the workspace set the
-	// watcher is already keeping current. That pass is the catch-up for
-	// everything that came due while the app was closed, so it runs in mock
-	// modes too -- a fixture root simply declares no schedules.
-	a.scheduler.Start(ctx)
-	if a.mock == "" {
-		a.outputs.Start(ctx)
-	}
-	a.retention.Start(ctx)
-	// The engine starts before anything that can append to the log. Its flow
-	// installation is synchronous, so by the time a producer tick, a webhook
-	// delivery or a test harness can append, there is a runner ready to route
-	// it — no window in which a wake-up has nothing to wake.
-	if err := a.engine.Start(ctx); err != nil {
-		return fmt.Errorf("start flow engine: %w", err)
-	}
-	if a.producer != nil {
-		a.producer.Start(ctx)
+	// After the watcher, so the scheduler's first pass evaluates the workspace
+	// set the watcher is already keeping current.
+	owner := a.OwnsPipeline()
+	if owner {
+		if err := a.startPipeline(ctx); err != nil {
+			return err
+		}
+	} else {
+		a.awaitPipeline()
 	}
 	if a.webhook != nil {
+		a.webhook.PauseIngest(a.pipelineRefusal)
+		// Only the owner persists a port it was allocated: a reader writing its
+		// own would point every push source at the process that refuses them.
 		if err := a.webhook.Start(ctx); err != nil {
 			a.logger.Warn().Err(err).Int("port", a.webhookPort).Msg("webhook listener unavailable")
-		} else if a.webhookPort == 0 && !a.settings.EnvironmentOverridden(settings.EnvHTTPPort) {
+		} else if owner && a.webhookPort == 0 && !a.settings.EnvironmentOverridden(settings.EnvHTTPPort) {
 			_, err := a.settingsStore.Update(func(persisted *settings.Settings) error {
 				persisted.HTTP.Port = a.webhook.Port()
 				return nil
@@ -795,6 +810,7 @@ func (a *App) HiveConn() *sql.DB {
 // tolerates it or a plugs release makes signal registration optional.
 func (a *App) Close() error {
 	a.cancel()
+	a.stopAwaitingPipeline()
 
 	if a.Applets != nil {
 		a.Applets.Stop()
@@ -897,6 +913,9 @@ func (a *App) Close() error {
 
 	if closeErr := a.db.Close(); closeErr != nil && err == nil {
 		err = fmt.Errorf("close desktop store: %w", closeErr)
+	}
+	if releaseErr := a.pipeline.lock.Release(); releaseErr != nil && err == nil {
+		err = fmt.Errorf("release pipeline lock: %w", releaseErr)
 	}
 	return err
 }

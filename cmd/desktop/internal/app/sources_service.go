@@ -22,10 +22,13 @@ type SourcesService struct {
 	producer *ingest.Producer
 	fetchers *ghsource.Fetchers
 	feeds    *rss.Fetchers
+	// paused names the pipeline's owner while another process holds it, and
+	// is empty otherwise.
+	paused func() string
 }
 
-func newSourcesService(producer *ingest.Producer, fetchers *ghsource.Fetchers, feeds *rss.Fetchers) *SourcesService {
-	return &SourcesService{producer: producer, fetchers: fetchers, feeds: feeds}
+func newSourcesService(producer *ingest.Producer, fetchers *ghsource.Fetchers, feeds *rss.Fetchers, paused func() string) *SourcesService {
+	return &SourcesService{producer: producer, fetchers: fetchers, feeds: feeds, paused: paused}
 }
 
 // Refresh clears the fetch caches and drains every source now. Engine commits
@@ -45,6 +48,9 @@ func (s *SourcesService) Refresh(ctx context.Context) (ingest.TickSummary, error
 
 // Run drains every source now against whatever the fetch caches already hold.
 func (s *SourcesService) Run(ctx context.Context) (ingest.TickSummary, error) {
+	if owner := pipelineOwnerOf(s.paused); owner != "" {
+		return ingest.TickSummary{}, Errorf(KindUnavailable, "source refresh runs in the process that owns the pipeline: %s", owner)
+	}
 	if s.producer == nil {
 		return ingest.TickSummary{}, Errorf(KindUnavailable, "source refresh is unavailable in this mode")
 	}

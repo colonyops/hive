@@ -26,6 +26,10 @@ type InboxService struct {
 	actions  *actions.ActionStore
 	worker   *dispatch.Worker
 	remotes  dispatch.RemoteGenerator
+	// paused names the pipeline's owner while another process holds it. Action
+	// runs are refused then: the owner recovers interrupted commands when it
+	// starts, so a run here could be failed under it while still going.
+	paused func() string
 }
 
 type InboxDeps struct {
@@ -35,10 +39,11 @@ type InboxDeps struct {
 	Catalog  *actions.ActionStore
 	Worker   *dispatch.Worker
 	Remotes  dispatch.RemoteGenerator
+	Paused   func() string
 }
 
 func newInboxService(d InboxDeps) *InboxService {
-	return &InboxService{items: d.Items, commands: d.Commands, nodeRuns: d.NodeRuns, actions: d.Catalog, worker: d.Worker, remotes: d.Remotes}
+	return &InboxService{items: d.Items, commands: d.Commands, nodeRuns: d.NodeRuns, actions: d.Catalog, worker: d.Worker, remotes: d.Remotes, paused: d.Paused}
 }
 
 func (s *InboxService) ListByFeed(ctx context.Context, profileID, feedID string, limit int) ([]stores.InboxItem, error) {
@@ -217,6 +222,9 @@ type InvokeActionRequest struct {
 // kind, and the item must have an id. Executable configuration is always
 // re-resolved from the catalog rather than taken from the caller.
 func (s *InboxService) InvokeAction(ctx context.Context, req InvokeActionRequest) (dispatch.ActionRunView, error) {
+	if owner := pipelineOwnerOf(s.paused); owner != "" {
+		return dispatch.ActionRunView{}, Errorf(KindUnavailable, "actions run in the process that owns the pipeline: %s", owner)
+	}
 	item, err := s.decodeItem(ctx, req.ItemID)
 	if err != nil {
 		return dispatch.ActionRunView{}, err

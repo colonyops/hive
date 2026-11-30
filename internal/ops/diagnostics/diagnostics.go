@@ -13,7 +13,7 @@ func All() []ops.Op {
 var StatusGet = ops.Spec[ops.NoInput]{
 	Name: "status.get", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "Desktop status",
-	Guidance: "Report the running build and whether the webhook listener is up, on which host and port. " +
+	Guidance: "Report the running build, whether the webhook listener is up, on which host and port, and whether this process owns the pipeline. " +
 		"Use this first to confirm the app is reachable and to discover the webhook base URL a push should go to.",
 }
 

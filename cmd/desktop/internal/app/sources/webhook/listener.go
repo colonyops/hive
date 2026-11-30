@@ -78,6 +78,11 @@ type Listener struct {
 
 	mounts []mount
 
+	// paused, when it returns text, refuses deliveries with it: another
+	// process owns the pipeline, and a delivery here would land in its log
+	// with no engine in this process to route it.
+	paused func() string
+
 	stopOnce sync.Once
 }
 
@@ -99,6 +104,11 @@ func NewListener(ingester Ingester, snapshots SnapshotAppender, captures Capture
 		instances: instances, host: host, port: port, notifier: notifier, logger: logger,
 	}
 }
+
+// PauseIngest refuses deliveries with 503 whenever paused returns text, and
+// that text is the response body. The listener still serves its mounts. Call
+// before Start.
+func (l *Listener) PauseIngest(paused func() string) { l.paused = paused }
 
 // SetRecorder attaches an activity recorder so ingest failures surface in the
 // Activity view. Set once at wiring time, before Start.
@@ -223,6 +233,12 @@ func (l *Listener) handleHook(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Allow", http.MethodPost)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
+	}
+	if l.paused != nil {
+		if reason := l.paused(); reason != "" {
+			http.Error(w, "ingest is paused: "+reason, http.StatusServiceUnavailable)
+			return
+		}
 	}
 
 	path := strings.TrimPrefix(r.URL.Path, PathPrefix)
