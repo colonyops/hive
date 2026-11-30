@@ -20,6 +20,7 @@ import (
 	"github.com/colonyops/hive/internal/domain/drive"
 	"github.com/colonyops/hive/internal/domain/session"
 	"github.com/colonyops/hive/internal/hive"
+	"github.com/colonyops/hive/internal/hive/chats"
 	drivesvc "github.com/colonyops/hive/internal/hive/drive"
 	hiveevents "github.com/colonyops/hive/internal/hive/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
@@ -176,7 +177,7 @@ func newDriveFixture(t *testing.T, hiveSessions ...session.Session) driveFixture
 	contextRoot := t.TempDir()
 	h := newHiveHarness(t, engineOptions{
 		cfg:   func(cfg *config.Config) { cfg.Context.BaseDir = contextRoot },
-		chats: chatRecords{fakeChatSessions{"1": {ID: "1", Workspace: "ws", Name: "chat", Agent: "claude"}}},
+		chats: chats.DriveRecords{Sessions: fakeChatSessions{"1": {ID: "1", Workspace: "ws", Name: "chat", Agent: "claude"}}},
 	})
 	h.save(t, hiveSessions...)
 	forwardDriveChanges(t.Context(), h.engine.Bus(), bus)

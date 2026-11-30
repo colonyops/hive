@@ -85,10 +85,15 @@ func noEngine(t *testing.T) engineOpener {
 
 func connectServeWith(t *testing.T, dataDir string, engine *localEngine, caller string, toolsets ...string) *mcp.ClientSession {
 	t.Helper()
+	return connectServeOpts(t, dataDir, engine, caller, serveOptions{toolsets: toolsets})
+}
+
+func connectServeOpts(t *testing.T, dataDir string, engine *localEngine, caller string, opts serveOptions) *mcp.ClientSession {
+	t.Helper()
 	client := NewDesktopClient(dataDir, "", "test")
 	hosted := newLocalEngine(t.Context(), openHosted(zerolog.Nop(), client, nil), "test", zerolog.Nop())
 	t.Cleanup(func() { _ = hosted.Close() })
-	srv, err := newMCPServer(client, engines{engine: engine, hosted: hosted}, caller, toolsets, "test", zerolog.Nop())
+	srv, err := newMCPServer(client, engines{engine: engine, hosted: hosted, chats: chatHostCaller(client, nil)}, caller, opts, "test", zerolog.Nop())
 	require.NoError(t, err)
 	ct, st := mcp.NewInMemoryTransports()
 	_, err = srv.Connect(t.Context(), st, nil)
@@ -226,7 +231,7 @@ func TestMCPServeRefusedConnectionIsUnavailable(t *testing.T) {
 }
 
 func TestMCPServeUnknownToolset(t *testing.T) {
-	_, err := newMCPServer(NewDesktopClient(t.TempDir(), "", "test"), engines{}, "c", []string{"layout", "nope"}, "test", zerolog.Nop())
+	_, err := newMCPServer(NewDesktopClient(t.TempDir(), "", "test"), engines{}, "c", serveOptions{toolsets: []string{"layout", "nope"}}, "test", zerolog.Nop())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `unknown toolset "nope"`)
 	for _, name := range []string{"inbox", "sessions", "actions", "diagnostics", "flows", "workspaces", "drive", "layout"} {
@@ -236,4 +241,44 @@ func TestMCPServeUnknownToolset(t *testing.T) {
 
 func TestSplitToolsets(t *testing.T) {
 	assert.Equal(t, []string{"drive", "layout", "inbox"}, splitToolsets([]string{"drive, layout", "inbox", ""}))
+}
+
+// A chat the hive daemon starts runs hive mcp serve --engine-only. It must
+// list no desktop tool and send nothing to a desktop, even one that runs.
+func TestMCPServeEngineOnlyNeverReachesTheDesktop(t *testing.T) {
+	fake := newFakeDesktop(t)
+	dataDir := t.TempDir()
+	require.NoError(t, desktopendpoint.Write(dataDir, desktopendpoint.Endpoint{URL: fake.srv.URL, PID: 1}))
+	opened := 0
+	engine := newLocalEngine(t.Context(), func(context.Context) (*openedEngine, error) {
+		opened++
+		return nil, errors.New("no engine in this test")
+	}, "test", zerolog.Nop())
+	cs := connectServeOpts(t, dataDir, engine, "agent-1", serveOptions{engineOnly: true})
+
+	listed, err := cs.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	want := map[string]bool{}
+	for _, op := range catalog.All() {
+		if info := op.Info(); info.Owner == ops.OwnerEngine {
+			want[info.ToolName] = true
+		}
+	}
+	got := map[string]bool{}
+	for _, tool := range listed.Tools {
+		got[tool.Name] = true
+	}
+	assert.Equal(t, want, got)
+	for _, desktopTool := range []string{"tab_open", "layout_get", "flow_get", "status_get", "applet_list"} {
+		assert.NotContains(t, got, desktopTool)
+	}
+
+	res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "session_start", Arguments: map[string]any{"sessionId": "s1"}})
+	require.NoError(t, err)
+	require.True(t, res.IsError)
+	assert.Equal(t, 1, opened, "session control runs on the engine")
+
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	assert.Empty(t, fake.calls)
 }

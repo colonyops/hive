@@ -17,36 +17,16 @@ import (
 	"github.com/colonyops/hive/cmd/desktop/internal/app/htmldoc"
 	"github.com/colonyops/hive/internal/domain/drive"
 	"github.com/colonyops/hive/internal/hive"
+	"github.com/colonyops/hive/internal/hive/chats"
 	drivesvc "github.com/colonyops/hive/internal/hive/drive"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
-	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 	sessionsvc "github.com/colonyops/hive/internal/hive/session"
 	"github.com/colonyops/hive/internal/ops"
 	"github.com/colonyops/hive/pkg/logutils"
 	"github.com/colonyops/hive/pkg/osopen"
 )
 
-// chatSessionResolver is the one store read a chat's tool call starts with:
-// the session record is the authority on which workspace a document belongs
-// to, so an agent never names the workspace itself.
-type chatSessionResolver interface {
-	Get(ctx context.Context, id string) (stores.AgentSession, error)
-}
-
-// chatRecords gives the engine the chats it cannot look up itself, so a
-// chat's Drive calls file under its workspace.
-type chatRecords struct{ sessions chatSessionResolver }
-
-func (c chatRecords) Chat(ctx context.Context, id string) (drivesvc.Chat, error) {
-	rec, err := c.sessions.Get(ctx, id)
-	if stores.IsNotFound(err) {
-		return drivesvc.Chat{}, ops.Errorf(ops.KindNotFound, "session %q not found", id)
-	}
-	if err != nil {
-		return drivesvc.Chat{}, err
-	}
-	return drivesvc.Chat{ID: rec.ID, Workspace: rec.Workspace}, nil
-}
+type chatSessionResolver = chats.SessionGetter
 
 // DriveService is the desktop's door onto Hive Drive. Agents read and write
 // documents through the hive-drive MCP tools; the UI reads

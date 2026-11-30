@@ -26,7 +26,10 @@ import (
 	"github.com/colonyops/hive/pkg/logutils"
 )
 
-const toolsetFlag = "toolset"
+const (
+	toolsetFlag    = "toolset"
+	engineOnlyFlag = "engine-only"
+)
 
 // MCPCmd implements the hive mcp command group.
 type MCPCmd struct {
@@ -75,6 +78,11 @@ reconnect. While the desktop is not running, those calls answer
 						Usage:   "Who the calls act for (default: $HIVE_AGENT_SESSION, else the current directory)",
 						Sources: cli.EnvVars("HIVE_AGENT_SESSION"),
 					},
+					&cli.BoolFlag{
+						Name: engineOnlyFlag,
+						Usage: "Serve the engine operations only, and run them all here, session control included. " +
+							"The hive daemon writes it for the chats it starts, which have no desktop window",
+					},
 					&cli.StringFlag{
 						Name:    desktopURLFlag,
 						Usage:   "Base URL of Hive Desktop (default: $HIVE_DESKTOP_URL, else the running desktop)",
@@ -98,7 +106,10 @@ func (cmd *MCPCmd) runServe(ctx context.Context, c *cli.Command) error {
 	open := func(ctx context.Context) (*openedEngine, error) { return cmd.openEngine(ctx, client) }
 	engine := newLocalEngine(ctx, open, cmd.app.Build.Version, log)
 	hosted := newLocalEngine(ctx, openHosted(cmd.app.Logger, client, pipelineDaemon(cmd.app)), cmd.app.Build.Version, log)
-	srv, err := newMCPServer(client, engines{engine: engine, hosted: hosted}, caller, splitToolsets(c.StringSlice(toolsetFlag)), cmd.app.Build.Version, log)
+	srv, err := newMCPServer(client, engines{engine: engine, hosted: hosted, chats: chatHostCaller(client, pipelineDaemon(cmd.app))}, caller, serveOptions{
+		toolsets:   splitToolsets(c.StringSlice(toolsetFlag)),
+		engineOnly: c.Bool(engineOnlyFlag),
+	}, cmd.app.Build.Version, log)
 	if err != nil {
 		return err
 	}
@@ -150,13 +161,24 @@ func splitToolsets(values []string) []string {
 	return names
 }
 
-// newMCPServer mounts a tool for each catalog operation in the named
-// toolsets, or in all of them when toolsets is empty. An operation that
-// runsInProcess goes to engine; any other is forwarded to the desktop.
-func newMCPServer(client *DesktopClient, engine engines, caller string, toolsets []string, version string, log zerolog.Logger) (*mcp.Server, error) {
-	selected, err := selectOps(toolsets)
+type serveOptions struct {
+	// toolsets are the toolsets to serve, all of them when empty.
+	toolsets []string
+	// engineOnly drops the desktop operations and runs every other one in
+	// this process.
+	engineOnly bool
+}
+
+// newMCPServer mounts a tool for each catalog operation in the selected
+// toolsets. An operation that runsInProcess goes to engine; any other is
+// forwarded to the desktop.
+func newMCPServer(client *DesktopClient, engine engines, caller string, opts serveOptions, version string, log zerolog.Logger) (*mcp.Server, error) {
+	selected, err := selectOps(opts.toolsets)
 	if err != nil {
 		return nil, err
+	}
+	if opts.engineOnly {
+		selected = slices.DeleteFunc(selected, func(op ops.Op) bool { return op.Info().Owner != ops.OwnerEngine })
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "hive", Version: version}, nil)
 	for _, op := range selected {
@@ -164,7 +186,7 @@ func newMCPServer(client *DesktopClient, engine engines, caller string, toolsets
 		if err != nil {
 			return nil, err
 		}
-		if runsInProcess(op.Info()) {
+		if opts.engineOnly || runsInProcess(op.Info()) {
 			srv.AddTool(tool, engineHandler(engine, client, caller, op.Info(), log))
 		} else {
 			srv.AddTool(tool, forwardHandler(client, caller, op.Info(), log))
@@ -249,7 +271,6 @@ func forwardHandler(client *DesktopClient, caller string, info ops.Info, log zer
 }
 
 func engineHandler(engine engines, client *DesktopClient, caller string, info ops.Info, log zerolog.Logger) mcp.ToolHandler {
-	forward := forwardHandler(client, caller, info, log)
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, err := forwardedArgs(req.Params.Arguments, info, caller)
 		if err != nil {
@@ -261,7 +282,7 @@ func engineHandler(engine engines, client *DesktopClient, caller string, info op
 				return refusal(refused.Kind, refused.Msg), nil
 			}
 			if chat {
-				return forward(ctx, req)
+				return callChatHost(ctx, engine.chats, info, args, log)
 			}
 		}
 		fillChatToken(info, args)

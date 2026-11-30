@@ -1061,7 +1061,7 @@ func (a *App) openHiveRuntime(ctx context.Context, cfg Config) error {
 		Logger:   a.logger,
 
 		Credentials: a.credentials,
-		Chats:       chatRecords{a.Stores.AgentSessions},
+		Chats:       chats.DriveRecords{Sessions: a.Stores.AgentSessions},
 	}
 	// Mock modes have no tmux to read, so status stays off.
 	if a.mock == "" {

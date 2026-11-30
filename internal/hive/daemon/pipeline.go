@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	drivesvc "github.com/colonyops/hive/internal/hive/drive"
+
 	"github.com/rs/zerolog"
 
 	"github.com/colonyops/hive/internal/domain/session"
@@ -260,7 +262,8 @@ func (h *pipelineHost) hosts() engineops.Hosts {
 		Chats: func(context.Context) (chatapi.API, error) {
 			live := h.current()
 			if live == nil {
-				return nil, notHosted()
+				return nil, ops.Errorf(ops.KindUnavailable,
+					"this hive daemon does not host the chats: its config.yaml has experimental.daemon off, or Hive Desktop runs them")
 			}
 			return live.chats, nil
 		},
@@ -318,6 +321,8 @@ type hostedPipeline struct {
 
 	inbox inboxapi.API
 	chats chatapi.API
+	// records give the engine's Drive the chats this daemon runs.
+	records chats.DriveRecords
 	// invoker runs the actions the desktop client invokes.
 	invoker *pipeline.Inbox
 }
@@ -403,6 +408,7 @@ func (p *hostedPipeline) build(ctx context.Context, h *pipelineHost, paths setti
 	if err != nil {
 		logger.Warn().Err(err).Msg("find this hive binary; chats cannot end themselves")
 	}
+	p.records = chats.DriveRecords{Sessions: st.AgentSessions}
 	chatService := chats.New(chats.Deps{
 		Store:           workspaces,
 		Terminals:       p.terminals,
@@ -720,4 +726,16 @@ func (d settingsEndDelay) SessionEndDelay(context.Context) time.Duration {
 		return 0
 	}
 	return cfg.AgentWorkspaces.SessionEndDelay
+}
+
+// hostedChatRecords answer the engine's Drive for a chat caller from the
+// chats this daemon hosts. host is set once, before the socket serves.
+type hostedChatRecords struct{ host *pipelineHost }
+
+func (r *hostedChatRecords) Chat(ctx context.Context, id string) (drivesvc.Chat, error) {
+	live := r.host.current()
+	if live == nil {
+		return drivesvc.Chat{}, ops.Errorf(ops.KindUnavailable, "%q is a chat, and this hive daemon does not host the chats; Hive Desktop does", id)
+	}
+	return live.records.Chat(ctx, id)
 }

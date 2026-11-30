@@ -298,16 +298,19 @@ func refuseSpaceFlags(c *cli.Command) error {
 }
 
 // isChat reports whether a document call comes from a chat. Chat records live
-// in the desktop's store, so only the running desktop can file its documents.
+// with the process that runs the chats, so only that one can file its
+// documents.
 func (cmd *EngineCmd) isChat(ctx context.Context, args map[string]any) bool {
 	value, _ := args["caller"].(string)
 	c, err := cmd.app.Sessions().ResolveCaller(ctx, value, "", "")
 	return err == nil && c.Kind == sessionsvc.CallerKindChat
 }
 
-// forward runs a document call on the running desktop, as hive dt does.
+// forward runs a chat's document call where the chats run: the hive daemon
+// when it hosts them, else the running desktop.
 func (cmd *EngineCmd) forward(ctx context.Context, info ops.Info, args map[string]any) (any, error) {
-	res, err := NewDesktopClient(cmd.app.Config.DataDir, "", cmd.app.Build.Version).Call(ctx, info.Toolset.MCPPath, info.ToolName, args)
+	host := chatHostCaller(NewDesktopClient(cmd.app.Config.DataDir, "", cmd.app.Build.Version), pipelineDaemon(cmd.app))
+	res, err := host.Call(ctx, info.Toolset.MCPPath, info.ToolName, args)
 	if err != nil {
 		return nil, err
 	}
