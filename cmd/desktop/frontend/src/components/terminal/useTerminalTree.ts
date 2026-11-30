@@ -12,11 +12,10 @@ import { useAgentSessionsAll } from '../../stores/useAgentSessionsAll'
 import { usePanelLayouts } from '../../stores/usePanelLayouts'
 import { useTerminalAvailability } from '../../stores/useTerminalAvailability'
 import { useTerminalPinnedChats } from '../../stores/useTerminalPinnedChats'
+import { serverHue, type ServerHue } from '../../lib/servers'
 import {
-  serverHue,
   terminalSessionGroups,
   useTerminalSessions,
-  type ServerHue,
   type TerminalSessionGroup,
   type TerminalSessionRow,
 } from '../../stores/useTerminalSessions'

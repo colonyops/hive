@@ -22,6 +22,13 @@ export type { TerminalFrame } from './terminalClient'
 
 /** One row of the area's workspace list. */
 export interface AgentWorkspace {
+  /**
+   * The server under servers: that hosts the workspace, absent for this
+   * machine. Its dir is then "<server>:<dir>", the form every call takes.
+   */
+  server?: string
+  /** A server's row from its last answer, kept while the server does not answer. Nothing can act on it. */
+  offline?: boolean
   dir: string
   name: string
   /** The launch template — the whole invocation, rendered at spawn. */
@@ -143,6 +150,10 @@ export interface SkillPackagesPayload {
 
 /** One row of a workspace's session list. */
 export interface AgentSession {
+  /** As on AgentWorkspace. Its id, workspace, slug and terminalId are then "<server>:<...>". */
+  server?: string
+  /** As on AgentWorkspace. */
+  offline?: boolean
   id: string
   /** Numeric ID from before the UUID migration, present only on migrated chats. */
   legacyId?: string
@@ -206,6 +217,8 @@ export interface MissingSkillPackage {
  * `nextRunAt` is null when the schedule is disabled or its cron does not parse.
  */
 export interface AgentSchedule {
+  /** As on AgentWorkspace. */
+  server?: string
   id: string
   name: string
   cron: string
@@ -253,6 +266,23 @@ export interface SchedulePreviewRequest {
   workspace: string
   cron: string
   prompt: string
+}
+
+/** One server's workspaces and chats, with the state the read found. */
+export interface AgentServerChats {
+  server: string
+  ssh: string
+  /** connected, offline, or incompatible. */
+  state: string
+  error: string
+  workspaces: AgentWorkspace[]
+  chats: AgentSession[]
+}
+
+/** The new-workspace form's choices for one host. */
+export interface AgentHostPresets {
+  rootProblem: string
+  presets: AgentPreset[]
 }
 
 export interface AgentWorkspaceOpenResult {
@@ -303,16 +333,24 @@ export interface AgentWorkspacesClient {
   openWorkspaceInEditor(dir: string): Promise<void>
   /** Opens the workspace directory in the OS file manager. */
   revealWorkspace(dir: string): Promise<void>
-  mcpCatalogue(): Promise<MCPCatalogueEntry[]>
+  /**
+   * The workspaces and chats of every server under servers:, in config order.
+   * This machine's come from workspaces() and allSessions().
+   */
+  servers(): Promise<AgentServerChats[]>
+  /** The presets of one host: a server name, or '' for this machine. */
+  hostPresets(server: string): Promise<AgentHostPresets>
+  /** The catalogue calls below take the host: a server name, or '' for this machine. */
+  mcpCatalogue(server: string): Promise<MCPCatalogueEntry[]>
   /** Imports pasted MCP JSON into mcps.yaml; returns the added ids and the refreshed catalogue. */
-  importMCPServers(json: string): Promise<{ added: string[]; servers: MCPCatalogueEntry[] }>
+  importMCPServers(json: string, server: string): Promise<{ added: string[]; servers: MCPCatalogueEntry[] }>
   /** Removes a user-declared server from mcps.yaml; returns the refreshed catalogue. */
-  removeMCPServer(id: string): Promise<MCPCatalogueEntry[]>
-  skillPackages(): Promise<SkillPackagesPayload>
-  /** Opens skills.yml, where packages are defined. */
-  revealSkillPackages(): Promise<void>
+  removeMCPServer(id: string, server: string): Promise<MCPCatalogueEntry[]>
+  skillPackages(server: string): Promise<SkillPackagesPayload>
+  /** Opens skills.yml, where packages are defined. On a server, in the editor over SSH. */
+  revealSkillPackages(server: string): Promise<void>
   /** Opens the shared skills directory, where a skill a package selects is authored. */
-  revealSharedSkills(): Promise<void>
+  revealSharedSkills(server: string): Promise<void>
   sessions(workspace: string): Promise<AgentSession[]>
   /** Polled while the area is active; '' spans every workspace. Omits a session with no live tmux session. */
   activity(workspace: string): Promise<AgentSessionActivity[]>
@@ -410,30 +448,46 @@ export function createAgentWorkspacesClient(endpoint: AgentsEndpoint): AgentWork
     async revealWorkspace(dir) {
       await post('/workspaces/reveal', { dir })
     },
-    async mcpCatalogue() {
-      const body = await post<{ servers: MCPCatalogueEntry[] | null }>('/mcps', {})
+    async servers() {
+      const body = await post<{ servers: AgentServerChats[] | null }>('/servers', {})
+      return (body?.servers ?? []).map((list) => ({
+        ...list,
+        error: list.error ?? '',
+        workspaces: (list.workspaces ?? []).map(normalizeWorkspace),
+        chats: list.chats ?? [],
+      }))
+    },
+    async hostPresets(server) {
+      const body = await post<AgentHostPresets>('/workspaces/presets', { server })
+      return { rootProblem: body?.rootProblem ?? '', presets: body?.presets ?? [] }
+    },
+    async mcpCatalogue(server) {
+      const body = await post<{ servers: MCPCatalogueEntry[] | null }>('/mcps', { server })
       return body?.servers ?? []
     },
-    async importMCPServers(json) {
-      const body = await post<{ added: string[] | null; servers: MCPCatalogueEntry[] | null }>('/mcps/import', { json })
+    async importMCPServers(json, server) {
+      const body = await post<{ added: string[] | null; servers: MCPCatalogueEntry[] | null }>('/mcps/import', {
+        json,
+        server,
+      })
       return { added: body?.added ?? [], servers: body?.servers ?? [] }
     },
-    async removeMCPServer(id) {
-      const body = await post<{ servers: MCPCatalogueEntry[] | null }>('/mcps/remove', { id })
+    async removeMCPServer(id, server) {
+      const body = await post<{ servers: MCPCatalogueEntry[] | null }>('/mcps/remove', { id, server })
       return body?.servers ?? []
     },
-    async skillPackages() {
+    async skillPackages(server) {
       const body = await post<{ packages: SkillPackage[] | null; skills: SkillName[] | null; problem: string }>(
         '/skills',
-        {},
+        { server },
       )
       return { packages: body?.packages ?? [], skills: body?.skills ?? [], problem: body?.problem ?? '' }
     },
-    async revealSkillPackages() {
-      await post('/skills/reveal', {})
+    async revealSkillPackages(server) {
+      await post('/skills/reveal', { server })
     },
-    async revealSharedSkills() {
-      await post('/skills/shared', {})
+    async revealSharedSkills(server) {
+      await post('/skills/shared', { server })
     },
     async sessions(workspace) {
       const body = await post<{ sessions: AgentSession[] | null }>('/sessions', { workspace })

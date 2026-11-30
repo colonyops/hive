@@ -39,6 +39,9 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
   const root = ref('')
   const editor = ref<AgentEditor>({ command: '', title: '' })
   const presets = ref<AgentPreset[]>([])
+  // The catalogue below is one host's at a time: the workspace editor reads
+  // the catalogue of the host its workspace is on.
+  const catalogueHost = ref('')
   const mcpCatalogue = ref<MCPCatalogueEntry[]>([])
   const skillPackages = ref<SkillPackage[]>([])
   const skillNames = ref<SkillName[]>([])
@@ -163,35 +166,51 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
   // The MCP catalogue is loaded on demand — the workspace editor is its only
   // reader — and refreshed in place by an import or removal, whose responses
   // carry the merged set so no second round trip is needed.
-  async function reloadMCPCatalogue(): Promise<void> {
+  // A read for another host clears the rows first, so one host's servers
+  // never show as another's while the read runs.
+  function useCatalogueHost(server: string): void {
+    if (catalogueHost.value === server) return
+    catalogueHost.value = server
+    mcpCatalogue.value = []
+    skillPackages.value = []
+    skillNames.value = []
+    skillPackagesProblem.value = ''
+  }
+
+  async function reloadMCPCatalogue(server = ''): Promise<void> {
     await ready()
     if (!client.value) return
+    useCatalogueHost(server)
     try {
-      mcpCatalogue.value = await client.value.mcpCatalogue()
+      const rows = await client.value.mcpCatalogue(server)
+      if (catalogueHost.value === server) mcpCatalogue.value = rows
     } catch {
       // Keep the last-good rows, matching the reload functions above.
     }
   }
 
-  async function importMCPServers(json: string): Promise<string[]> {
-    const result = await requireClient().importMCPServers(json)
-    mcpCatalogue.value = result.servers
+  async function importMCPServers(json: string, server = ''): Promise<string[]> {
+    const result = await requireClient().importMCPServers(json, server)
+    if (catalogueHost.value === server) mcpCatalogue.value = result.servers
     return result.added
   }
 
-  async function removeMCPServer(id: string): Promise<void> {
-    mcpCatalogue.value = await requireClient().removeMCPServer(id)
+  async function removeMCPServer(id: string, server = ''): Promise<void> {
+    const rows = await requireClient().removeMCPServer(id, server)
+    if (catalogueHost.value === server) mcpCatalogue.value = rows
   }
 
   // The package catalogue loads on demand beside the MCP one, and for the same
   // reason: the workspace editor is its only reader. It is re-read rather than
   // cached across opens because both halves — skills.yml and the shared skills
   // directory — are files the user can change under the app.
-  async function reloadSkillPackages(): Promise<void> {
+  async function reloadSkillPackages(server = ''): Promise<void> {
     await ready()
     if (!client.value) return
+    useCatalogueHost(server)
     try {
-      const payload = await client.value.skillPackages()
+      const payload = await client.value.skillPackages(server)
+      if (catalogueHost.value !== server) return
       skillPackages.value = payload.packages
       skillNames.value = payload.skills
       skillPackagesProblem.value = payload.problem
@@ -200,12 +219,18 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     }
   }
 
-  async function revealSkillPackages(): Promise<void> {
-    await requireClient().revealSkillPackages()
+  async function revealSkillPackages(server = ''): Promise<void> {
+    await requireClient().revealSkillPackages(server)
   }
 
-  async function revealSharedSkills(): Promise<void> {
-    await requireClient().revealSharedSkills()
+  async function revealSharedSkills(server = ''): Promise<void> {
+    await requireClient().revealSharedSkills(server)
+  }
+
+  /** The presets of a host. This machine's are `presets`, read with the workspaces. */
+  async function hostPresets(server: string): Promise<AgentPreset[]> {
+    if (!server) return presets.value
+    return (await requireClient().hostPresets(server)).presets
   }
 
   async function openWorkspaceInEditor(dir: string): Promise<void> {
@@ -266,6 +291,7 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     rootProblem: readonly(rootProblem),
     editor: shallowReadonly(editor),
     presets: shallowReadonly(presets),
+    catalogueHost: readonly(catalogueHost),
     mcpCatalogue: shallowReadonly(mcpCatalogue),
     skillPackages: shallowReadonly(skillPackages),
     skillNames: shallowReadonly(skillNames),
@@ -285,6 +311,7 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     reloadSkillPackages,
     revealSkillPackages,
     revealSharedSkills,
+    hostPresets,
     openWorkspaceInEditor,
     revealWorkspace,
     startSession,

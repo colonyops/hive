@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getAgentsEndpoint: vi.fn(),
   workspaces: vi.fn(),
   deleteWorkspace: vi.fn(),
+  mcpCatalogue: vi.fn(),
 }))
 
 vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/agentsservice', () => ({
@@ -14,7 +15,11 @@ vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapte
 vi.mock('../../lib/agentWorkspacesClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/agentWorkspacesClient')>()),
   getAgentsEndpoint: mocks.getAgentsEndpoint,
-  createAgentWorkspacesClient: () => ({ workspaces: mocks.workspaces, deleteWorkspace: mocks.deleteWorkspace }),
+  createAgentWorkspacesClient: () => ({
+    workspaces: mocks.workspaces,
+    deleteWorkspace: mocks.deleteWorkspace,
+    mcpCatalogue: mocks.mcpCatalogue,
+  }),
 }))
 
 function workspace(dir: string) {
@@ -101,5 +106,20 @@ describe('useAgentWorkspaces', () => {
 
     expect(mocks.deleteWorkspace).toHaveBeenCalledWith('a')
     expect(agents.workspaces.value.map((w) => w.dir)).toEqual(['b'])
+  })
+
+  it('reads the MCP catalogue of the host it is asked for', async () => {
+    mocks.mcpCatalogue.mockImplementation((server: string) =>
+      Promise.resolve([{ id: server ? `${server}-mcp` : 'local-mcp' }]),
+    )
+    const store = useAgentWorkspaces()
+
+    await store.reloadMCPCatalogue()
+    expect(store.mcpCatalogue.value.map((entry) => entry.id)).toEqual(['local-mcp'])
+
+    await store.reloadMCPCatalogue('box')
+    expect(mocks.mcpCatalogue).toHaveBeenLastCalledWith('box')
+    expect(store.catalogueHost.value).toBe('box')
+    expect(store.mcpCatalogue.value.map((entry) => entry.id)).toEqual(['box-mcp'])
   })
 })
