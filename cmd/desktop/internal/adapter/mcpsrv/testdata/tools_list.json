@@ -2683,7 +2683,7 @@
       "idempotentHint": false,
       "readOnlyHint": true
     },
-    "description": "Desktop status. Report the running build and whether the webhook listener is up, on which host and port. Use this first to confirm the app is reachable and to discover the webhook base URL a push should go to.",
+    "description": "Desktop status. Report the running build, whether the webhook listener is up, on which host and port, and whether this process owns the pipeline. Use this first to confirm the app is reachable and to discover the webhook base URL a push should go to.",
     "inputSchema": {
       "additionalProperties": false,
       "type": "object"
@@ -2692,6 +2692,24 @@
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "pipeline": {
+          "additionalProperties": false,
+          "properties": {
+            "owner": {
+              "description": "Whether this process polls sources, runs flows and dispatches actions. False means another process on the same data directory owns them and ingest is paused here.",
+              "type": "boolean"
+            },
+            "ownerPid": {
+              "description": "Process id of the pipeline owner; 0 when it is unknown.",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "owner",
+            "ownerPid"
+          ],
+          "type": "object"
+        },
         "version": {
           "description": "The running build's version.",
           "type": "string"
@@ -2727,7 +2745,8 @@
       },
       "required": [
         "version",
-        "webhook"
+        "webhook",
+        "pipeline"
       ],
       "type": "object"
     },

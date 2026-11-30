@@ -22,10 +22,13 @@ type SourcesService struct {
 	producer *ingest.Producer
 	fetchers *ghsource.Fetchers
 	feeds    *rss.Fetchers
+	// paused explains a missing producer when another process owns the
+	// pipeline; empty in mock modes and in the owner.
+	paused string
 }
 
-func newSourcesService(producer *ingest.Producer, fetchers *ghsource.Fetchers, feeds *rss.Fetchers) *SourcesService {
-	return &SourcesService{producer: producer, fetchers: fetchers, feeds: feeds}
+func newSourcesService(producer *ingest.Producer, fetchers *ghsource.Fetchers, feeds *rss.Fetchers, paused string) *SourcesService {
+	return &SourcesService{producer: producer, fetchers: fetchers, feeds: feeds, paused: paused}
 }
 
 // Refresh clears the fetch caches and drains every source now. Engine commits
@@ -45,6 +48,9 @@ func (s *SourcesService) Refresh(ctx context.Context) (ingest.TickSummary, error
 
 // Run drains every source now against whatever the fetch caches already hold.
 func (s *SourcesService) Run(ctx context.Context) (ingest.TickSummary, error) {
+	if s.paused != "" {
+		return ingest.TickSummary{}, Errorf(KindUnavailable, "source refresh is unavailable: %s", s.paused)
+	}
 	if s.producer == nil {
 		return ingest.TickSummary{}, Errorf(KindUnavailable, "source refresh is unavailable in this mode")
 	}

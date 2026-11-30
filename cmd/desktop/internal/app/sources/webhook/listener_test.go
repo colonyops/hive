@@ -106,6 +106,26 @@ func TestWebhookListenerIngestsDelivery(t *testing.T) {
 	assert.Positive(t, capture.ReceivedAt)
 }
 
+func TestPausedListenerRefusesDeliveriesButServesMounts(t *testing.T) {
+	listener, db, _ := newWebhookTestListener(t, fakeInstances(webhookInstance(t, "triage", "hook", "ci", "")))
+	listener.MountAPI("/api/", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTeapot)
+	}))
+	listener.PauseIngest("ingest is paused: pipeline is owned by pid 42")
+	handler := listener.Handler()
+
+	rec := postHook(t, handler, "/hooks/ci", `{"id":"x"}`, nil)
+	assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	assert.Contains(t, rec.Body.String(), "pid 42")
+	msgs, err := readForConsumer(db, t.Context(), "triage", 10)
+	require.NoError(t, err)
+	assert.Empty(t, msgs, "a refused delivery appends nothing")
+
+	api := httptest.NewRecorder()
+	handler.ServeHTTP(api, httptest.NewRequest(http.MethodGet, "/api/anything", nil))
+	assert.Equal(t, http.StatusTeapot, api.Code)
+}
+
 func TestMountAPIServesAlongsideHooks(t *testing.T) {
 	listener, _, _ := newWebhookTestListener(t, fakeInstances(webhookInstance(t, "triage", "hook", "ci", "")))
 	listener.MountAPI("/api/", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

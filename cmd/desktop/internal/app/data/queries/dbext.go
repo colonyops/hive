@@ -91,8 +91,10 @@ func DatabasePath(dir string) string {
 // step here: this is a new database with no pre-migration history, so Open
 // calls migrate.Up directly.
 //
-// ctx covers connectivity, migration and interrupted-command recovery, so a
-// cancelled startup does not leave a half-migrated database behind.
+// ctx covers connectivity and migration, so a cancelled startup does not
+// leave a half-migrated database behind. Open does not recover interrupted
+// output commands: only the pipeline owner may, because in any other process
+// those commands are the owner's live work (see RecoverInterruptedOutputCommands).
 func Open(ctx context.Context, dir string, opts OpenOptions) (*DB, error) {
 	// Apply defaults for zero values.
 	if opts.MaxOpenConns == 0 {
@@ -135,13 +137,6 @@ func Open(ctx context.Context, dir string, opts OpenOptions) (*DB, error) {
 		}
 		return nil, fmt.Errorf("failed to initialize schema: %w", err)
 	}
-	if err := db.RecoverInterruptedOutputCommands(ctx); err != nil {
-		if closeErr := conn.Close(); closeErr != nil {
-			return nil, fmt.Errorf("failed to recover interrupted commands: %w (close also failed: %w)", err, closeErr)
-		}
-		return nil, fmt.Errorf("failed to recover interrupted commands: %w", err)
-	}
-
 	return db, nil
 }
 
