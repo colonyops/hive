@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/skills"
+	"github.com/colonyops/hive/internal/hive/chats/skills"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 )
 

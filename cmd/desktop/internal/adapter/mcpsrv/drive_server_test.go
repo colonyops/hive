@@ -15,7 +15,7 @@ import (
 
 	"github.com/colonyops/hive/cmd/desktop/internal/adapter/mcpsrv"
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/mcpcatalog"
+	"github.com/colonyops/hive/internal/hive/chats/mcpcatalog"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )

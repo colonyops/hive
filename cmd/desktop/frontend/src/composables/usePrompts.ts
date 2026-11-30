@@ -3,14 +3,14 @@ import {
   Catalog,
   Render,
 } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/promptsservice'
-import type { Prompt } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/prompts/models'
+import type { Prompt } from '../../bindings/github.com/colonyops/hive/internal/hive/chats/prompts/models'
 import { createLogger } from '../lib/log'
 
 const log = createLogger('prompts')
 
 // The frontend never builds prompt text. Every prompt — the settings catalog
 // and the context-scoped ones offered from an editor — is assembled by
-// cmd/desktop/internal/app/prompts from templates that compose shared fragments, so
+// internal/hive/chats/prompts from templates that compose shared fragments, so
 // wording is written once and each prompt names this install's real config
 // paths rather than a placeholder.
 //

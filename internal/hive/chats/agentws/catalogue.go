@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"sort"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/mcpcatalog"
+	"github.com/colonyops/hive/internal/hive/chats/mcpcatalog"
 )
 
 // CatalogueEntry is one row of the merged MCP catalogue: a shipped registry

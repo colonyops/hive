@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/schedule"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
+	"github.com/colonyops/hive/internal/hive/chats/schedule"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )

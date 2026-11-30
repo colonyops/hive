@@ -4,14 +4,14 @@ import (
 	"context"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/prompts"
+	"github.com/colonyops/hive/internal/hive/chats/prompts"
 )
 
 // PromptsService exposes the paste-ready LLM prompts to the frontend: the
 // "LLM prompts" settings section lists Catalog(), and context-scoped surfaces
 // call Render() with instance data.
 //
-// Prompt text lives in cmd/desktop/internal/app/prompts, not here and not in any Vue
+// Prompt text lives in internal/hive/chats/prompts, not here and not in any Vue
 // component — this is transport only.
 type PromptsService struct {
 	prompts *app.PromptsService

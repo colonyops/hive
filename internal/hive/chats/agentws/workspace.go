@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/schedule"
+	"github.com/colonyops/hive/internal/hive/chats/schedule"
 )
 
 // Workspace is one agent-workspace.yaml. Dir is the directory name under the

@@ -8,8 +8,8 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/schedule"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
+	"github.com/colonyops/hive/internal/hive/chats/schedule"
 	"github.com/colonyops/hive/internal/hive/pipeline/activity"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"

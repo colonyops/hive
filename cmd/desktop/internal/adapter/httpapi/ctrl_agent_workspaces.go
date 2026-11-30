@@ -8,7 +8,7 @@ import (
 	"github.com/hay-kot/httpkit/server"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
 )
 
 // The agent-workspace control plane sits under TerminalPathPrefix for exactly

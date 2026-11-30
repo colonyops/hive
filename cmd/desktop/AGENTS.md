@@ -110,7 +110,7 @@ Hive.app.
   connector needs a `nodes/<type>/` editor entry here and nothing else.
 - **Flows and actions hot-reload, last-good.** A broken file keeps the previous
   set rather than blanking the running app.
-- **LLM prompt text is Go-owned** — `cmd/desktop/internal/app/prompts/templates/`. Nothing
+- **LLM prompt text is Go-owned** — `internal/hive/chats/prompts/templates/`. Nothing
   in the frontend builds a prompt string. Per-type prose belongs in
   `flow/docs/<type>.md`, and a bijection test enforces that a new type
   documents itself.
@@ -233,7 +233,7 @@ meaning, `DefaultSettings()` for what ships, `env:` tags for the
 `HIVE_DESKTOP_*` overrides. It is the only complete list — do not copy it.
 
 Adding a setting also means updating `cmd/desktop/README.md` and
-`cmd/desktop/internal/app/prompts/templates/settings.tmpl`, which an LLM reads and cannot
+`internal/hive/chats/prompts/templates/settings.tmpl`, which an LLM reads and cannot
 resolve from the struct.
 
 Variables read outside that struct — the data/config roots, `HIVE_GITHUB_TOKEN`,

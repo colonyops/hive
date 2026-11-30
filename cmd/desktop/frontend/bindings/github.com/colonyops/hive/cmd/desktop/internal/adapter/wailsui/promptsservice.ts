@@ -6,7 +6,7 @@
  * "LLM prompts" settings section lists Catalog(), and context-scoped surfaces
  * call Render() with instance data.
  * 
- * Prompt text lives in cmd/desktop/internal/app/prompts, not here and not in any Vue
+ * Prompt text lives in internal/hive/chats/prompts, not here and not in any Vue
  * component — this is transport only.
  * @module
  */
@@ -17,7 +17,7 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as prompts$0 from "../../app/prompts/models.js";
+import * as prompts$0 from "../../../../../internal/hive/chats/prompts/models.js";
 
 export function Catalog(input: prompts$0.Input): $CancellablePromise<prompts$0.Prompt[] | null> {
     return $Call.ByID(1912164719, input);

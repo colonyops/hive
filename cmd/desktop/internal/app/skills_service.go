@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/prompts"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/skills"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
+	"github.com/colonyops/hive/internal/hive/chats/prompts"
+	"github.com/colonyops/hive/internal/hive/chats/skills"
 )
 
 // SkillsService presents the paste-ready prompts as agent skills: what this

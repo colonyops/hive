@@ -37,12 +37,16 @@ import (
 
 	hivetmpl "github.com/colonyops/hive/pkg/tmpl"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/applets"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/mcpcatalog"
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
+	"github.com/colonyops/hive/internal/hive/chats/mcpcatalog"
 	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 )
+
+// AppletFileName is the file that makes a directory under the applets root an
+// applet. The desktop's applets package takes its FileName from here, so the
+// prompt and the loader cannot drift apart.
+const AppletFileName = "applet.yaml"
 
 //go:embed templates/*.tmpl
 var templatesFS embed.FS
@@ -167,7 +171,7 @@ var definitions = []definition{
 		id:          "applets",
 		title:       "Applets",
 		description: "Build an applet: a web page that opens in Hive and can run any command and read or write any file on this machine.",
-		target:      func(env Env) string { return env.AppletsDir + "/<id>/" + applets.FileName },
+		target:      func(env Env) string { return env.AppletsDir + "/<id>/" + AppletFileName },
 		listed:      true,
 		data:        appletsData,
 	},
