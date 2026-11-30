@@ -26,7 +26,7 @@ individual choices; this document describes the shape everything fits into.
 >
 > The flow engine runs in Go: `internal/hive/pipeline/runtime` owns graph execution,
 > `runtime/js` implements the `ScriptRuntime` port with goja, and
-> `runtime.Engine` — constructed by and driven from `App` — runs it: a runner
+> `runtime.Engine` — constructed by `pipeline.Runner` and driven from `App` — runs it: a runner
 > per enabled flow, reinstalled on a flows change, draining the log on every
 > append (ADRs goja-script-runtime and flow-engine-in-go). The browser engine is gone, and with it the six
 > RPCs that existed only to feed it. Flow execution no longer depends on a
@@ -113,7 +113,10 @@ One headless core, several thin adapters, all in one process.
 Everything runs inside the desktop binary. The producer, the output worker,
 the flow engine, the scheduler and retention run in one process per data
 directory: the one that holds the flock on `<dataDir>/desktop/pipeline.lock`
-(ADR the-pipeline-has-one-owner-per-data-directory). A second process on the
+(ADR the-pipeline-has-one-owner-per-data-directory). `pipeline.Claim` takes
+the lock right after the database opens, and the claim is released after the
+database closes. `pipeline.Runner` runs the work, and `App` runs one Runner
+in-process. A second process on the
 same directory only reads; running them twice would double-poll sources and
 re-execute actions. Adapters are in-process callers of the same `App`, not
 clients over a wire.
@@ -171,7 +174,7 @@ Domain-Driven Design, (Go) an idiom specific to the language.
 | **Single declaration, many consumers** | node and action types, later connector config | One Go declaration — schema plus prose — feeds the editor form, the node drawer, and an LLM. A bijection test fails if a registered type has no doc. ADR go-owned-llm-prompts. This is the pattern every new extension point should extend. |
 | **Typed errors, mapped once per adapter** | every boundary | Core returns an error carrying a `Kind`; each adapter maps `Kind` to its own vocabulary exactly once. Nothing anywhere matches on error *text*. |
 | **Options struct** (Go) | store and subsystem constructors | `queries.DefaultOpenOptions()`, `stores.Options{Logger: …}`. A new optional dependency is a field on the options struct, not a new constructor. |
-| **One owner per data directory** | producer, output worker, flow engine, scheduler, retention | Constructed once by `App` and injected, and started only by the process that holds `pipeline.lock` (ADR the-pipeline-has-one-owner-per-data-directory). Deliberately **not** GoF Singleton: no global access point and no lazy self-construction — the constraint is "exactly one runs", not "anyone can reach it". Two would double-poll sources and re-execute actions. |
+| **One owner per data directory** | producer, output worker, flow engine, scheduler, retention | Constructed once by `pipeline.Runner`, which `App` builds and injects, and started only by the process that holds `pipeline.lock` (ADR the-pipeline-has-one-owner-per-data-directory). Deliberately **not** GoF Singleton: no global access point and no lazy self-construction — the constraint is "exactly one runs", not "anyone can reach it". Two would double-poll sources and re-execute actions. |
 
 ### Which pattern governs what
 
@@ -281,7 +284,7 @@ needs no lint edit:
 | Operations | `internal/ops/` | The operation catalog: one spec per operation, grouped by toolset, plus the MCP binder `mcpops` | `pkg/`, `domain/`, `platform/observe`, other `ops/*` | `ops-is-a-contract` |
 | Web | `internal/web/` | Shared HTTP plumbing every program's HTTP surface uses: the error wire shape, `mid/` middleware, `extractors/` input decoding | everything except `hive/` and `store/` | `web-is-plumbing` |
 | Engine | `internal/hive/` | One subpackage per application service (`drive` owns the document tree under the context root), the event bus, and `hive.Engine`, which composes them | everything above | |
-| Pipeline | `internal/hive/pipeline/` | The inbox pipeline's own module: `desktop-pipeline.db` (`store/`), `settings.yaml` (`settings/`), the pipeline bus, the flow schema (`flow/`), the actions catalog (`actions/`), the source connectors and their registry (`sources/`), and the leaves the connectors share. It keeps its own store and settings, so `store-is-persistence` and `config-is-data` do not apply to it, and the desktop may import it | everything the engine may import | |
+| Pipeline | `internal/hive/pipeline/` | The inbox pipeline's own module: `desktop-pipeline.db` (`store/`), `settings.yaml` (`settings/`), the Runner and its lock, the pipeline bus, the producer (`ingest/`), the flow engine (`runtime/`), the output worker (`dispatch/`), the flow schema (`flow/`), the actions catalog (`actions/`), the source connectors and their registry (`sources/`), and the leaves the connectors share. It keeps its own store and settings, so `store-is-persistence` and `config-is-data` do not apply to it, and the desktop may import it | everything the engine may import | |
 | Engine consumers | `internal/hive/sessionapi`, `daemon`, `daemon/daemonpath`, `daemonclient`, `servers`, `hivetest` | Code both programs share that runs on a whole `hive.Engine`: the session API over the engine or over RPC, the hive daemon that serves it, the socket and lock paths a client finds it by, the fleet of the local session API and each remote server, and the engine test fakes | everything above, including the engine root | |
 | Programs | `cmd/hive/internal/`, `cmd/desktop/internal/`, `cmd/drive-server/internal/` | Input, rendering, program-only features, program-only config | any shared layer except the stores, their own tree | `core`, `programs-use-services`, `cli-no-desktop-deps`, `desktop-no-cli-deps`, `drive-server-no-program-deps` |
 
@@ -403,29 +406,12 @@ cmd/desktop/internal/
     errors.go                     # Error{Kind, Msg, Err}; Kind enum
     inbox_service.go              # item queries, triage, action-item decoding
                                   #   over store/ — no separate inbox/ package
-    runtime/                      # graph engine
-      runtime.go                  #   package doc, Runner Options — no DB writes;
-                                  #   durable KV reads via the KVReader port
-      engine.go                   #   Engine: a runner per enabled flow, driven
-                                  #   by App — installs, wakes, reloads, drains
-      graph.go  run.go            #   index a flow, execute a batch -> CommitBatch
-      kv.go                       #   the commit-atomic node-KV buffer
-      nodes.go                    #   what each node type does at run time
-      filter.go  function.go      #   the two processing node types
-      script.go                   # ScriptRuntime / ScriptInstance ports + registry
-      js/                         # goja implementation
-      testdata/parity/            # the engine's own regression fixtures
     fonts/                        # the installed-family scan the app and
                                   #   terminal font pickers read — every family
                                   #   plus the fixed-pitch subset, one cached
                                   #   pass (ADRs terminal-typography-is-configurable,
                                   #   the-app-s-faces-are-picked-from-installed-fonts-not-from-a-bundled-set)
-    ingest/                       # producer loop, classification, absence, snapshots
     hivewatch/                    # the poller for hive.db state another process writes
-      resolver.go                 #   the flow set -> live connector instances
-    dispatch/                     # output worker, Dispatcher, executors; also
-                                  #   where SystemNotifier (the notify port) is
-                                  #   declared — consumer-defined, no notify/ package
     applets/                      # applet.yaml, catalog, built-ins, the window.hive script
     prompts/                      # Go-owned LLM prompt templates + registry (ADR go-owned-llm-prompts)
       templates/                 #   .tmpl files the registry renders
@@ -571,6 +557,29 @@ internal/                         # the hive engine both programs run on (see
                                   #     file; versioned config migrations
       events/                     #     the pipeline's typed bus
       jobs/  activity/            #     domain types, enums, Recorder ports
+      runner.go                   #     Runner: builds, starts and stops the
+                                  #     producer, engine, worker and retention
+      lock.go  ownership.go       #     pipeline.lock and the Claim on it: one
+                                  #     owner per data dir
+      executors.go  sources.go    #     the executor map; the connector factories
+      ingest/                     #     producer loop, classification, absence,
+                                  #     snapshots, retention; resolver.go maps the
+                                  #     flow set to live connector instances
+      runtime/                    #     graph engine
+        runtime.go                #       package doc, Runner Options — no DB writes;
+                                  #       durable KV reads via the KVReader port
+        engine.go                 #       Engine: a runner per enabled flow —
+                                  #       installs, wakes, reloads, drains
+        graph.go  run.go          #       index a flow, execute a batch -> CommitBatch
+        kv.go                     #       the commit-atomic node-KV buffer
+        nodes.go                  #       what each node type does at run time
+        filter.go  function.go    #       the two processing node types
+        script.go                 #       ScriptRuntime / ScriptInstance ports + registry
+        js/                       #       goja implementation
+        testdata/parity/          #       the engine's own regression fixtures
+      dispatch/                   #     output worker, Dispatcher, executors; also
+                                  #     where SystemNotifier (the notify port) is
+                                  #     declared — consumer-defined, no notify/ package
       flow/                       #     flow YAML: parse, validate, save, watch, layout
         docs/                     #       per-node-type markdown — read by the node
                                   #       drawer AND by an LLM (ADR go-owned-llm-prompts)
@@ -1145,7 +1154,10 @@ Until appkit offers signal opt-out and ordered start, the standing pattern
 is **App-owned lifecycle**: every subsystem exposes an idempotent,
 context-taking `Stop` behind a `stopOnce` (the webhook listener is the
 template — ADR webhook-listener-placement), `App.Start` starts them in dependency order, and
-`App.Close` unwinds them in reverse. `main` holds none of it. The output worker's
+`App.Close` unwinds them in reverse. `main` holds none of it. The pipeline's
+part is `pipeline.Runner`: `App.Start` calls its `Start`, and `App.Close` calls
+its `Stop` before the terminals stop and its `Close` after the webhook listener
+stops, and releases the `pipeline.Ownership` after the database closes. The output worker's
 stop is also a join: it stops admission, cancels its owned executions, persists
 their terminal state, and returns before the desktop store closes (ADR
 action-commands-use-durable-claims-and-bounded-dispatch-lanes).
@@ -3049,7 +3061,7 @@ Two registries describe a node type between them: `flow`'s says how it is
 configured, `runtime`'s says what it does when a message arrives. Neither the
 router nor the executor branches on a type string.
 
-`runtime.Engine` — a field on `App`, not a type in package `app` — is what
+`runtime.Engine` — a field on `pipeline.Runner`, not a type in package `app` — is what
 drives it. It is level-triggered: `Wake` and `Reload` set a latch rather than
 queueing, so a signal arriving mid-pass is serviced by the next pass instead
 of being dropped or piling up. Installation is synchronous in `Start`, before
