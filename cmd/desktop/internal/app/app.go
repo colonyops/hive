@@ -177,7 +177,10 @@ type App struct {
 	inbox      *pipeline.Inbox
 	actionRuns *pipeline.ActionRuns
 
-	webhook     *webhook.Listener
+	webhook *webhook.Listener
+	// webhookMu serializes the listener's start: a takeover can start it
+	// while Start runs.
+	webhookMu   sync.Mutex
 	webhookHost string
 	webhookPort int
 
@@ -191,6 +194,17 @@ type App struct {
 	sessions sessionapi.API
 	// hiveDaemon is set when experimental.daemon routes sessions to it.
 	hiveDaemon *daemonclient.Client
+	// daemonPipelinePID is the hive daemon's pid while it hosts the
+	// pipeline, as this app last heard, and 0 otherwise.
+	daemonPipelinePID atomic.Int64
+	// notifier and notifyGate show the notifications the daemon's pipeline
+	// renders, while this app is its client.
+	notifier   dispatch.SystemNotifier
+	notifyGate dispatch.NotificationGate
+	// pipelineModeChanged runs after a takeover (OnPipelineModeChange).
+	pipelineModeChanged func()
+	// background joins the goroutines Start runs until Close.
+	background sync.WaitGroup
 	// A config reload swaps in a new fleet, so load it on each use.
 	hiveServers atomic.Pointer[servers.Fleet]
 	// hiveVersion is this build's version, which a server version error names.
@@ -281,6 +295,8 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		settings:      cfg.Settings,
 		settingsStore: cfg.SettingsStore,
 		paths:         cfg.Paths,
+		notifier:      cfg.Notifier,
+		notifyGate:    cfg.Gate,
 		ctx:           runCtx,
 		cancel:        cancel,
 	}
@@ -305,17 +321,6 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		cancel()
 		return nil, fmt.Errorf("open desktop store: %w", err)
 	}
-	a.ownership, err = pipeline.Claim(ctx, cfg.Logger, cfg.Paths.StateDir, db)
-	if err != nil {
-		cancel()
-		return nil, errors.Join(err, db.Close())
-	}
-	built := false
-	defer func() {
-		if !built {
-			_ = a.ownership.Release()
-		}
-	}()
 	a.db = db
 	a.Stores = datastores.New(db, datastores.Options{Logger: cfg.Logger})
 
@@ -333,6 +338,21 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		cancel()
 		return nil, err
 	}
+	// After the runtime, which builds the daemon client, and before the claim:
+	// asking the daemon first lets it take the free lock, and this app then
+	// runs as its client.
+	a.joinDaemonPipeline(ctx)
+	a.ownership, err = pipeline.Claim(ctx, cfg.Logger, cfg.Paths.StateDir, db)
+	if err != nil {
+		cancel()
+		return nil, errors.Join(err, a.hiveRuntime.Close(), db.Close())
+	}
+	built := false
+	defer func() {
+		if !built {
+			_ = a.ownership.Release()
+		}
+	}()
 	a.hiveWatcher = hivewatch.New(hiveWatchInterval, cfg.Logger,
 		sessionsProbe(a.sessions.ListSessions, a.Events),
 		tasksProbe(a.hive.HC().Fingerprint, a.Events),
@@ -387,8 +407,9 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	})
 	a.openWebhook(runCtx, cfg)
 	a.openAPIServer(cfg)
+	a.pipeline.OnTakeover(a.tookOverPipeline)
 
-	a.Sources = newSourcesService(a.pipeline)
+	a.Sources = newSourcesService(routedSources{a})
 	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.pipeline.Producer(), Fetchers: a.connectors.GitHub, LookPath: a.execEnv.LookPath})
 	a.TerminalImages = &TerminalImagesService{store: terminalimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "terminal-images"))}
 	profileImages := profileimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "profiles"))
@@ -407,7 +428,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		return nil, fmt.Errorf("create the default profile: %w", err)
 	}
 	a.Actions = newActionsService(a.actionStore, a.Events)
-	a.System = newSystemService(systemOptions{Paths: cfg.Paths, HiveConfig: a.HiveConfigLocation})
+	a.System = newSystemService(systemOptions{Paths: cfg.Paths, HiveConfig: a.HiveConfigLocation, Pipeline: a.pipelineStatus})
 	a.HiveConfig = newHiveConfigService(hiveConfigOptions{
 		Location:     a.HiveConfigLocation,
 		LookPath:     a.execEnv.LookPath,
@@ -476,6 +497,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.ActionRuns = newActionRunsService(a.actionRuns)
 	a.inbox = pipeline.NewInbox(pipeline.InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.pipeline.Worker(), Remotes: a.generatedRemote, Paused: a.pipelineRefusal})
 	a.Inbox = newInboxService(a.inbox)
+	a.Inbox.invoker = routedActions{a}
 	a.MenuBar = newMenuBarService(MenuBarDeps{
 		Settings: cfg.SettingsStore,
 		Flows:    a.flowStore,
@@ -580,22 +602,11 @@ func (a *App) Start(ctx context.Context) error {
 	if err := a.pipeline.Start(ctx); err != nil {
 		return err
 	}
-	if a.webhook != nil {
-		a.webhook.PauseIngest(a.pipelineRefusal)
-		// Only the owner persists a port it was allocated: a reader writing its
-		// own would point every push source at the process that refuses them.
-		if err := a.webhook.Start(ctx); err != nil {
-			a.logger.Warn().Err(err).Int("port", a.webhookPort).Msg("webhook listener unavailable")
-		} else if owner && a.webhookPort == 0 && !a.settings.EnvironmentOverridden(settings.EnvHTTPPort) {
-			_, err := a.settingsStore.Update(func(persisted *settings.Settings) error {
-				persisted.HTTP.Port = a.webhook.Port()
-				return nil
-			})
-			if err != nil {
-				a.Webhooks.setStartError(fmt.Errorf("persist allocated webhook port: %w", err))
-				a.logger.Warn().Err(err).Msg("persist allocated webhook port")
-			}
-		}
+	a.startPipelineRelay()
+	// A client leaves the webhook port to the daemon; the takeover hook starts
+	// the listener if this app takes the pipeline over.
+	if !a.PipelineClient() {
+		a.startWebhook(ctx, owner)
 	}
 	// After the webhook listener: with api_port 0 the OS could otherwise hand
 	// the API server the saved webhook port, which is still unbound until then.
@@ -685,6 +696,7 @@ func (a *App) HiveConn() *sql.DB {
 // tolerates it or a plugs release makes signal registration optional.
 func (a *App) Close() error {
 	a.cancel()
+	a.background.Wait()
 
 	if a.Applets != nil {
 		a.Applets.Stop()
@@ -978,6 +990,32 @@ func (a *App) openWebhook(_ context.Context, cfg Config) {
 
 	a.webhook = webhook.NewListener(a.Stores.InboxItems, a.Stores.EventLog, a.Stores.WebhookCaptures, a.Stores.InboxItems, a.pipeline.Sources().PushInstances, a.webhookHost, a.webhookPort, a.pipeline, cfg.Logger)
 	a.webhook.SetRecorder(a.Activity)
+	a.webhook.PauseIngest(a.pipelineRefusal)
+}
+
+// startWebhook starts the listener once. Only the owner persists a port it
+// was allocated: a reader writing its own would point every push source at
+// the process that refuses them.
+func (a *App) startWebhook(ctx context.Context, owner bool) {
+	a.webhookMu.Lock()
+	defer a.webhookMu.Unlock()
+	if a.webhook == nil || a.webhook.Running() {
+		return
+	}
+	if err := a.webhook.Start(ctx); err != nil {
+		a.logger.Warn().Err(err).Int("port", a.webhookPort).Msg("webhook listener unavailable")
+		return
+	}
+	if !owner || a.webhookPort != 0 || a.settings.EnvironmentOverridden(settings.EnvHTTPPort) {
+		return
+	}
+	if _, err := a.settingsStore.Update(func(persisted *settings.Settings) error {
+		persisted.HTTP.Port = a.webhook.Port()
+		return nil
+	}); err != nil {
+		a.Webhooks.setStartError(fmt.Errorf("persist allocated webhook port: %w", err))
+		a.logger.Warn().Err(err).Msg("persist allocated webhook port")
+	}
 }
 
 // openAPIServer builds the loopback API server under the same gates as the

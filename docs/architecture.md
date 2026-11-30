@@ -122,16 +122,33 @@ same directory only reads; running them twice would double-poll sources and
 re-execute actions. Adapters are in-process callers of the same `App`, not
 clients over a wire.
 
-The hive daemon can own the pipeline too. With `HIVE_DAEMON_PIPELINE=1` it
-tries the lock at start and on each claims tick, and while it holds the lock
+The hive daemon can own the pipeline too. With `experimental.daemon` on in
+`config.yaml` it tries the lock before its first Hello answers, on each claims
+tick and after a config reload, and while it holds the lock
 it builds what `App` builds, through the same code (`pipeline.Connectors`,
 `pipeline.OpenActions` and `OpenFlows`, `chats.OpenWorkspaces`, the Runner,
 the webhook listener on the saved `http.port`, `chats.Service` on its own tmux
 control manager), and lists `pipeline` and `chats` in Hello. It never takes
 the lock while a live desktop from before the lock runs, which it reads from
 `endpoint.json`: a desktop that takes the lock writes `"pipeline": "owner"`
-there. The variable goes away once the desktop can run as the daemon's
-client.
+there. With the flag off it hosts nothing and closes what it hosts, because a
+desktop with the flag off never becomes its client.
+
+With the flag on, the desktop is the daemon's pipeline client (ADR
+with-experimental-daemon-on-the-hive-daemon-owns-the-pipeline-and-hive-desktop-is-its-client).
+`App.New` says Hello, which spawns the daemon, before `pipeline.Claim`, so the
+daemon gets the free lock. `App.PipelineClient` holds while the lock holder is
+the daemon's pid. A client reads and writes rows in the shared store itself
+and sends only what a reader refuses to the daemon: a source refresh through
+`source.refresh` and an action run through `DaemonService.InvokeAction`, a
+desktop-only RPC with no MCP or CLI operation. `DaemonService.Watch` streams
+the hosted pipeline's bus events (the set in
+`internal/hive/pipeline/events/relay.go`); the client's relay
+(`pipeline_relay.go`) publishes them on its own bus and delivers each
+`NotificationRequested` through its own gate. A client leaves the webhook
+port to the daemon. It still waits for the lock, so when the daemon stops the
+desktop takes over, starts its webhook listener and rewrites `endpoint.json`
+(`Runner.OnTakeover`).
 
 `hive` (the CLI/TUI in `cmd/hive`) is the other program in the same
 repository. Both run on the hive engine under `internal/`. The CLI does

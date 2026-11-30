@@ -5,9 +5,13 @@ import (
 	"github.com/colonyops/hive/internal/hive/inboxapi"
 )
 
-// InboxAPI serves the inbox operations from this process, which owns the
-// pipeline.
+// InboxAPI serves the inbox operations from where the pipeline runs: this
+// process while it owns the pipeline, the daemon while this app is its
+// client.
 func (a *App) InboxAPI() inboxapi.API {
+	if a.PipelineClient() {
+		return a.daemonInbox()
+	}
 	return inboxapi.NewLocal(inboxapi.LocalDeps{
 		Inbox:        a.inbox,
 		ActionRuns:   a.actionRuns,

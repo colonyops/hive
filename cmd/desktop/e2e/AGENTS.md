@@ -106,6 +106,7 @@ files.
 | `action-smoke` | `action-smoke` | chromium         | The actions journey, with a local bare Git remote.                 |
 | `action-seed`  | `action-smoke` | chromium         | Starts with no `actions.yml`, to observe first-run seeding.        |
 | `remote`       | `feed`         | chromium         | The remote lane only: `server-a` from `test/remote` over ssh, and an offline server. |
+| `daemon`       | `feed`         | chromium         | `experimental.daemon` on: the app spawns a hive daemon, which owns the pipeline, and runs as its client. |
 
 A spec picks its server with `test.use`; `baseURL` follows from it:
 

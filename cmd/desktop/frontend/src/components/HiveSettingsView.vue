@@ -18,6 +18,7 @@ import { useCommands, type Command } from '../composables/useCommands'
 import { Owner, Skip } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/hivecli/models'
 import { useHiveCLI } from '../composables/useHiveCLI'
 import { useHiveSetup } from '../composables/useHiveSetup'
+import { usePipelineStatus } from '../composables/usePipelineStatus'
 import { useSystemSettings } from '../composables/useSystemSettings'
 
 const { info, error, refresh, openPath, revealPath, createOrOpenHiveConfig } = useSystemSettings()
@@ -26,6 +27,33 @@ const { info, error, refresh, openPath, revealPath, createOrOpenHiveConfig } = u
 const hive = useHiveSetup()
 const cli = useHiveCLI()
 const { copy } = useClipboard()
+const pipelineStatus = usePipelineStatus()
+
+const daemonInstallCommand = 'hive daemon install'
+
+const pipelineRunner = computed(() => {
+  const p = pipelineStatus.pipeline.value
+  if (!p) return ''
+  switch (p.runner) {
+    case 'daemon':
+      return `The hive daemon (pid ${p.pid})`
+    case 'other':
+      return `Another process (pid ${p.pid})`
+    default:
+      return 'Hive Desktop'
+  }
+})
+
+const pipelineHint = computed(() => {
+  switch (pipelineStatus.pipeline.value?.runner) {
+    case 'daemon':
+      return 'experimental.daemon is on, so the inbox keeps polling, running flows and starting scheduled chats while Hive Desktop is closed.'
+    case 'other':
+      return 'Another Hive Desktop on this data directory runs it. This window shows the inbox and takes over when that process quits.'
+    default:
+      return 'Hive Desktop polls sources, runs flows and runs actions while it is open. Turn on experimental.daemon in the config file below to keep the inbox going without it.'
+  }
+})
 
 const exportLine = 'export PATH="$HOME/.local/bin:$PATH"'
 
@@ -121,6 +149,7 @@ onMounted(() => {
   void refresh()
   void hive.load()
   void cli.load()
+  void pipelineStatus.refresh()
 })
 </script>
 
@@ -258,6 +287,47 @@ onMounted(() => {
         @open="openPath(info.hiveDataDir.path)"
         @reveal="revealPath(info.hiveDataDir.path)"
       />
+    </SettingsSection>
+
+    <SettingsSection
+      title="Inbox pipeline"
+      description="One process per data directory polls sources, runs flows and runs actions."
+      boxed
+    >
+      <InlineError
+        v-if="pipelineStatus.error.value"
+        :message="pipelineStatus.error.value"
+        testid="pipeline-status-error"
+        class="m-4"
+      />
+      <SettingsRow
+        v-if="pipelineStatus.pipeline.value"
+        label="Runs in"
+        :hint="pipelineHint"
+        testid="pipeline-runner-row"
+      >
+        <span class="text-small text-text-2" data-testid="pipeline-runner">{{ pipelineRunner }}</span>
+      </SettingsRow>
+      <div
+        v-if="pipelineStatus.pipeline.value?.runner === 'daemon' && !pipelineStatus.pipeline.value.daemonSupervised"
+        class="flex flex-col items-start gap-3 px-4 py-3.5 @[600px]/pane:flex-row @[600px]/pane:items-center"
+        data-testid="pipeline-daemon-install"
+      >
+        <p class="min-w-0 flex-1 text-small leading-5 text-text-3">
+          The daemon stops when you log out or restart. Run
+          <code class="font-mono text-text-2">{{ daemonInstallCommand }}</code> in a terminal to start it with your
+          login instead.
+        </p>
+        <button
+          type="button"
+          class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-small font-medium text-text-2 hover:border-accent hover:text-accent"
+          data-testid="pipeline-daemon-install-copy"
+          @click="copy(daemonInstallCommand)"
+        >
+          <IconCopy class="size-3.5" />
+          Copy command
+        </button>
+      </div>
     </SettingsSection>
 
     <SettingsSection v-if="info" title="Configuration file" description="The same file the hive CLI reads." boxed>

@@ -77,10 +77,13 @@ type Component interface {
 // Runner owns the pipeline's background work and the lock that decides
 // whether this process runs it.
 type Runner struct {
-	logger zerolog.Logger
-	bus    *events.Bus
-	own    *Ownership
-	mock   bool
+	// onTakeover runs after a reader takes the lock over and starts the
+	// pipeline.
+	onTakeover func(context.Context)
+	logger     zerolog.Logger
+	bus        *events.Bus
+	own        *Ownership
+	mock       bool
 	// fetchers are dropped by RefreshSources, so a refresh refetches.
 	fetchers Fetchers
 
@@ -169,6 +172,10 @@ func New(ctx context.Context, logger zerolog.Logger, cfg Config, ports Ports) *R
 
 // Own adds c to the work only the owner runs. Call it before Start.
 func (r *Runner) Own(c Component) { r.owned = append(r.owned, c) }
+
+// OnTakeover sets fn to run after this reader takes the lock over and starts
+// the pipeline. Call it before Start.
+func (r *Runner) OnTakeover(fn func(context.Context)) { r.onTakeover = fn }
 
 // Start runs the pipeline when this process owns it. A reader instead waits
 // for the lock in the background and starts the pipeline when it gets it.
@@ -310,5 +317,8 @@ func (r *Runner) awaitTakeover() {
 		}
 		r.own.adopt(lock)
 		r.logger.Info().Msg("took over the pipeline from the previous owner")
+		if r.onTakeover != nil {
+			r.onTakeover(r.ctx)
+		}
 	}()
 }

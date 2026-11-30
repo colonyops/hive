@@ -78,6 +78,22 @@ func (s *SystemService) Info(ctx context.Context) SystemInfo {
 	}
 }
 
+// PipelineInfo says which process runs the inbox pipeline. Runner is "app"
+// (this app), "daemon" (the hive daemon, with this app as its client) or
+// "other" (another process; this app only reads).
+type PipelineInfo struct {
+	Runner           string `json:"runner"`
+	PID              int    `json:"pid"`
+	DaemonSupervised bool   `json:"daemonSupervised"`
+}
+
+// Pipeline reports which process runs the inbox pipeline for this data
+// directory.
+func (s *SystemService) Pipeline(ctx context.Context) PipelineInfo {
+	p := s.system.Pipeline(ctx)
+	return PipelineInfo{Runner: p.Runner, PID: p.PID, DaemonSupervised: p.DaemonSupervised}
+}
+
 func pathInfo(p app.PathInfo) PathInfo {
 	return PathInfo{Path: p.Path, Exists: p.Exists, Overridden: p.Overridden}
 }

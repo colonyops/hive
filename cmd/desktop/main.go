@@ -323,6 +323,23 @@ func main() {
 	// Background work starts after the adapter is mounted: the flows watcher
 	// calls event subscribers from its own goroutine, and the tray subscriber
 	// has to exist before it can fire.
+	// The hive CLI finds this run's MCP server through the endpoint file in the
+	// data directory it shares with the engine (hive dt tab ...). Written after
+	// Start, which is when the loopback port exists, and again after a
+	// pipeline takeover, which changes the pipeline mode it records.
+	startedAt := time.Now()
+	writeEndpoint := func() {
+		base := core.MCPBaseURL(ctx)
+		if base == "" {
+			return
+		}
+		endpoint := desktopendpoint.Endpoint{URL: base, PID: os.Getpid(), StartedAt: startedAt, Token: chatsToken, Pipeline: core.PipelineMode()}
+		if err := desktopendpoint.Write(core.HiveDataDir(), endpoint); err != nil {
+			logger.Warn().Err(err).Msg("the desktop endpoint file was not written; hive dt commands need --desktop-url or HIVE_DESKTOP_URL")
+		}
+	}
+	core.OnPipelineModeChange(writeEndpoint)
+
 	_, startSpan := tracer.Start(startupCtx, "app.core.start")
 	err = core.Start(ctx)
 	startSpan.End()
@@ -330,15 +347,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// The hive CLI finds this run's MCP server through the endpoint file in the
-	// data directory it shares with the engine (hive dt tab ...). Written after
-	// Start, which is when the loopback port exists.
-	if base := core.MCPBaseURL(ctx); base != "" {
-		endpoint := desktopendpoint.Endpoint{URL: base, PID: os.Getpid(), StartedAt: time.Now(), Token: chatsToken, Pipeline: desktopendpoint.PipelineOwner}
-		if err := desktopendpoint.Write(core.HiveDataDir(), endpoint); err != nil {
-			logger.Warn().Err(err).Msg("the desktop endpoint file was not written; hive dt commands need --desktop-url or HIVE_DESKTOP_URL")
-		}
-	}
+	writeEndpoint()
 
 	// Registered as a shutdown hook and called again after Run, because which
 	// of the two fires is the platform's business: on macOS Quit is [NSApp

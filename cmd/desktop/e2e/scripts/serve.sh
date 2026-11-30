@@ -175,7 +175,17 @@ start_server() {
   local tmux_dir="${data_dir}/tmux"
   mkdir -p "${data_dir}" "${config_home}" "${tmux_dir}"
   prepare_server_files "${data_dir}" "${mode}" "${name}"
-  if [[ ! -f "${data_dir}/hive-e2e.yaml" ]]; then
+  if [[ "${name}" == "daemon" ]]; then
+    # The app spawns a hive daemon from its own binary with its own
+    # environment, so the daemon runs the same mock pipeline and the app
+    # becomes its client.
+    cat >"${data_dir}/hive-e2e.yaml" <<EOF
+version: "0.2.7"
+git_path: git
+experimental:
+  daemon: true
+EOF
+  elif [[ ! -f "${data_dir}/hive-e2e.yaml" ]]; then
     cat >"${data_dir}/hive-e2e.yaml" <<EOF
 version: "0.2.7"
 git_path: git
@@ -235,7 +245,7 @@ wait_ready() {
 # playwright.config.ts polls it as the readiness sentinel.
 GROUP_PORT_STEP=100
 groups="${HIVE_E2E_WORKERS:-1}"
-for port in 8932 8933 8935 8936 8937 8938; do check_port_free "${port}"; done
+for port in 8932 8933 8935 8936 8937 8938 8939; do check_port_free "${port}"; done
 start_server onboarding 8932 onboarding-chromium
 start_server onboarding 8933 onboarding-webkit
 start_server pipeline 8935 pipeline-smoke
@@ -243,6 +253,7 @@ start_server action-smoke 8936 action-smoke
 # This server starts with the private actions.yml absent. It proves exact
 # first-run seeding without ever copying an action fixture.
 start_server action-seed 8937 action-seed
+start_server feed 8939 daemon
 # Only the remote lane can reach the ssh fixture. Its spec finds the ssh config
 # under this server's name.
 if [[ -n "${HIVE_DESKTOP_E2E_REMOTE:-}" ]]; then

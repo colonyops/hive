@@ -1,6 +1,7 @@
 package daemon_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/colonyops/hive/internal/config"
 	"github.com/colonyops/hive/internal/hive/daemon"
 	"github.com/colonyops/hive/internal/hive/daemon/daemontest"
 	"github.com/colonyops/hive/internal/hive/daemon/wire"
@@ -26,7 +28,7 @@ func pipelineDaemon(t *testing.T, host bool, before func(dataDir string)) *daemo
 	hostPipeline := daemontest.HostPipeline(t)
 	socket := daemontest.Socket(t, hivetest.Mux{}, func(o *daemon.Options) {
 		hostPipeline(o)
-		o.HostPipeline = host
+		o.Config.Experimental.Daemon = host
 		if before != nil {
 			before(o.Config.DataDir)
 		}
@@ -52,7 +54,9 @@ func TestDaemonHostsThePipelineWhenTheLockIsFree(t *testing.T) {
 	t.Parallel()
 	client := pipelineDaemon(t, true, nil)
 
-	require.Eventually(t, func() bool { return hosting(t, client) }, 10*time.Second, 50*time.Millisecond)
+	// The first try runs before Hello answers, so a client that spawns the
+	// daemon learns what it hosts from its first Hello.
+	require.True(t, hosting(t, client))
 	text, refused := inboxList(t, client)
 	assert.False(t, refused, text)
 
@@ -60,14 +64,14 @@ func TestDaemonHostsThePipelineWhenTheLockIsFree(t *testing.T) {
 	require.NoError(t, client.Reload(t.Context(), wire.ReloadPipeline))
 }
 
-func TestDaemonWithoutTheGateHostsNothing(t *testing.T) {
+func TestDaemonWithTheFlagOffHostsNothing(t *testing.T) {
 	t.Parallel()
 	client := pipelineDaemon(t, false, nil)
 
 	assert.False(t, hosting(t, client))
 	text, refused := inboxList(t, client)
 	assert.True(t, refused)
-	assert.Contains(t, text, "does not serve the inbox")
+	assert.Contains(t, text, "does not host the inbox pipeline")
 	require.Error(t, client.Reload(t.Context(), wire.ReloadCredentials))
 }
 
@@ -107,4 +111,45 @@ func TestDaemonLeavesThePipelineToADesktopWithoutTheLock(t *testing.T) {
 
 	require.NoError(t, desktopendpoint.Write(dir, desktopendpoint.Endpoint{URL: "http://127.0.0.1:1", PID: os.Getpid(), Pipeline: desktopendpoint.PipelineOwner}))
 	require.Eventually(t, func() bool { return hosting(t, client) }, 10*time.Second, 50*time.Millisecond)
+}
+
+func TestDaemonStopsHostingWhenTheFlagTurnsOff(t *testing.T) {
+	t.Parallel()
+	hostPipeline := daemontest.HostPipeline(t)
+	var reloaded *config.Config
+	socket := daemontest.Socket(t, hivetest.Mux{}, func(o *daemon.Options) {
+		hostPipeline(o)
+		// A long tick, so only the reload's own try can stop the pipeline.
+		o.OwnershipCheckInterval = time.Hour
+		off := *o.Config
+		off.Experimental.Daemon = false
+		reloaded = &off
+		o.Reload = func(context.Context) (*config.Config, error) { return reloaded, nil }
+	})
+	client := daemonclient.New(daemonclient.Options{Dialer: daemonclient.UnixDialer(socket), Logger: zerolog.Nop()})
+	require.True(t, hosting(t, client))
+
+	require.NoError(t, client.Reload(t.Context(), wire.ReloadConfig))
+	require.Eventually(t, func() bool { return !hosting(t, client) }, 10*time.Second, 50*time.Millisecond)
+}
+
+// A desktop that quits and starts again asks the daemon before it claims the
+// lock. That Hello must find the daemon holding the lock the desktop let go
+// of, without waiting for the next tick.
+func TestHelloTakesTheLockTheOwnerJustLetGo(t *testing.T) {
+	t.Parallel()
+	hostPipeline := daemontest.HostPipeline(t)
+	var lock *pipeline.Lock
+	socket := daemontest.Socket(t, hivetest.Mux{}, func(o *daemon.Options) {
+		hostPipeline(o)
+		o.OwnershipCheckInterval = time.Hour
+		var err error
+		lock, err = pipeline.AcquireLock(t.Context(), filepath.Join(o.Config.DataDir, "desktop"))
+		require.NoError(t, err)
+	})
+	client := daemonclient.New(daemonclient.Options{Dialer: daemonclient.UnixDialer(socket), Logger: zerolog.Nop()})
+	require.False(t, hosting(t, client))
+
+	require.NoError(t, lock.Release())
+	assert.True(t, hosting(t, client))
 }

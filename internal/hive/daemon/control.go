@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"os"
@@ -21,7 +22,11 @@ import (
 	daemonv1 "github.com/colonyops/hive/internal/hive/daemon/gen/hive/daemon/v1"
 	"github.com/colonyops/hive/internal/hive/daemon/gen/hive/daemon/v1/daemonv1connect"
 	"github.com/colonyops/hive/internal/hive/daemon/wire"
+	"github.com/colonyops/hive/internal/hive/pipeline"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
+	"github.com/colonyops/hive/internal/hive/refusal"
 	"github.com/colonyops/hive/internal/hive/sessionapi"
+	"github.com/colonyops/hive/internal/ops"
 )
 
 type controlServer struct {
@@ -43,7 +48,7 @@ type controlServer struct {
 
 var _ daemonv1connect.DaemonServiceHandler = (*controlServer)(nil)
 
-func (c *controlServer) Hello(context.Context, *connect.Request[daemonv1.HelloRequest]) (*connect.Response[daemonv1.HelloResponse], error) {
+func (c *controlServer) Hello(ctx context.Context, _ *connect.Request[daemonv1.HelloRequest]) (*connect.Response[daemonv1.HelloResponse], error) {
 	return connect.NewResponse(&daemonv1.HelloResponse{
 		Version:         c.version,
 		Pid:             int32(os.Getpid()), //nolint:gosec // a pid fits in int32
@@ -52,7 +57,7 @@ func (c *controlServer) Hello(context.Context, *connect.Request[daemonv1.HelloRe
 		StatusAvailable: c.api.StatusAvailable(),
 		ProtocolVersion: wire.ProtocolVersion,
 		CatalogVersion:  wire.CatalogVersion,
-		Capabilities:    c.pipeline.capabilities(),
+		Capabilities:    c.pipeline.capabilities(ctx),
 	}), nil
 }
 
@@ -116,6 +121,44 @@ func (c *controlServer) Stop(context.Context, *connect.Request[daemonv1.StopRequ
 	return connect.NewResponse(&daemonv1.StopResponse{}), nil
 }
 
+func (c *controlServer) Watch(ctx context.Context, req *connect.Request[daemonv1.WatchRequest], stream *connect.ServerStream[daemonv1.WatchResponse]) error {
+	live := c.pipeline.current()
+	if live == nil {
+		return connect.NewError(connect.CodeFailedPrecondition, errNotHosted)
+	}
+	err := live.watch(ctx, req.Msg.GetTopics(), stream.Send)
+	if errors.Is(err, errStoppedHosting) {
+		return connect.NewError(connect.CodeUnavailable, err)
+	}
+	return err
+}
+
+func (c *controlServer) InvokeAction(ctx context.Context, req *connect.Request[daemonv1.InvokeActionRequest]) (*connect.Response[daemonv1.InvokeActionResponse], error) {
+	live := c.pipeline.current()
+	if live == nil {
+		return nil, wire.RefusalToConnect(refusal.Errorf(ops.KindUnavailable, "%s", errNotHosted))
+	}
+	var input dispatch.ActionInvocationInput
+	if raw := req.Msg.GetInput(); len(raw) > 0 {
+		if err := json.Unmarshal(raw, &input); err != nil {
+			return nil, wire.RefusalToConnect(refusal.Wrap(err, ops.KindInvalid, "decode the action input"))
+		}
+	}
+	run, err := live.invoker.InvokeAction(ctx, pipeline.InvokeActionRequest{
+		ActionID: req.Msg.GetActionId(),
+		ItemID:   req.Msg.GetItemId(),
+		Input:    input,
+	})
+	if err != nil {
+		return nil, wire.RefusalToConnect(err)
+	}
+	payload, err := json.Marshal(run)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&daemonv1.InvokeActionResponse{Run: payload}), nil
+}
+
 func (c *controlServer) Reload(ctx context.Context, req *connect.Request[daemonv1.ReloadRequest]) (*connect.Response[daemonv1.ReloadResponse], error) {
 	if scope := req.Msg.GetScope(); scope != wire.ReloadConfig {
 		if err := c.pipeline.reload(scope); err != nil {
@@ -133,5 +176,6 @@ func (c *controlServer) Reload(ctx context.Context, req *connect.Request[daemonv
 	if err := c.runtime.Engine().Reload(cfg); err != nil {
 		return nil, wire.ToConnectError(err)
 	}
+	c.pipeline.tryNow()
 	return connect.NewResponse(&daemonv1.ReloadResponse{}), nil
 }

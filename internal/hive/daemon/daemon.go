@@ -44,12 +44,9 @@ type Options struct {
 	// OnReady runs once the socket accepts connections.
 	OnReady func(socketPath string)
 	// OwnershipCheckInterval is how often the daemon checks it still owns its
-	// data dir and socket, and tries for the pipeline lock when HostPipeline
-	// is set. Zero means every 30s.
+	// data dir and socket, and tries for the pipeline lock. Zero means every
+	// 30s.
 	OwnershipCheckInterval time.Duration
-	// HostPipeline lets the daemon host the inbox pipeline and the chats
-	// while it holds the pipeline lock (EnvPipeline).
-	HostPipeline bool
 	// PipelineEnv reads the environment the desktop paths resolve from. nil
 	// is the process environment.
 	PipelineEnv func(string) string
@@ -134,20 +131,15 @@ func Run(ctx context.Context, opts Options) error {
 	if checkInterval == 0 {
 		checkInterval = defaultOwnershipCheckInterval
 	}
-	var host *pipelineHost
-	hostDone := make(chan struct{})
-	if opts.HostPipeline {
-		host = newPipelineHost(opts.Ports.Logger, dataDir, engine, api)
-		if opts.PipelineEnv != nil {
-			host.env = opts.PipelineEnv
-		}
-		go func() {
-			defer close(hostDone)
-			host.run(runCtx, checkInterval)
-		}()
-	} else {
-		close(hostDone)
+	host := newPipelineHost(opts.Ports.Logger, dataDir, engine, api)
+	if opts.PipelineEnv != nil {
+		host.env = opts.PipelineEnv
 	}
+	hostDone := make(chan struct{})
+	go func() {
+		defer close(hostDone)
+		host.run(runCtx, checkInterval)
+	}()
 	// The pipeline writes through the engine's session service, so it closes
 	// before the runtime does.
 	defer func() {

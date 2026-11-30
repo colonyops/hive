@@ -59,7 +59,8 @@ func Socket(t *testing.T, mux sessionsvc.Multiplexer, configure ...func(*daemon.
 	return ""
 }
 
-// HostPipeline lets the daemon host the inbox pipeline and the chats, over
+// HostPipeline turns experimental.daemon on, so the daemon hosts the inbox
+// pipeline and the chats, over
 // desktop paths in temp dirs and the feed mock mode, so no keychain, producer
 // or real settings take part. Ticks run every 50ms.
 func HostPipeline(t *testing.T) func(*daemon.Options) {
@@ -69,7 +70,7 @@ func HostPipeline(t *testing.T) func(*daemon.Options) {
 		[]byte("development:\n  mocks:\n    mode: feed\n"), 0o600))
 	return func(o *daemon.Options) {
 		env := map[string]string{settings.EnvDataDir: o.Config.DataDir, settings.EnvConfigDir: configDir}
-		o.HostPipeline = true
+		o.Config.Experimental.Daemon = true
 		o.OwnershipCheckInterval = 50 * time.Millisecond
 		o.PipelineEnv = func(name string) string { return env[name] }
 	}

@@ -126,6 +126,7 @@ export type {
     PerfInfo,
     PerfRecordResult,
     PerfSample,
+    PipelineInfo,
     PopupTerminalAvailability,
     PopupTerminalEndpoint,
     RefreshResult,
