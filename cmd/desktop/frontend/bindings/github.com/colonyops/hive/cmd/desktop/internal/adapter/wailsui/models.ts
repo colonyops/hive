@@ -583,6 +583,17 @@ export interface PerfSample {
 }
 
 /**
+ * PipelineInfo says which process runs the inbox pipeline. Runner is "app"
+ * (this app), "daemon" (the hive daemon, with this app as its client) or
+ * "other" (another process; this app only reads).
+ */
+export interface PipelineInfo {
+    "runner": string;
+    "pid": number;
+    "daemonSupervised": boolean;
+}
+
+/**
  * PopupTerminalAvailability gates the pop-up terminal. Unlike terminal mode it
  * does not depend on tmux — there is no program to discover — so a machine
  * without one still gets a pop-up shell.

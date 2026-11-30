@@ -28,6 +28,8 @@ type systemOptions struct {
 	HiveConfig func() HiveConfigLocation
 	OpenPath   func(string) error
 	RevealPath func(string) error
+	// Pipeline reports who runs the inbox pipeline.
+	Pipeline func(context.Context) PipelineStatus
 }
 
 // SystemService owns the app's on-disk locations and the operations the
@@ -45,6 +47,7 @@ type SystemService struct {
 	hiveConfig func() HiveConfigLocation
 	openPath   func(string) error
 	revealPath func(string) error
+	pipeline   func(context.Context) PipelineStatus
 }
 
 func newSystemService(opts systemOptions) *SystemService {
@@ -61,13 +64,21 @@ func newSystemService(opts systemOptions) *SystemService {
 	if opts.HiveConfig == nil {
 		opts.HiveConfig = func() HiveConfigLocation { return HiveConfigLocation{} }
 	}
+	if opts.Pipeline == nil {
+		opts.Pipeline = func(context.Context) PipelineStatus { return PipelineStatus{Runner: PipelineRunnerApp} }
+	}
 	return &SystemService{
 		paths:      opts.Paths,
 		hiveConfig: opts.HiveConfig,
 		openPath:   opts.OpenPath,
 		revealPath: opts.RevealPath,
+		pipeline:   opts.Pipeline,
 	}
 }
+
+// Pipeline reports which process runs the inbox pipeline for this data
+// directory.
+func (s *SystemService) Pipeline(ctx context.Context) PipelineStatus { return s.pipeline(ctx) }
 
 // PathInfo describes a single on-disk location.
 type PathInfo struct {

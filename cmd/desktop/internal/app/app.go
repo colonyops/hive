@@ -191,10 +191,9 @@ type App struct {
 	sessions sessionapi.API
 	// hiveDaemon is set when experimental.daemon routes sessions to it.
 	hiveDaemon *daemonclient.Client
-	// daemonPipeline is whether the hive daemon hosted the pipeline when this
-	// app last asked. With the lock held elsewhere, it makes this app the
-	// daemon's client.
-	daemonPipeline atomic.Bool
+	// daemonPipelinePID is the hive daemon's pid while it hosts the
+	// pipeline, as this app last heard, and 0 otherwise.
+	daemonPipelinePID atomic.Int64
 	// notifier and notifyGate show the notifications the daemon's pipeline
 	// renders, while this app is its client.
 	notifier   dispatch.SystemNotifier
@@ -423,7 +422,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		return nil, fmt.Errorf("create the default profile: %w", err)
 	}
 	a.Actions = newActionsService(a.actionStore, a.Events)
-	a.System = newSystemService(systemOptions{Paths: cfg.Paths, HiveConfig: a.HiveConfigLocation})
+	a.System = newSystemService(systemOptions{Paths: cfg.Paths, HiveConfig: a.HiveConfigLocation, Pipeline: a.pipelineStatus})
 	a.HiveConfig = newHiveConfigService(hiveConfigOptions{
 		Location:     a.HiveConfigLocation,
 		LookPath:     a.execEnv.LookPath,

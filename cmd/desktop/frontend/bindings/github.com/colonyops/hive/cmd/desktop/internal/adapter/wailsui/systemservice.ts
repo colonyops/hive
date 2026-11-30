@@ -72,6 +72,14 @@ export function OpenPath(path: string): $CancellablePromise<void> {
 }
 
 /**
+ * Pipeline reports which process runs the inbox pipeline for this data
+ * directory.
+ */
+export function Pipeline(): $CancellablePromise<$models.PipelineInfo> {
+    return $Call.ByID(3065722648);
+}
+
+/**
  * Quit terminates the app so the user can relaunch and apply a directory
  * override in one click from the restart-required banner. GUI-only.
  */

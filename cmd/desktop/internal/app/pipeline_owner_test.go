@@ -88,14 +88,13 @@ func TestDesktopOwnsThePipelineBesideADaemonThatDoesNotHostIt(t *testing.T) {
 	assert.Equal(t, desktopendpoint.PipelineOwner, a.PipelineMode())
 }
 
-func TestMockModesNeverAskTheDaemon(t *testing.T) {
+func TestAClientIsOnlyEverTheClientOfTheLockHolder(t *testing.T) {
 	t.Parallel()
-	a := &App{logger: zerolog.Nop(), mock: "feed", hiveDaemon: daemonclient.New(daemonclient.Options{
-		Dialer: daemonclient.UnixDialer(filepath.Join(t.TempDir(), "none.sock")),
-		Logger: zerolog.Nop(),
-	})}
-	a.joinDaemonPipeline(t.Context())
-	assert.False(t, a.daemonPipeline.Load())
+	assert.True(t, isPipelineClient(false, 41, 41))
+	assert.False(t, isPipelineClient(true, 41, 41), "an owner is no client")
+	assert.False(t, isPipelineClient(false, 41, 0), "the daemon hosts nothing")
+	assert.False(t, isPipelineClient(false, 41, 42), "the daemon hosts another state dir's pipeline")
+	assert.False(t, isPipelineClient(false, 0, 42), "the holder is unknown")
 }
 
 func TestClientRelaysTheDaemonPipelineEvents(t *testing.T) {
@@ -208,4 +207,15 @@ func TestClientInvokesActionsInTheDaemon(t *testing.T) {
 	require.ErrorAs(t, err, &appErr)
 	assert.Equal(t, KindNotFound, appErr.Kind, appErr.Msg)
 	assert.Contains(t, appErr.Msg, "inbox item 424242 not found")
+}
+
+func TestPipelineStatusNamesWhoRunsThePipeline(t *testing.T) {
+	t.Parallel()
+	client := claimBeside(t, true).pipelineStatus(t.Context())
+	assert.Equal(t, PipelineRunnerDaemon, client.Runner)
+	assert.Equal(t, os.Getpid(), client.PID, "the test daemon runs in this process")
+	assert.False(t, client.DaemonSupervised)
+
+	owner := claimBeside(t, false).pipelineStatus(t.Context())
+	assert.Equal(t, PipelineRunnerApp, owner.Runner)
 }

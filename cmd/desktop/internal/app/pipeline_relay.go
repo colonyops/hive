@@ -6,7 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/colonyops/hive/internal/hive/daemon/wire"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
@@ -40,9 +39,9 @@ func relayTopics() []string {
 }
 
 // startPipelineRelay relays the daemon pipeline's events to this app's bus
-// while this app is the daemon's client. Mock modes never are.
+// while this app is the daemon's client.
 func (a *App) startPipelineRelay() {
-	if a.hiveDaemon == nil || a.mock != "" {
+	if a.hiveDaemon == nil {
 		return
 	}
 	a.background.Go(func() { a.relayDaemonPipeline(a.ctx) })
@@ -59,10 +58,10 @@ func (a *App) startPipelineRelay() {
 func (a *App) relayDaemonPipeline(ctx context.Context) {
 	backoff := relayMinBackoff
 	for ctx.Err() == nil && !a.OwnsPipeline() {
-		if !a.daemonPipeline.Load() {
+		if !a.daemonHostsPipeline() {
 			a.refreshDaemonPipeline(ctx)
 		}
-		if a.daemonPipeline.Load() {
+		if a.daemonHostsPipeline() {
 			a.resyncPipelineViews(ctx)
 			began := time.Now()
 			err := a.watchDaemonPipeline(ctx)
@@ -74,10 +73,10 @@ func (a *App) relayDaemonPipeline(ctx context.Context) {
 				a.logger.Info().Msg("the hive daemon cannot stream pipeline changes; update hive and restart its daemon")
 				return
 			case errors.Is(err, daemonclient.ErrNotHostingPipeline):
-				a.daemonPipeline.Store(false)
+				a.daemonPipelinePID.Store(0)
 			case err != nil:
 				a.logger.Debug().Err(err).Msg("the pipeline watch ended")
-				a.daemonPipeline.Store(false)
+				a.daemonPipelinePID.Store(0)
 			}
 		}
 		select {
@@ -115,7 +114,7 @@ func (a *App) refreshDaemonPipeline(ctx context.Context) {
 		a.logger.Debug().Err(err).Msg("ask the hive daemon about the pipeline")
 		return
 	}
-	a.daemonPipeline.Store(info.Has(wire.CapabilityPipeline))
+	a.noteDaemon(info)
 }
 
 func (a *App) resyncPipelineViews(ctx context.Context) {

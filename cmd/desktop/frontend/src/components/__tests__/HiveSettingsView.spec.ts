@@ -5,6 +5,7 @@ import { useCommandPalette } from '../../composables/useCommands'
 
 const mocks = vi.hoisted(() => ({
   Info: vi.fn(),
+  Pipeline: vi.fn(),
   OpenHiveConfig: vi.fn(),
   OpenPath: vi.fn(),
   RevealPath: vi.fn(),
@@ -20,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/systemservice', () => ({
   Info: mocks.Info,
+  Pipeline: mocks.Pipeline,
   OpenHiveConfig: mocks.OpenHiveConfig,
   OpenPath: mocks.OpenPath,
   RevealPath: mocks.RevealPath,
@@ -124,9 +126,34 @@ beforeEach(() => {
   mocks.Save.mockImplementation(async () => setup())
   mocks.InspectWorkspace.mockResolvedValue({ path: WORKSPACE, exists: true, repos: 12 })
   mocks.ChooseDirectory.mockResolvedValue(WORKSPACE)
+  mocks.Pipeline.mockResolvedValue({ runner: 'app', pid: 10, daemonSupervised: false })
 })
 
 describe('HiveSettingsView', () => {
+  it('says the daemon runs the pipeline and offers to install it', async () => {
+    mocks.Info.mockResolvedValue(info(true))
+    mocks.Pipeline.mockResolvedValue({ runner: 'daemon', pid: 4242, daemonSupervised: false })
+    const wrapper = mount(HiveSettingsView)
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="pipeline-runner"]').text()).toBe('The hive daemon (pid 4242)')
+    await wrapper.get('[data-testid="pipeline-daemon-install-copy"]').trigger('click')
+    expect(mocks.SetText).toHaveBeenCalledWith('hive daemon install')
+  })
+
+  it('offers no install while the app or an installed daemon runs the pipeline', async () => {
+    mocks.Info.mockResolvedValue(info(true))
+    const wrapper = mount(HiveSettingsView)
+    await flushPromises()
+    expect(wrapper.get('[data-testid="pipeline-runner"]').text()).toBe('Hive Desktop')
+    expect(wrapper.find('[data-testid="pipeline-daemon-install"]').exists()).toBe(false)
+
+    mocks.Pipeline.mockResolvedValue({ runner: 'daemon', pid: 4242, daemonSupervised: true })
+    const supervised = mount(HiveSettingsView)
+    await flushPromises()
+    expect(supervised.find('[data-testid="pipeline-daemon-install"]').exists()).toBe(false)
+  })
+
   // The pane points at the file and nothing more: first run is the only
   // writer, so every change here is a hand edit followed by a restart.
   it('points edits at the file', async () => {
