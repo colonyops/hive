@@ -153,12 +153,12 @@ An agent in the session can arrange these tabs too, from MCP or from `hive dt`. 
 
 Open the **Tasks** page from the title bar's **+** menu, the command palette, or its configured shortcut, or add a **Tasks** tab to a session with its `+` button. Opening it from a Code session picks that session's repository. The shortcut brings the page forward, and pressed again returns to where you were. It reads the same `hive hc` task tree used by coding agents and the CLI. See the hive CLI [task tracking guide](../../cli/getting-started/task-tracking.md) for the shared task model.
 
-Switch between two layouts at the top of the view:
+Switch between two layouts with the list and board icons at the left of the toolbar:
 
 - **List** shows epics with their subtasks nested under them. Filter it by status with the tabs on the right of the toolbar, or with a [task view](#task-views).
 - **Board** shows a column for every status (Open, In Progress, Done, Cancelled). Drag a card to another column to change its status. Click a card to open its details in a drawer over the columns. Press <kbd>Esc</kbd> or click outside the drawer to go back to the board.
 
-Search by title or ID, pick a repository from **Filter** ▸ **Repository**, and inspect epics, subtasks, blockers, comments, checkpoints, and linked sessions. You can change task status, follow blocker links, and prune completed work from the Tasks toolbar. Cancelling a task, or closing an epic that still has open subtasks, asks you to confirm first.
+Search by title or ID, pick a repository from **Filter** ▸ **Repository**, and inspect epics, subtasks, blockers, comments, checkpoints, and linked sessions. You can change task status, follow blocker links, and refresh the list or prune completed work from the toolbar's **…** menu. Cancelling a task, or closing an epic that still has open subtasks, asks you to confirm first.
 
 Each list row has its own actions. Click the status icon to pick a status, or hover the row for **Mark done** (**Reopen** on a closed task) and a menu with every status, **Copy ID**, and **Delete**. Right-clicking a row opens the same menu.
 

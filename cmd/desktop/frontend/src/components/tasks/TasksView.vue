@@ -6,10 +6,8 @@
 // the selection through the same useTasks() singleton.
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { onKeyStroke, useElementSize } from '@vueuse/core'
-import IconEraser from '~icons/lucide/eraser'
 import IconKanban from '~icons/lucide/square-kanban'
 import IconList from '~icons/lucide/list'
-import IconRefreshCw from '~icons/lucide/refresh-cw'
 import IconX from '~icons/lucide/x'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import IconLayers from '~icons/lucide/layers'
@@ -46,6 +44,7 @@ import {
   type TaskTreeNode,
   type TaskViewMode,
 } from '../../lib/tasksPresentation'
+import TaskActionsMenu from './TaskActionsMenu.vue'
 import TaskBoard from './TaskBoard.vue'
 import TaskDetail from './TaskDetail.vue'
 import TaskDetailPane from './TaskDetailPane.vue'
@@ -93,9 +92,9 @@ const {
 
 const counts = computed(() => filterCounts(items.value))
 const filterOptions = TASK_FILTERS.map((taskFilter) => ({ value: taskFilter.id, label: taskFilter.label }))
-const viewOptions: { value: TaskViewMode; label: string }[] = [
-  { value: 'list', label: 'List' },
-  { value: 'board', label: 'Board' },
+const viewOptions: { value: TaskViewMode; label: string; title: string }[] = [
+  { value: 'list', label: 'List', title: 'List' },
+  { value: 'board', label: 'Board', title: 'Board' },
 ]
 const taskViews = useTaskViews()
 const viewMenus = useTaskViewMenus(items)
@@ -431,10 +430,6 @@ onUnmounted(() => {
          the page, so the scroll box never clips them. -->
     <ViewHeader class="overflow-x-auto">
       <template #title>
-        <span class="text-body font-semibold text-text">Tasks</span>
-        <span class="font-mono text-caption text-text-4" data-testid="tasks-count"
-          >{{ items.length }} {{ items.length === 1 ? 'item' : 'items' }}</span
-        >
         <SegmentedControl
           :model-value="view"
           variant="compact"
@@ -442,15 +437,15 @@ onUnmounted(() => {
           :options="viewOptions"
           aria-label="Layout"
           testid="tasks-view-mode"
-          class="ml-2"
+          class="shrink-0"
           @update:model-value="setView"
         >
           <template #option="{ option }">
             <component :is="option.value === 'board' ? IconKanban : IconList" class="size-3.5" aria-hidden="true" />
-            {{ option.label }}
           </template>
         </SegmentedControl>
-        <div class="ml-2 flex min-w-0 flex-1 items-center gap-2" data-testid="tasks-filters">
+        <!-- contents: the filters share the header's one gap with the controls around them. -->
+        <div class="contents" data-testid="tasks-filters">
           <TaskViewSwitcher :menus="viewMenus" />
           <TaskQueryInput
             v-model="query"
@@ -478,23 +473,8 @@ onUnmounted(() => {
             </template>
           </SegmentedControl>
         </div>
-        <IconButton
-          label="Refresh"
-          :icon="IconRefreshCw"
-          size="lg"
-          :busy="loading"
-          data-testid="tasks-refresh"
-          @click="reload"
-        />
-        <IconButton
-          label="Prune old tasks"
-          :icon="IconEraser"
-          size="lg"
-          data-testid="tasks-prune"
-          @click="requestPrune"
-        />
+        <TaskActionsMenu :loading="loading" @refresh="reload" @prune="requestPrune" />
         <template v-if="!embedded">
-          <span class="mx-1 h-4 w-px bg-strong" aria-hidden="true" />
           <IconButton label="Close" :icon="IconX" size="lg" data-testid="tasks-close" @click="emit('close')" />
         </template>
       </template>

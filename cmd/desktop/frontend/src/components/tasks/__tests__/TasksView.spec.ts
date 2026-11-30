@@ -99,6 +99,11 @@ async function selectRow(wrapper: ReturnType<typeof mount>, id: string): Promise
 // The views and Filter menus teleport to the page; a stub keeps them in the wrapper.
 const TELEPORTED_MENUS = { global: { stubs: { teleport: true } } }
 
+async function chooseAction(wrapper: VueWrapper, testid: string): Promise<void> {
+  await wrapper.get('[data-testid="tasks-more"]').trigger('click')
+  await wrapper.get(`[data-testid="${testid}"]`).trigger('click')
+}
+
 function menuButton(wrapper: VueWrapper, label: string): DOMWrapper<HTMLButtonElement> | undefined {
   return wrapper
     .findAll<HTMLButtonElement>('[data-testid="tasks-add-filter-menu"] button')
@@ -316,19 +321,19 @@ describe('TasksView', () => {
 
   it('shows the prune dry-run count in the confirm copy before pruning', async () => {
     mocks.PruneTasks.mockResolvedValueOnce(5)
-    const wrapper = mount(TasksView)
+    const wrapper = mount(TasksView, TELEPORTED_MENUS)
     await flushPromises()
 
-    await wrapper.get('[data-testid="tasks-prune"]').trigger('click')
+    await chooseAction(wrapper, 'tasks-prune')
     await flushPromises()
 
     expect(mocks.PruneTasks).toHaveBeenCalledWith(30, '', true)
-    const confirm = document.querySelector('[data-testid="tasks-prune-confirm"]')
-    expect(confirm?.textContent).toContain('5 tasks')
-    expect(confirm?.textContent).toContain('nested under a pruned root')
+    const confirm = wrapper.get('[data-testid="tasks-prune-confirm"]')
+    expect(confirm.text()).toContain('5 tasks')
+    expect(confirm.text()).toContain('nested under a pruned root')
 
     mocks.PruneTasks.mockResolvedValueOnce(0)
-    document.querySelector<HTMLButtonElement>('[data-testid="tasks-prune-confirm-confirm"]')!.click()
+    await wrapper.get('[data-testid="tasks-prune-confirm-confirm"]').trigger('click')
     await flushPromises()
     expect(mocks.PruneTasks).toHaveBeenLastCalledWith(30, '', false)
   })
@@ -337,13 +342,13 @@ describe('TasksView', () => {
     mocks.PruneTasks.mockRejectedValueOnce(
       Object.assign(new Error('boom'), { cause: { kind: 'internal', message: 'hc store is locked' } }),
     )
-    const wrapper = mount(TasksView)
+    const wrapper = mount(TasksView, TELEPORTED_MENUS)
     await flushPromises()
 
-    await wrapper.get('[data-testid="tasks-prune"]').trigger('click')
+    await chooseAction(wrapper, 'tasks-prune')
     await flushPromises()
 
-    expect(document.querySelector('[data-testid="tasks-prune-confirm"]')).toBeNull()
+    expect(wrapper.find('[data-testid="tasks-prune-confirm"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="tasks-prune-error"]').text()).toContain('hc store is locked')
   })
 
@@ -411,7 +416,7 @@ describe('TasksView', () => {
   it('auto-selects the first visible row once the list first loads, but never steals an existing selection on a later reload', async () => {
     mocks.ListTasks.mockResolvedValue([task('t1'), task('t2')])
     mocks.ReadTaskDetail.mockImplementation((id: string) => Promise.resolve(detailFrom(task(id))))
-    const wrapper = mount(TasksView)
+    const wrapper = mount(TasksView, TELEPORTED_MENUS)
     await flushPromises()
 
     expect(wrapper.get('[data-testid="task-detail-title"]').text()).toBe('Task t1')
@@ -419,7 +424,7 @@ describe('TasksView', () => {
     await selectRow(wrapper, 't2')
     expect(wrapper.get('[data-testid="task-detail-title"]').text()).toBe('Task t2')
 
-    await wrapper.get('[data-testid="tasks-refresh"]').trigger('click')
+    await chooseAction(wrapper, 'tasks-refresh')
     await flushPromises()
     expect(wrapper.get('[data-testid="task-detail-title"]').text()).toBe('Task t2')
 
