@@ -94,7 +94,12 @@ func Run(ctx context.Context, opts Options) error {
 		return fmt.Errorf("remove stale socket: %w", err)
 	}
 
-	runtime, err := hive.StartRuntime(ctx, opts.Config, hive.RuntimeOptions{Ports: opts.Ports, ScriptsVersion: opts.Version})
+	ports := opts.Ports
+	chatRecords := &hostedChatRecords{}
+	if ports.Chats == nil {
+		ports.Chats = chatRecords
+	}
+	runtime, err := hive.StartRuntime(ctx, opts.Config, hive.RuntimeOptions{Ports: ports, ScriptsVersion: opts.Version})
 	if err != nil {
 		return err
 	}
@@ -132,6 +137,7 @@ func Run(ctx context.Context, opts Options) error {
 		checkInterval = defaultOwnershipCheckInterval
 	}
 	host := newPipelineHost(opts.Ports.Logger, dataDir, engine, api)
+	chatRecords.host = host
 	if opts.PipelineEnv != nil {
 		host.env = opts.PipelineEnv
 	}

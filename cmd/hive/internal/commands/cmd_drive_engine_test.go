@@ -26,7 +26,7 @@ func driveRoot(a *app.App) func(*cli.Command) *cli.Command {
 			NewMsgCmd(flags, a).Register,
 			NewTodoCmd(flags, a).Register,
 			NewSessionCmd(flags, a).Register,
-			NewInboxChatCmd().Register,
+			NewInboxChatCmd(a).Register,
 			NewWorkspaceCmd(flags, a).Register,
 			NewEngineCmd(flags, a).Register,
 		} {
@@ -88,8 +88,12 @@ func TestDriveDocumentCommandsRefuseSpaceFlags(t *testing.T) {
 	assert.Contains(t, err.Error(), "--shared")
 }
 
-func TestDriveCallsOfAChatGoToTheDesktop(t *testing.T) {
+// With no daemon that hosts the chats, a chat's documents go to the desktop,
+// which holds its chat records.
+func TestDriveCallsOfAChatGoToTheChatHost(t *testing.T) {
 	_, err := runRoot(t, driveRoot(testApp(t)), "drive", "put", "--caller", "0b5f3c2e-7a41-4d8e-9c3a-2f6d1e8b4a90", "a.md", "--body", "x")
-	require.Error(t, err)
-	assert.ErrorAs(t, err, new(desktopNotRunningError), "a chat's documents need the desktop's chat records")
+	var refused *ops.Error
+	require.ErrorAs(t, err, &refused)
+	assert.Equal(t, ops.KindUnavailable, refused.Kind)
+	assert.Equal(t, "Hive Desktop is not running", refused.Msg)
 }

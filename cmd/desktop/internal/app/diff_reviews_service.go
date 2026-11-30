@@ -10,6 +10,7 @@ import (
 	"github.com/colonyops/hive/internal/domain/review"
 	"github.com/colonyops/hive/internal/domain/session"
 	"github.com/colonyops/hive/internal/hive"
+	"github.com/colonyops/hive/internal/hive/chats"
 	"github.com/colonyops/hive/internal/hive/diffreview"
 	"github.com/colonyops/hive/internal/ops/reviews"
 	"github.com/colonyops/hive/pkg/logutils"
@@ -23,7 +24,7 @@ type DiffReviewsService struct {
 	engine  func() *hive.Engine
 	servers func(server string) (serverDiffReviews, error)
 	callers *DriveService
-	chats   chatSessionResolver
+	chats   chats.SessionGetter
 	logger  zerolog.Logger
 }
 
@@ -41,7 +42,7 @@ type DiffReviewsDeps struct {
 	// no session on a server has reviews to show.
 	Servers func(server string) (serverDiffReviews, error)
 	Callers *DriveService
-	Chats   chatSessionResolver
+	Chats   chats.SessionGetter
 	Logger  zerolog.Logger
 }
 

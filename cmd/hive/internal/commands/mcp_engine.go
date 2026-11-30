@@ -12,6 +12,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/engineops"
 	sessionsvc "github.com/colonyops/hive/internal/hive/session"
 	"github.com/colonyops/hive/internal/ops"
+	"github.com/colonyops/hive/internal/ops/mcpops"
 	"github.com/colonyops/hive/internal/ops/sessions"
 )
 
@@ -27,7 +28,9 @@ type engineOpener func(ctx context.Context) (*openedEngine, error)
 
 // runsInProcess reports whether hive mcp serve runs an operation on its own
 // engine. Session control stays with the desktop: its server is guarded by a
-// token, which is the grant a workspace holds for it.
+// token, which is the grant a workspace holds for it. With --engine-only
+// every served operation runs here: the hive daemon writes that flag only for
+// a workspace whose manifest grants the toolset, and no desktop is assumed.
 func runsInProcess(info ops.Info) bool {
 	return info.Owner == ops.OwnerEngine && info.Toolset != sessions.ControlToolset
 }
@@ -144,6 +147,8 @@ func (e *localEngine) Close() error {
 type engines struct {
 	engine *localEngine
 	hosted *localEngine
+	// chats files the Drive documents of a chat caller.
+	chats mcpops.Caller
 }
 
 func (e engines) of(info ops.Info) *localEngine {

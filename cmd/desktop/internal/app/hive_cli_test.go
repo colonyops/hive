@@ -5,12 +5,15 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/colonyops/hive/internal/hive/chats"
 	"github.com/colonyops/hive/internal/hive/chats/agentws"
 	"github.com/colonyops/hive/internal/hive/chats/mcpcatalog"
 	"github.com/colonyops/hive/internal/platform/execenv"
@@ -169,4 +172,27 @@ func TestChatHostHandsOutAHiveOnlyWhileTheServerRuns(t *testing.T) {
 	assert.Equal(t, "/opt/hive/bin/hive", testChatHost(cli, "http://127.0.0.1:4321").hiveBin(t.Context()))
 	assert.Empty(t, testChatHost(cli, "").hiveBin(t.Context()))
 	assert.Empty(t, testChatHost(fakeHiveCLI{}, "http://127.0.0.1:4321").hiveBin(t.Context()))
+}
+
+// A chat Hive Desktop starts has a window to drive, so its hive entries keep
+// the desktop toolsets that a daemon-started chat does not get.
+func TestDesktopCatalogueKeepsTheDesktopToolsets(t *testing.T) {
+	t.Parallel()
+	host := testChatHost(fakeHiveCLI{path: "/opt/bin/hive", ok: true}, testMCPBaseURL)
+
+	served := map[string]bool{}
+	for _, e := range resolvedCatalogue(t, host) {
+		if !strings.HasPrefix(e.ID, "hive-") {
+			continue
+		}
+		assert.NotContains(t, e.Server.Args, chats.EngineOnlyFlag, e.ID)
+		if i := slices.Index(e.Server.Args, "--toolset"); i >= 0 {
+			for name := range strings.SplitSeq(e.Server.Args[i+1], ",") {
+				served[name] = true
+			}
+		}
+	}
+	for _, gui := range []string{"layout", "flows", "diagnostics", "actions"} {
+		assert.True(t, served[gui], gui)
+	}
 }

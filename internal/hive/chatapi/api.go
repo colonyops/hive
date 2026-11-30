@@ -40,6 +40,7 @@ type Chat struct {
 	Running   bool   `json:"running"          jsonschema:"Whether a terminal runs the chat now."`
 	PinnedAt  int64  `json:"pinnedAt"         jsonschema:"Unix milliseconds when the chat was pinned to the Code sidebar; 0 when it is not pinned."`
 	Notice    string `json:"notice,omitempty"`
+	Server    string `json:"server,omitempty" jsonschema:"The server under servers: in config.yaml that runs the chat. Absent for this machine."`
 }
 
 type Chats struct {
