@@ -3,7 +3,6 @@ import IconLayers from '~icons/lucide/layers'
 import IconList from '~icons/lucide/list'
 import IconSave from '~icons/lucide/save'
 import IconSettings from '~icons/lucide/settings-2'
-import IconUndo from '~icons/lucide/undo-2'
 import type { MenuEntry } from '@hive/ui/types/menu'
 import type { TaskItem } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
 import { TASK_STATUSES } from '../../lib/tasksPresentation'
@@ -65,31 +64,14 @@ export function useTaskViewMenus(items: Ref<readonly TaskItem[]>) {
       })),
     ]
     if (views.edited.value) {
-      const basis = views.basisView.value
-      entries.push({ kind: 'separator' }, { kind: 'label', text: 'This search' })
-      if (basis && !isBuiltInTaskView(basis.id)) {
-        entries.push({
-          kind: 'action',
-          id: 'view-save',
-          label: `Save to ${basis.name}`,
-          icon: IconSave,
-          testid: 'tasks-view-save',
-        })
-      }
       entries.push(
+        { kind: 'separator' },
         {
           kind: 'action',
           id: 'view-save-new',
           label: 'Save as new view…',
           icon: IconSave,
           testid: 'tasks-view-save-new',
-        },
-        {
-          kind: 'action',
-          id: 'view-reset',
-          label: basis ? `Revert to ${basis.name}` : 'Clear search',
-          icon: IconUndo,
-          testid: 'tasks-view-reset',
         },
       )
     }
@@ -104,9 +86,7 @@ export function useTaskViewMenus(items: Ref<readonly TaskItem[]>) {
 
   function onViewSelect(id: string): void {
     if (id.startsWith('view:')) views.select(id.slice('view:'.length))
-    else if (id === 'view-save') views.save()
     else if (id === 'view-save-new') saving.value = true
-    else if (id === 'view-reset') views.revert()
     else if (id === 'view-manage') managing.value = true
   }
 

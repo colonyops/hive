@@ -181,7 +181,7 @@ A leading `-` means "not", as in `-tag:wip` or `-is:blocked`. A qualifier's name
 
 **Filter**, after the search box, writes qualifiers for you. It checks the values already in the search, and picking a checked value takes it out. Its number counts the qualifiers in use. **Repository** in that menu, like `repo:`, scopes the list to one repository; opening Tasks from a Code session puts that session's repository there.
 
-A view is a saved search. The views button at the left of the row opens the list. It shows a view's name only while the search is exactly that view's search. When the search matches no view, the menu offers **Save as new view…**, **Save to** the view you started from, and **Revert**. **Manage views…** renames, reorders, and deletes your views.
+A view is a saved search. The views button at the left of the row opens the list. It shows a view's name only while the search is exactly that view's search. When the search matches no view, the menu offers **Save as new view…**. To change a view's search, save the new search as a view and delete the old one in **Manage views…**, which also renames and reorders views.
 
 Saved views live in `settings.yaml` under `views.tasks`. The search on screen stays per machine.
 
