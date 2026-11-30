@@ -161,7 +161,7 @@ func (c *controlServer) InvokeAction(ctx context.Context, req *connect.Request[d
 }
 
 func (c *controlServer) ChatCall(ctx context.Context, req *connect.Request[daemonv1.ChatCallRequest]) (*connect.Response[daemonv1.ChatCallResponse], error) {
-	live := c.pipeline.current()
+	live := c.pipeline.settled(ctx)
 	if live == nil {
 		return nil, wire.RefusalToConnect(refusal.Errorf(ops.KindUnavailable, "%s", errChatsNotHosted))
 	}

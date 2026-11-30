@@ -218,6 +218,20 @@ func (h *pipelineHost) close() {
 	}
 }
 
+// settled is current once the daemon's first lock try has run, so a call
+// that reaches a daemon its own dial just spawned is not refused for
+// arriving first. It waits for that try, or for ctx.
+func (h *pipelineHost) settled(ctx context.Context) *hostedPipeline {
+	if h == nil {
+		return nil
+	}
+	select {
+	case <-h.tried:
+	case <-ctx.Done():
+	}
+	return h.current()
+}
+
 func (h *pipelineHost) current() *hostedPipeline {
 	if h == nil {
 		return nil
@@ -251,15 +265,15 @@ func (h *pipelineHost) capabilities(ctx context.Context) []string {
 // refuse them as unavailable while it hosts nothing.
 func (h *pipelineHost) hosts() engineops.Hosts {
 	return engineops.Hosts{
-		Inbox: func(context.Context) (inboxapi.API, error) {
-			live := h.current()
+		Inbox: func(ctx context.Context) (inboxapi.API, error) {
+			live := h.settled(ctx)
 			if live == nil {
 				return nil, notHosted()
 			}
 			return live.inbox, nil
 		},
-		Chats: func(context.Context) (chatapi.API, error) {
-			live := h.current()
+		Chats: func(ctx context.Context) (chatapi.API, error) {
+			live := h.settled(ctx)
 			if live == nil {
 				return nil, ops.Errorf(ops.KindUnavailable, "%s", errChatsNotHosted)
 			}
