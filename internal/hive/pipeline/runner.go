@@ -65,7 +65,8 @@ type Ports struct {
 }
 
 // Component is work that only the pipeline owner runs, such as the chat
-// scheduler. It starts before the pipeline and stops before it.
+// scheduler. It starts after the flow engine and before the worker, retention
+// and producer, and it stops before the producer and the worker.
 type Component interface {
 	Start(ctx context.Context)
 	Stop()
@@ -264,6 +265,11 @@ func (r *Runner) awaitTakeover() {
 			if r.ctx.Err() == nil {
 				r.logger.Warn().Err(err).Msg("waiting for the pipeline lock failed; ingest stays paused until restart")
 			}
+			return
+		}
+		// Stop may have cancelled the wait after the lock came free.
+		if r.ctx.Err() != nil {
+			_ = lock.Release()
 			return
 		}
 		if err := r.startOwned(r.ctx); err != nil {
