@@ -52,6 +52,7 @@ function onSelect(id: string): void {
     <AppMenu
       v-if="open"
       align="start"
+      :anchor="wrap"
       :entries="menus.viewEntries.value"
       :ignore="[wrap]"
       width="14rem"

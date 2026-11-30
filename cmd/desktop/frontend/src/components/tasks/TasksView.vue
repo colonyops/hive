@@ -427,7 +427,9 @@ onUnmounted(() => {
 
 <template>
   <div ref="root" class="flex h-full min-h-0 flex-1 flex-col" data-testid="tasks-view">
-    <ViewHeader :class="embedded ? 'overflow-x-auto' : ''">
+    <!-- Scrolls sideways when narrow; the views and Filter menus anchor to
+         the page, so the scroll box never clips them. -->
+    <ViewHeader class="overflow-x-auto">
       <template #title>
         <span class="text-body font-semibold text-text">Tasks</span>
         <span class="font-mono text-caption text-text-4" data-testid="tasks-count"
@@ -448,7 +450,34 @@ onUnmounted(() => {
             {{ option.label }}
           </template>
         </SegmentedControl>
-        <div class="flex-1" />
+        <div class="ml-2 flex min-w-0 flex-1 items-center gap-2" data-testid="tasks-filters">
+          <TaskViewSwitcher :menus="viewMenus" />
+          <TaskQueryInput
+            v-model="query"
+            placeholder="Search, or tag:name is:assigned…"
+            aria-label="Search tasks"
+            testid="tasks-search"
+            class="h-7 min-w-40 max-w-xl flex-1"
+          />
+          <TaskFilterButton :menus="viewMenus" />
+          <div class="flex-1" />
+          <SegmentedControl
+            v-if="view === 'list'"
+            class="shrink-0"
+            :model-value="filter"
+            variant="compact"
+            size="sm"
+            :options="filterOptions"
+            aria-label="Filter tasks"
+            testid="tasks-filter"
+            @update:model-value="setFilter"
+          >
+            <template #option="{ option }">
+              {{ option.label }}
+              <span class="font-mono text-caption text-text-4">{{ counts[option.value] }}</span>
+            </template>
+          </SegmentedControl>
+        </div>
         <IconButton
           label="Refresh"
           :icon="IconRefreshCw"
@@ -470,37 +499,6 @@ onUnmounted(() => {
         </template>
       </template>
     </ViewHeader>
-
-    <div
-      class="flex shrink-0 flex-wrap items-center gap-2 border-b border-row bg-pane px-4 py-2"
-      data-testid="tasks-filters"
-    >
-      <TaskViewSwitcher :menus="viewMenus" />
-      <TaskQueryInput
-        v-model="query"
-        placeholder="Search, or tag:name is:assigned…"
-        aria-label="Search tasks"
-        testid="tasks-search"
-        class="h-7.75 min-w-40 max-w-xl flex-1"
-      />
-      <TaskFilterButton :menus="viewMenus" />
-      <div class="flex-1" />
-      <SegmentedControl
-        v-if="view === 'list'"
-        class="max-w-full overflow-x-auto"
-        :model-value="filter"
-        variant="compact"
-        :options="filterOptions"
-        aria-label="Filter tasks"
-        testid="tasks-filter"
-        @update:model-value="setFilter"
-      >
-        <template #option="{ option }">
-          {{ option.label }}
-          <span class="font-mono text-caption text-text-4">{{ counts[option.value] }}</span>
-        </template>
-      </SegmentedControl>
-    </div>
 
     <!-- A transient load failure keeps the last-seen items on screen (see
          useTasks.ts) rather than blanking the list, so this is a banner, not

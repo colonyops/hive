@@ -96,6 +96,9 @@ async function selectRow(wrapper: ReturnType<typeof mount>, id: string): Promise
   await flushPromises()
 }
 
+// The views and Filter menus teleport to the page; a stub keeps them in the wrapper.
+const TELEPORTED_MENUS = { global: { stubs: { teleport: true } } }
+
 function menuButton(wrapper: VueWrapper, label: string): DOMWrapper<HTMLButtonElement> | undefined {
   return wrapper
     .findAll<HTMLButtonElement>('[data-testid="tasks-add-filter-menu"] button')
@@ -433,7 +436,7 @@ describe('TasksView', () => {
       ),
     )
     mocks.ReadTaskDetail.mockImplementation((id: string) => Promise.resolve(detailFrom(task(id))))
-    const wrapper = mount(TasksView)
+    const wrapper = mount(TasksView, TELEPORTED_MENUS)
     await flushPromises()
     expect(wrapper.get('[data-testid="task-detail-title"]').text()).toBe('Task t1')
 
@@ -735,7 +738,7 @@ describe('TasksView', () => {
   it('names the scoped repo in the empty state, keeps it selectable, and offers show-all', async () => {
     mocks.TaskRepoKeys.mockResolvedValue(['acme/site'])
     useTasks().setRepoKey('acme/empty')
-    const wrapper = mount(TasksView)
+    const wrapper = mount(TasksView, TELEPORTED_MENUS)
     await flushPromises()
 
     expect(wrapper.get('[data-testid="tasks-empty"]').text()).toContain('No tasks in acme/empty')
@@ -1176,7 +1179,7 @@ describe('TasksView', () => {
     mocks.ListTasks.mockImplementation((key: string) =>
       Promise.resolve(key === 'acme/api' ? [task('a1', { repoKey: 'acme/api' })] : [task('t1'), task('a1')]),
     )
-    const wrapper = mount(TasksView)
+    const wrapper = mount(TasksView, TELEPORTED_MENUS)
     await flushPromises()
     const input = wrapper.get('[data-testid="tasks-search"]')
 
@@ -1210,7 +1213,7 @@ describe('TasksView', () => {
       task('t2', { tags: ['orchestrator'] }),
       task('t3'),
     ])
-    const wrapper = mount(TasksView)
+    const wrapper = mount(TasksView, TELEPORTED_MENUS)
     await flushPromises()
 
     await wrapper.get('[data-testid="tasks-search"]').setValue('tag:orchestrator is:assigned')
