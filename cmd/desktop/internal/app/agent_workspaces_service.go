@@ -582,8 +582,11 @@ func (s *AgentWorkspacesService) RemoveMCPServer(ctx context.Context, server, id
 }
 
 // RevealSkillPackages opens skills.yml in the OS default handler, seeding it
-// first when missing.
-func (s *AgentWorkspacesService) RevealSkillPackages(context.Context) error {
+// first when missing. On a server it opens the file in the editor over SSH.
+func (s *AgentWorkspacesService) RevealSkillPackages(ctx context.Context, server string) error {
+	if server != "" {
+		return s.openOnServer(ctx, server, "", func(p chats.EditPaths) string { return p.SkillLibrary })
+	}
 	root := s.chats.Store().Root()
 	if err := agentws.SeedDefaultsIfMissing(root); err != nil {
 		return Wrap(err, KindInternal, "seeding skills.yml")
@@ -594,8 +597,12 @@ func (s *AgentWorkspacesService) RevealSkillPackages(context.Context) error {
 
 // RevealSharedSkills opens the shared skills directory in the OS file
 // manager. The directory is created if missing: a user who deleted it must
-// still be able to open it and drop a skill back in.
-func (s *AgentWorkspacesService) RevealSharedSkills(context.Context) error {
+// still be able to open it and drop a skill back in. On a server it opens the
+// directory in the editor over SSH.
+func (s *AgentWorkspacesService) RevealSharedSkills(ctx context.Context, server string) error {
+	if server != "" {
+		return s.openOnServer(ctx, server, "", func(p chats.EditPaths) string { return p.SharedSkills })
+	}
 	dir := agentws.SharedSkillsDir(s.chats.Store().Root())
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return Wrap(err, KindInternal, "creating %s", dir)
@@ -614,6 +621,13 @@ func (s *AgentWorkspacesService) Editor(ctx context.Context) (command, title str
 }
 
 func (s *AgentWorkspacesService) OpenWorkspaceInEditor(ctx context.Context, dir string) error {
+	r, err := s.hosts.route(dir)
+	if err != nil {
+		return err
+	}
+	if !r.local() {
+		return s.openOnServer(ctx, r.server, r.id, func(p chats.EditPaths) string { return p.Workspace })
+	}
 	workspaceDir, err := s.chats.WorkspaceDir(dir)
 	if err != nil {
 		return fromRefusal(err)
@@ -622,12 +636,50 @@ func (s *AgentWorkspacesService) OpenWorkspaceInEditor(ctx context.Context, dir 
 	return launchEditor(ctx, s.execEnv, command, workspaceDir)
 }
 
-func (s *AgentWorkspacesService) RevealWorkspace(_ context.Context, dir string) error {
+// RevealWorkspace opens a workspace in the OS file manager. A server has no
+// file manager this machine can open, so a server's workspace opens in the
+// editor over SSH.
+func (s *AgentWorkspacesService) RevealWorkspace(ctx context.Context, dir string) error {
+	r, err := s.hosts.route(dir)
+	if err != nil {
+		return err
+	}
+	if !r.local() {
+		return s.openOnServer(ctx, r.server, r.id, func(p chats.EditPaths) string { return p.Workspace })
+	}
 	workspaceDir, err := s.chats.WorkspaceDir(dir)
 	if err != nil {
 		return fromRefusal(err)
 	}
 	return Wrap(osopen.Open(workspaceDir), KindInternal, "opening %s", workspaceDir)
+}
+
+// openOnServer opens one of the server's edit paths in the configured editor
+// over SSH. The server resolves the path, so the editor never opens one a
+// request supplied.
+func (s *AgentWorkspacesService) openOnServer(ctx context.Context, name, dir string, pick func(chats.EditPaths) string) error {
+	srv, err := s.hosts.server(name)
+	if err != nil {
+		return err
+	}
+	command, _ := s.Editor(ctx)
+	if command == "" {
+		return Errorf(KindInvalid, "no editor is configured; choose one in Settings › General")
+	}
+	// Refuse an editor that cannot open a remote path before asking the server.
+	host := srv.Config().Host()
+	if _, err := remoteEditorArgs(command, name, host, "/"); err != nil {
+		return err
+	}
+	paths, err := s.hosts.remoteOf(srv).EditPaths(ctx, dir)
+	if err != nil {
+		return hostError(name, err)
+	}
+	args, err := remoteEditorArgs(command, name, host, pick(paths))
+	if err != nil {
+		return err
+	}
+	return launchEditor(ctx, s.execEnv, command, args...)
 }
 
 // ResizeSession resizes the attached pane of a live chat.

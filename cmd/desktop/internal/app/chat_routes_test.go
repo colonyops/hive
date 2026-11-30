@@ -5,8 +5,13 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
@@ -19,6 +24,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/refusal"
 	"github.com/colonyops/hive/internal/hive/servers"
 	"github.com/colonyops/hive/internal/ops"
+	"github.com/colonyops/hive/internal/platform/execenv"
 	tmuxcc "github.com/colonyops/hive/internal/platform/tmux/control"
 	"github.com/colonyops/hive/internal/platform/tmuxtest"
 )
@@ -90,6 +96,14 @@ func (f *fakeBackend) DeleteSession(_ context.Context, id string) error {
 	return f.record("DeleteSession " + id)
 }
 
+func (f *fakeBackend) EditPaths(_ context.Context, dir string) (chats.EditPaths, error) {
+	paths := chats.EditPaths{SkillLibrary: "/home/me/ws/skills.yml", SharedSkills: "/home/me/ws/.skills"}
+	if dir != "" {
+		paths.Workspace = "/home/me/ws/" + dir
+	}
+	return paths, f.record("EditPaths " + dir)
+}
+
 func (f *fakeBackend) Chat(_ context.Context, id string) (chats.SessionView, error) {
 	return f.chat(id), f.record("Chat " + id)
 }
@@ -130,7 +144,8 @@ type chatRoutesFixture struct {
 }
 
 // newChatRoutesFixture has the servers "box", which answers through a fake
-// Backend, and "old", whose hive predates ChatCall.
+// Backend, "old", whose hive predates ChatCall, and "jump", which has its own
+// ssh config and otherwise answers as "old".
 func newChatRoutesFixture(t *testing.T) chatRoutesFixture {
 	t.Helper()
 	box := &fakeBackend{
@@ -147,7 +162,11 @@ func newChatRoutesFixture(t *testing.T) chatRoutesFixture {
 	manager := tmuxcc.NewManager(t.Context(), tmuxcc.ManagerOptions{Logger: zerolog.Nop(), Runner: boxTmux})
 	t.Cleanup(func() { _ = manager.Stop(context.WithoutCancel(t.Context())) })
 
-	fleet := servers.New(zerolog.Nop(), nil, []config.ServerConfig{{Name: "box", SSH: "box"}, {Name: "old", SSH: "old"}}, "test")
+	fleet := servers.New(zerolog.Nop(), nil, []config.ServerConfig{
+		{Name: "box", SSH: "me@box.lan"},
+		{Name: "old", SSH: "old"},
+		{Name: "jump", SSH: "jump", SSHConfig: "/etc/hive/ssh_config"},
+	}, "test")
 	t.Cleanup(fleet.Close)
 	old := &fakeBackend{err: daemonclient.ErrChatCallUnsupported}
 
@@ -240,7 +259,7 @@ func TestChatRoutes_ServerChatsListsEveryServerWithItsState(t *testing.T) {
 	f := newChatRoutesFixture(t)
 
 	lists := f.svc.ServerChats(t.Context())
-	require.Len(t, lists, 2)
+	require.Len(t, lists, 3)
 	box, old := lists[0], lists[1]
 
 	assert.Equal(t, "box", box.Server)
@@ -301,4 +320,62 @@ func TestChatRoutes_ActivityAndRunningChatsReadTheListedServers(t *testing.T) {
 	assert.Equal(t, "box:c1", running[0].ID)
 	assert.Equal(t, "box", running[0].Server)
 	assert.NotEmpty(t, running[0].Pane)
+}
+
+func TestRemoteEditorArgs(t *testing.T) {
+	t.Parallel()
+	host := server.Host{Name: "me@box.lan"}
+	for _, tc := range []struct {
+		command string
+		want    []string
+	}{
+		{"code", []string{"--remote", "ssh-remote+me@box.lan", "/home/me/ws/demo"}},
+		{"/usr/local/bin/cursor", []string{"--remote", "ssh-remote+me@box.lan", "/home/me/ws/demo"}},
+		{"zed", []string{"ssh://me@box.lan/home/me/ws/demo"}},
+	} {
+		got, err := remoteEditorArgs(tc.command, "box", host, "/home/me/ws/demo")
+		require.NoError(t, err, tc.command)
+		assert.Equal(t, tc.want, got, tc.command)
+	}
+
+	_, err := remoteEditorArgs("subl", "box", host, "/home/me/ws/demo")
+	assert.Equal(t, KindUnavailable, KindOf(err))
+	require.ErrorContains(t, err, "Sublime Text cannot open a path on server \"box\" over SSH")
+
+	_, err = remoteEditorArgs("code", "jump", server.Host{Name: "jump", ConfigFile: "/etc/hive/ssh_config"}, "/srv")
+	assert.Equal(t, KindUnavailable, KindOf(err), "no editor passes -F to ssh")
+}
+
+func TestChatRoutes_AServerPathOpensInTheEditorOverSSH(t *testing.T) {
+	t.Parallel()
+	f := newChatRoutesFixture(t)
+	args := filepath.Join(t.TempDir(), "args")
+	code := filepath.Join(t.TempDir(), "code")
+	require.NoError(t, os.WriteFile(code, []byte("#!/bin/sh\necho \"$@\" >> "+args+"\n"), 0o755))
+	f.svc.execEnv = execenv.NewResolver(execenv.Options{Shell: "/bin/sh", Probe: func(context.Context, string) (map[string]string, error) {
+		return map[string]string{"PATH": "/usr/bin:/bin"}, nil
+	}})
+	f.svc.editorCommand = editorCommandFunc(func(context.Context) (string, error) { return code, nil })
+
+	require.NoError(t, f.svc.OpenWorkspaceInEditor(t.Context(), "box:demo"))
+	require.NoError(t, f.svc.RevealWorkspace(t.Context(), "box:demo"))
+	require.NoError(t, f.svc.RevealSkillPackages(t.Context(), "box"))
+	require.NoError(t, f.svc.RevealSharedSkills(t.Context(), "box"))
+	want := []string{
+		"--remote ssh-remote+me@box.lan /home/me/ws/.skills",
+		"--remote ssh-remote+me@box.lan /home/me/ws/demo",
+		"--remote ssh-remote+me@box.lan /home/me/ws/demo",
+		"--remote ssh-remote+me@box.lan /home/me/ws/skills.yml",
+	}
+	var got []string
+	require.Eventually(t, func() bool {
+		raw, _ := os.ReadFile(args)
+		got = strings.Split(strings.TrimSpace(string(raw)), "\n")
+		return len(got) == len(want)
+	}, 5*time.Second, 20*time.Millisecond)
+	slices.Sort(got)
+	assert.Equal(t, want, got, "the editor opens the paths the server resolved")
+
+	err := f.svc.OpenWorkspaceInEditor(t.Context(), "jump:demo")
+	assert.Equal(t, KindUnavailable, KindOf(err), "refused before the server is asked")
 }

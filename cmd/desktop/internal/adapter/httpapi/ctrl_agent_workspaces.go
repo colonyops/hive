@@ -539,7 +539,7 @@ func (ctrl *Controller) AgentSkillPackagesReveal(w http.ResponseWriter, r *http.
 	if _, err := terminalBody[struct{}](ctrl, w, r); err != nil {
 		return err
 	}
-	if err := ctrl.core.AgentWorkspaces.RevealSkillPackages(r.Context()); err != nil {
+	if err := ctrl.core.AgentWorkspaces.RevealSkillPackages(r.Context(), ""); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -552,7 +552,7 @@ func (ctrl *Controller) AgentSharedSkillsReveal(w http.ResponseWriter, r *http.R
 	if _, err := terminalBody[struct{}](ctrl, w, r); err != nil {
 		return err
 	}
-	if err := ctrl.core.AgentWorkspaces.RevealSharedSkills(r.Context()); err != nil {
+	if err := ctrl.core.AgentWorkspaces.RevealSharedSkills(r.Context(), ""); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -3,7 +3,9 @@ package app
 import (
 	"context"
 	"os/exec"
+	"path/filepath"
 
+	"github.com/colonyops/hive/internal/domain/server"
 	"github.com/colonyops/hive/internal/platform/execenv"
 )
 
@@ -38,10 +40,26 @@ func editorTitle(command string) string {
 	return command
 }
 
-// launchEditor runs the configured editor on dir and returns without waiting
-// for it. Callers pass a directory they resolved themselves — never one a
-// request supplied — because this execs an arbitrary configured program.
-func launchEditor(ctx context.Context, env *execenv.Resolver, command, dir string) error {
+// remoteEditorArgs are the arguments that make command open path on a
+// server over SSH. Only VS Code, Cursor and Zed take a remote path. None of
+// them passes -F to ssh, so a server with its own ssh config is refused.
+func remoteEditorArgs(command, name string, host server.Host, path string) ([]string, error) {
+	if host.ConfigFile != "" {
+		return nil, Errorf(KindUnavailable, "server %q sets ssh_config, and no editor can open a path over SSH with its own ssh config; open %s on the server", name, path)
+	}
+	switch filepath.Base(command) {
+	case "code", "cursor":
+		return []string{"--remote", "ssh-remote+" + host.Name, path}, nil
+	case "zed":
+		return []string{"ssh://" + host.Name + path}, nil
+	}
+	return nil, Errorf(KindUnavailable, "%s cannot open a path on server %q over SSH; choose VS Code, Cursor or Zed in Settings › General", editorTitle(command), name)
+}
+
+// launchEditor runs the configured editor with args and returns without
+// waiting for it. Callers pass paths they resolved themselves -- never one a
+// request supplied -- because this execs an arbitrary configured program.
+func launchEditor(ctx context.Context, env *execenv.Resolver, command string, args ...string) error {
 	if command == "" {
 		return Errorf(KindInvalid, "no editor is configured; choose one in Settings › General")
 	}
@@ -51,7 +69,7 @@ func launchEditor(ctx context.Context, env *execenv.Resolver, command, dir strin
 	}
 	// WithoutCancel: the editor must outlive the request that launched it —
 	// a request-scoped context would kill it the moment the response is sent.
-	cmd := exec.CommandContext(context.WithoutCancel(ctx), path, dir)
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), path, args...)
 	cmd.Env = env.Environ(ctx)
 	if err := cmd.Start(); err != nil {
 		return Wrap(err, KindInternal, "launching %s", command)
