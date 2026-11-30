@@ -1192,7 +1192,7 @@ client with composable middleware, **adopted** — see below), `concurrency`
 The app's own metrics, logs and traces go out over OTLP with **no collector**
 (ADR telemetry-is-exported-over-otlp-with-no-collector-and-the-same-instruments-serve-a-local-scrape). Settings ▸ Observability reports whether each destination is enabled, configured, and active, links to its configuration guide, and owns the runtime dashboard (ADR runtime-observability-belongs-in-settings-and-samples-the-ui-while-open). Two independent gates sit over one MeterProvider:
 `telemetry.enabled` pushes to a remote endpoint, `development.metrics.enabled`
-mounts `/metrics` on the shared loopback server exactly as pprof does.
+mounts `/metrics` on the loopback API server exactly as pprof does.
 `telemetry.profiles.enabled` is a third independent gate that pushes CPU and
 standard heap profiles directly with Pyroscope (ADR
 continuous-profiles-are-pushed-directly-with-pyroscope). Every gate off is the

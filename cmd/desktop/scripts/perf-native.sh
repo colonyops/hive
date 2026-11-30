@@ -32,7 +32,9 @@ if [[ "${2:-}" != "--no-build" ]]; then
     2> >(grep -v -e '^ld: warning' -e '^# github.com/colonyops/hive/cmd/desktop$' >&2)
 fi
 
-test -f launch.env || mise run desktop:dev:prepare
+# A launch.env from before the API port split has no HIVE_DESKTOP_API_PORT,
+# and the app then starts no API server in mock mode.
+grep -q "^HIVE_DESKTOP_API_PORT=" launch.env 2>/dev/null || mise run desktop:dev:prepare
 port() { grep "^$1=" launch.env | cut -d'"' -f2; }
 
 exec env -u TMUX -u TMUX_PANE \

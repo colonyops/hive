@@ -20,9 +20,10 @@ type pipelineStatus struct {
 }
 
 type apiStatus struct {
-	Running bool   `json:"running" jsonschema:"Whether the loopback API server that carries MCP, the HTTP API and the terminal streams is serving."`
-	Host    string `json:"host"    jsonschema:"Host the API server is bound to."`
-	Port    int    `json:"port"    jsonschema:"Port the API server is bound to, or the configured port when it is not running."`
+	Running    bool   `json:"running"    jsonschema:"Whether the loopback API server that carries MCP, the HTTP API and the terminal streams is serving."`
+	Host       string `json:"host"       jsonschema:"Host the API server is bound to."`
+	Port       int    `json:"port"       jsonschema:"Port the API server is bound to, or the configured port when it is not running."`
+	PathPrefix string `json:"pathPrefix" jsonschema:"Path the desktop MCP server answers at on this server."`
 }
 
 type statusResult struct {
@@ -44,9 +45,10 @@ func (ctrl *Controller) GetStatus(ctx context.Context, _ ops.NoInput) (statusRes
 			PathPrefix: webhook.PathPrefix,
 		},
 		API: apiStatus{
-			Running: apiRunning,
-			Host:    ctrl.core.API.Host(),
-			Port:    apiPort,
+			Running:    apiRunning,
+			Host:       ctrl.core.API.Host(),
+			Port:       apiPort,
+			PathPrefix: PathPrefix,
 		},
 		Pipeline: pipelineStatus{
 			Owner:    ctrl.core.OwnsPipeline(),

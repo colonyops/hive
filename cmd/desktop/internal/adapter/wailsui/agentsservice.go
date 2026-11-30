@@ -67,7 +67,7 @@ func (s *AgentsService) Endpoint(ctx context.Context) (AgentsEndpoint, error) {
 	}
 	running, port := s.api.Endpoint(ctx)
 	if !running {
-		return AgentsEndpoint{}, app.Errorf(app.KindUnavailable, "The local HTTP server is not running, so the Chats area has nothing to connect to. Check http.enabled in settings.yaml.")
+		return AgentsEndpoint{}, app.Errorf(app.KindUnavailable, "The Chats area has nothing to connect to. %s", s.api.UnavailableReason())
 	}
 	authority := net.JoinHostPort(s.api.Host(), strconv.Itoa(port))
 	return AgentsEndpoint{

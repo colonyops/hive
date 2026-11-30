@@ -72,7 +72,7 @@ func (s *TerminalService) Endpoint(ctx context.Context) (TerminalEndpoint, error
 	}
 	running, port := s.api.Endpoint(ctx)
 	if !running {
-		return TerminalEndpoint{}, app.Errorf(app.KindUnavailable, "The local HTTP server is not running, so the terminal has nothing to connect to. Check http.enabled in settings.yaml.")
+		return TerminalEndpoint{}, app.Errorf(app.KindUnavailable, "The terminal has nothing to connect to. %s", s.api.UnavailableReason())
 	}
 	authority := net.JoinHostPort(s.api.Host(), strconv.Itoa(port))
 	return TerminalEndpoint{

@@ -282,10 +282,11 @@ func HTTPBaseURLAt(host string, port int) string {
 	return "http://" + net.JoinHostPort(host, strconv.Itoa(port))
 }
 
-// MCPEndpointAt is the URL of the agent MCP server on the loopback API server
-// (ADR the-desktop-api-has-its-own-loopback-listener), at the /mcp path (ADR mcp-replaces-the-agent-facing-http-api). It lives
-// here, not in the adapter, because the prompt text embeds it; the /mcp
-// literal avoids an import cycle back into the adapter.
+// MCPEndpointAt is the URL of the agent MCP server on the loopback API
+// server (ADR the-desktop-api-has-its-own-loopback-listener), at the /mcp
+// path (ADR mcp-replaces-the-agent-facing-http-api). It lives here, not in
+// the adapter, because the prompt text embeds it; the /mcp literal avoids an
+// import cycle back into the adapter.
 func MCPEndpointAt(host string, port int) string {
 	return HTTPBaseURLAt(host, port) + "/mcp"
 }

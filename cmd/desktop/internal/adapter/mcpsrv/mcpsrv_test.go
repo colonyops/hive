@@ -683,9 +683,10 @@ func TestRawJSONRPCPostNeedsNoHandshake(t *testing.T) {
 }
 
 // main.go's real path: MountAPI onto the API server, Start binds its
-// loopback port, and the tools answer over TCP on it beside /api/status. The mount is an exact-match mux entry, so this is also what
-// pins the endpoint at exactly PathPrefix.
-func TestMountedOnTheSharedLoopbackServer(t *testing.T) {
+// loopback port, and the tools answer over TCP on it beside /api/status.
+// The mount is an exact-match mux entry, so this is also what pins the
+// endpoint at exactly PathPrefix.
+func TestMountedOnTheLoopbackAPIServer(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(settings.EnvDataDir, filepath.Join(root, "data"))
 	t.Setenv("HIVE_CONFIG", filepath.Join(root, "hive.yaml"))

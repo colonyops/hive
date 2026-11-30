@@ -659,18 +659,6 @@ func (a *App) Start(ctx context.Context) error {
 	if err := a.pipeline.Start(ctx); err != nil {
 		return err
 	}
-	if a.apiServer != nil {
-		if err := a.apiServer.Start(ctx); err != nil {
-			a.logger.Warn().Err(err).Int("port", a.apiPort).Msg("loopback API server unavailable")
-		} else if a.apiPort == 0 && !a.settings.EnvironmentOverridden(settings.EnvAPIPort) {
-			if _, err := a.settingsStore.Update(func(persisted *settings.Settings) error {
-				persisted.HTTP.APIPort = a.apiServer.Port()
-				return nil
-			}); err != nil {
-				a.logger.Warn().Err(err).Msg("persist allocated API port")
-			}
-		}
-	}
 	if a.webhook != nil {
 		a.webhook.PauseIngest(a.pipelineRefusal)
 		// Only the owner persists a port it was allocated: a reader writing its
@@ -685,6 +673,20 @@ func (a *App) Start(ctx context.Context) error {
 			if err != nil {
 				a.Webhooks.setStartError(fmt.Errorf("persist allocated webhook port: %w", err))
 				a.logger.Warn().Err(err).Msg("persist allocated webhook port")
+			}
+		}
+	}
+	// After the webhook listener: with api_port 0 the OS could otherwise hand
+	// the API server the saved webhook port, which is still unbound until then.
+	if a.apiServer != nil {
+		if err := a.apiServer.Start(ctx); err != nil {
+			a.logger.Warn().Err(err).Int("port", a.apiPort).Msg("loopback API server unavailable")
+		} else if a.apiPort == 0 && !a.settings.EnvironmentOverridden(settings.EnvAPIPort) {
+			if _, err := a.settingsStore.Update(func(persisted *settings.Settings) error {
+				persisted.HTTP.APIPort = a.apiServer.Port()
+				return nil
+			}); err != nil {
+				a.logger.Warn().Err(err).Msg("persist allocated API port")
 			}
 		}
 	}

@@ -31,3 +31,14 @@ func (s *APIService) Host() string {
 	}
 	return s.host
 }
+
+// UnavailableReason is user-facing prose for why the server is not serving:
+// a bind failure names the port setting, anything else the enable toggle.
+func (s *APIService) UnavailableReason() string {
+	if s.server != nil {
+		if err := s.server.StartError(); err != nil {
+			return "The local API server could not start (" + err.Error() + "). Check http.api_port in settings.yaml."
+		}
+	}
+	return "The local API server is not running. Check http.enabled in settings.yaml."
+}

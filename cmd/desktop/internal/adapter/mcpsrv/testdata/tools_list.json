@@ -2699,6 +2699,10 @@
               "description": "Host the API server is bound to.",
               "type": "string"
             },
+            "pathPrefix": {
+              "description": "Path the desktop MCP server answers at on this server.",
+              "type": "string"
+            },
             "port": {
               "description": "Port the API server is bound to, or the configured port when it is not running.",
               "type": "integer"
@@ -2711,7 +2715,8 @@
           "required": [
             "running",
             "host",
-            "port"
+            "port",
+            "pathPrefix"
           ],
           "type": "object"
         },
