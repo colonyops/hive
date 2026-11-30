@@ -7,6 +7,7 @@ import IconSquareTerminal from '~icons/lucide/square-terminal'
 import IconX from '~icons/lucide/x'
 import { Cancel } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/jobservice'
 import type { Job } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/jobs/models'
+import AppTooltip from '@hive/ui/components/ui/AppTooltip.vue'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import Spinner from '@hive/ui/components/ui/Spinner.vue'
 import { createLogger } from '../lib/log'
@@ -20,6 +21,23 @@ function statusClasses(status: string): string {
   if (status === 'failed') return 'border-severity-error-border bg-severity-error-tint text-severity-error'
   if (status === 'done') return 'border-severity-success-border bg-severity-success-tint text-severity-success'
   return 'border-border bg-chip text-text-2'
+}
+
+function statusLabel(status: string): string {
+  switch (status) {
+    case 'queued':
+      return 'Queued'
+    case 'running':
+      return 'Running'
+    case 'done':
+      return 'Done'
+    case 'cancelled':
+      return 'Cancelled'
+    case 'failed':
+      return 'Failed'
+    default:
+      return status
+  }
 }
 
 async function cancel(commandId: number): Promise<void> {
@@ -50,16 +68,21 @@ async function cancel(commandId: number): Promise<void> {
         class="flex items-start gap-2.5 px-3.5 py-3"
         :data-testid="`job-row-${job.id}`"
       >
-        <span
-          class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border"
-          :class="statusClasses(job.status)"
-        >
-          <Spinner v-if="job.status === 'running'" />
-          <IconClock3 v-else-if="job.status === 'queued'" class="size-3.5" />
-          <IconCheck v-else-if="job.status === 'done'" class="size-3.5" />
-          <IconX v-else-if="job.status === 'cancelled'" class="size-3.5" />
-          <IconCircleAlert v-else class="size-3.5" />
-        </span>
+        <AppTooltip class="mt-0.5 shrink-0" :text="statusLabel(job.status)">
+          <span
+            class="flex size-6 items-center justify-center rounded-full border"
+            :class="statusClasses(job.status)"
+            role="img"
+            :aria-label="statusLabel(job.status)"
+            :data-testid="`job-status-${job.id}`"
+          >
+            <Spinner v-if="job.status === 'running'" />
+            <IconClock3 v-else-if="job.status === 'queued'" class="size-3.5" />
+            <IconCheck v-else-if="job.status === 'done'" class="size-3.5" />
+            <IconX v-else-if="job.status === 'cancelled'" class="size-3.5" />
+            <IconCircleAlert v-else class="size-3.5" />
+          </span>
+        </AppTooltip>
         <div class="min-w-0 flex-1">
           <div class="truncate text-small font-medium text-text">{{ job.label || job.actionId }}</div>
           <div class="mt-0.5 flex items-center gap-1.5 text-micro">

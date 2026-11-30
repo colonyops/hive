@@ -40,6 +40,7 @@ import {
   runStatusLabel,
   type RunFilter,
 } from '../lib/actionRunPresentation'
+import AppTooltip from '@hive/ui/components/ui/AppTooltip.vue'
 import EmptyState from '@hive/ui/components/ui/EmptyState.vue'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import SearchField from '@hive/ui/components/ui/SearchField.vue'
@@ -321,7 +322,12 @@ function statusIconClass(status: string): string {
           :data-run-id="run.id"
           @click="select(run.id)"
         >
-          <span class="flex size-4 shrink-0 items-center justify-center" :class="statusIconClass(run.status)">
+          <span
+            class="flex size-4 shrink-0 items-center justify-center"
+            :class="statusIconClass(run.status)"
+            role="img"
+            :aria-label="runStatusLabel(run.status)"
+          >
             <Spinner v-if="run.status === 'running'" />
             <IconClock3 v-else-if="run.status === 'pending'" class="size-3.5" />
             <IconCheck v-else-if="run.status === 'done'" class="size-3.5" />
@@ -360,18 +366,21 @@ function statusIconClass(status: string): string {
                 <span class="truncate text-body font-semibold text-text" data-testid="action-run-title">{{
                   selected.label
                 }}</span>
-                <span
-                  class="flex shrink-0 items-center gap-1 text-caption font-medium"
-                  :class="statusIconClass(selected.status)"
-                  data-testid="action-run-status"
-                >
-                  <Spinner v-if="selected.status === 'running'" />
-                  <IconClock3 v-else-if="selected.status === 'pending'" class="size-3.5" />
-                  <IconCheck v-else-if="selected.status === 'done'" class="size-3.5" />
-                  <IconCircleStop v-else-if="selected.status === 'cancelled'" class="size-3.5" />
-                  <IconCircleAlert v-else class="size-3.5" />
-                  {{ runStatusLabel(selected.status) }}
-                </span>
+                <AppTooltip :text="runStatusLabel(selected.status)">
+                  <span
+                    class="flex shrink-0 items-center"
+                    :class="statusIconClass(selected.status)"
+                    role="img"
+                    :aria-label="runStatusLabel(selected.status)"
+                    data-testid="action-run-status"
+                  >
+                    <Spinner v-if="selected.status === 'running'" />
+                    <IconClock3 v-else-if="selected.status === 'pending'" class="size-3.5" />
+                    <IconCheck v-else-if="selected.status === 'done'" class="size-3.5" />
+                    <IconCircleStop v-else-if="selected.status === 'cancelled'" class="size-3.5" />
+                    <IconCircleAlert v-else class="size-3.5" />
+                  </span>
+                </AppTooltip>
               </div>
               <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-micro text-text-3">
                 <span>#{{ selected.id }}</span>

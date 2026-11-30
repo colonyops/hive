@@ -4516,8 +4516,8 @@ describe('TerminalMode', () => {
       expect(tooltipFor(wrapper, 'session-status-unpushed')).toBe(
         'Commits on this branch that the remote does not have',
       )
-      expect(wrapper.get('[data-testid="session-status-pr"]').text()).toContain('#311')
-      expect(wrapper.get('[data-testid="session-status-checks"]').text()).toBe('passing')
+      expect(wrapper.get('[data-testid="session-status-pr"]').text()).toBe('#311')
+      expect(wrapper.get('[data-testid="session-status-checks"]').attributes('aria-label')).toBe('Checks pass')
       // The lookup is keyed by what git resolved, not by anything read twice.
       expect(mocks.SessionPullRequest).toHaveBeenCalledWith(
         { host: 'github.com', owner: 'hay-kot', repo: 'hive', branch: 'feat/parser' },

@@ -41,14 +41,14 @@ describe('FeedListItem', () => {
     expect(wrapper.find('[data-testid="type-pill"]').attributes('data-tone')).toBe('pr')
     expect(wrapper.find('[data-testid="type-pill"]').text()).toBe('Pull Request')
     expect(wrapper.get('[data-testid="item-byline"]').text()).toContain('octocat')
-    expect(wrapper.get('[data-testid="item-byline"]').text()).toContain('Approved')
     expect(wrapper.findAll('[data-testid="metadata-separator"]')).toHaveLength(1)
     expect(wrapper.get('[data-testid="item-byline"]').text()).not.toContain('Body')
     expect(wrapper.get('[data-testid="item-byline"] [data-testid="pr-ci"]').attributes('aria-label')).toBe(
       'Checks pass',
     )
     expect(wrapper.get('[data-testid="pr-ci"]').classes()).toContain('text-severity-success/80')
-    expect(wrapper.get('[data-testid="pr-review"]').text()).toBe('Approved')
+    expect(wrapper.get('[data-testid="pr-review"]').attributes('aria-label')).toBe('Review approved')
+    expect(wrapper.get('[data-testid="pr-review"]').text()).toBe('')
     expect(wrapper.get('[data-testid="pr-review"]').classes()).toContain('text-severity-success/80')
     expect(wrapper.get('[data-testid="pr-lines"] span:first-child').classes()).toContain('text-severity-success/70')
     expect(wrapper.get('[data-testid="pr-lines"] span:last-child').classes()).toContain('text-severity-error/70')
@@ -78,7 +78,7 @@ describe('FeedListItem', () => {
 
   it('shows only approved and draft review states beside the author', () => {
     const draft = mountItem({ payload: { ...(baseItem.payload as object), review: 'draft' } })
-    expect(draft.get('[data-testid="pr-review"]').text()).toBe('Draft')
+    expect(draft.get('[data-testid="pr-review"]').attributes('aria-label')).toBe('Draft pull request')
 
     for (const review of ['open', 'review_required', 'changes_requested']) {
       const wrapper = mountItem({ payload: { ...(baseItem.payload as object), review } })
