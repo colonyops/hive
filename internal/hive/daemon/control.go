@@ -116,6 +116,18 @@ func (c *controlServer) Stop(context.Context, *connect.Request[daemonv1.StopRequ
 	return connect.NewResponse(&daemonv1.StopResponse{}), nil
 }
 
+func (c *controlServer) Watch(ctx context.Context, req *connect.Request[daemonv1.WatchRequest], stream *connect.ServerStream[daemonv1.WatchResponse]) error {
+	live := c.pipeline.current()
+	if live == nil {
+		return connect.NewError(connect.CodeFailedPrecondition, errNotHosted)
+	}
+	err := live.watch(ctx, req.Msg.GetTopics(), stream.Send)
+	if errors.Is(err, errStoppedHosting) {
+		return connect.NewError(connect.CodeUnavailable, err)
+	}
+	return err
+}
+
 func (c *controlServer) Reload(ctx context.Context, req *connect.Request[daemonv1.ReloadRequest]) (*connect.Response[daemonv1.ReloadResponse], error) {
 	if scope := req.Msg.GetScope(); scope != wire.ReloadConfig {
 		if err := c.pipeline.reload(scope); err != nil {

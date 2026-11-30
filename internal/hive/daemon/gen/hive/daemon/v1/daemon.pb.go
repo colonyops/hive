@@ -590,6 +590,116 @@ func (*ReloadResponse) Descriptor() ([]byte, []int) {
 	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{9}
 }
 
+type WatchRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// topics limits the stream to these event names. Empty is every topic.
+	Topics        []string `protobuf:"bytes,1,rep,name=topics,proto3" json:"topics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchRequest) Reset() {
+	*x = WatchRequest{}
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchRequest) ProtoMessage() {}
+
+func (x *WatchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchRequest.ProtoReflect.Descriptor instead.
+func (*WatchRequest) Descriptor() ([]byte, []int) {
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *WatchRequest) GetTopics() []string {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+type WatchResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// topic is the pipeline event name, such as "inbox.updated".
+	Topic string `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
+	// seq starts at 1 on each stream and counts every event the stream was
+	// given. A gap means the daemon dropped events for a slow client, which
+	// must then refetch everything.
+	Seq int64 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
+	// payload is the event's JSON.
+	Payload       []byte `protobuf:"bytes,3,opt,name=payload,proto3" json:"payload,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchResponse) Reset() {
+	*x = WatchResponse{}
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchResponse) ProtoMessage() {}
+
+func (x *WatchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchResponse.ProtoReflect.Descriptor instead.
+func (*WatchResponse) Descriptor() ([]byte, []int) {
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *WatchResponse) GetTopic() string {
+	if x != nil {
+		return x.Topic
+	}
+	return ""
+}
+
+func (x *WatchResponse) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *WatchResponse) GetPayload() []byte {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
 type Session struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -609,7 +719,7 @@ type Session struct {
 
 func (x *Session) Reset() {
 	*x = Session{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[10]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -621,7 +731,7 @@ func (x *Session) String() string {
 func (*Session) ProtoMessage() {}
 
 func (x *Session) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[10]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -634,7 +744,7 @@ func (x *Session) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Session.ProtoReflect.Descriptor instead.
 func (*Session) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{10}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Session) GetId() string {
@@ -722,7 +832,7 @@ type ListRequest struct {
 
 func (x *ListRequest) Reset() {
 	*x = ListRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[11]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -734,7 +844,7 @@ func (x *ListRequest) String() string {
 func (*ListRequest) ProtoMessage() {}
 
 func (x *ListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[11]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -747,7 +857,7 @@ func (x *ListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequest.ProtoReflect.Descriptor instead.
 func (*ListRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{11}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{13}
 }
 
 type ListResponse struct {
@@ -759,7 +869,7 @@ type ListResponse struct {
 
 func (x *ListResponse) Reset() {
 	*x = ListResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[12]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -771,7 +881,7 @@ func (x *ListResponse) String() string {
 func (*ListResponse) ProtoMessage() {}
 
 func (x *ListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[12]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -784,7 +894,7 @@ func (x *ListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResponse.ProtoReflect.Descriptor instead.
 func (*ListResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{12}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListResponse) GetSessions() []*Session {
@@ -803,7 +913,7 @@ type GetRequest struct {
 
 func (x *GetRequest) Reset() {
 	*x = GetRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[13]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -815,7 +925,7 @@ func (x *GetRequest) String() string {
 func (*GetRequest) ProtoMessage() {}
 
 func (x *GetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[13]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -828,7 +938,7 @@ func (x *GetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRequest.ProtoReflect.Descriptor instead.
 func (*GetRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{13}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetRequest) GetId() string {
@@ -847,7 +957,7 @@ type GetResponse struct {
 
 func (x *GetResponse) Reset() {
 	*x = GetResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[14]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -859,7 +969,7 @@ func (x *GetResponse) String() string {
 func (*GetResponse) ProtoMessage() {}
 
 func (x *GetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[14]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -872,7 +982,7 @@ func (x *GetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetResponse.ProtoReflect.Descriptor instead.
 func (*GetResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{14}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetResponse) GetSession() *Session {
@@ -904,7 +1014,7 @@ type CreateRequest struct {
 
 func (x *CreateRequest) Reset() {
 	*x = CreateRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[15]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +1026,7 @@ func (x *CreateRequest) String() string {
 func (*CreateRequest) ProtoMessage() {}
 
 func (x *CreateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[15]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +1039,7 @@ func (x *CreateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRequest.ProtoReflect.Descriptor instead.
 func (*CreateRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{15}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CreateRequest) GetName() string {
@@ -1022,7 +1132,7 @@ type CreateResponse struct {
 
 func (x *CreateResponse) Reset() {
 	*x = CreateResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[16]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1144,7 @@ func (x *CreateResponse) String() string {
 func (*CreateResponse) ProtoMessage() {}
 
 func (x *CreateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[16]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +1157,7 @@ func (x *CreateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateResponse.ProtoReflect.Descriptor instead.
 func (*CreateResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{16}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateResponse) GetEvent() isCreateResponse_Event {
@@ -1108,7 +1218,7 @@ type CreateFromRequestRequest struct {
 
 func (x *CreateFromRequestRequest) Reset() {
 	*x = CreateFromRequestRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[17]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1120,7 +1230,7 @@ func (x *CreateFromRequestRequest) String() string {
 func (*CreateFromRequestRequest) ProtoMessage() {}
 
 func (x *CreateFromRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[17]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1133,7 +1243,7 @@ func (x *CreateFromRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFromRequestRequest.ProtoReflect.Descriptor instead.
 func (*CreateFromRequestRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{17}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateFromRequestRequest) GetName() string {
@@ -1194,7 +1304,7 @@ type CreateFromRequestResponse struct {
 
 func (x *CreateFromRequestResponse) Reset() {
 	*x = CreateFromRequestResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[18]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1206,7 +1316,7 @@ func (x *CreateFromRequestResponse) String() string {
 func (*CreateFromRequestResponse) ProtoMessage() {}
 
 func (x *CreateFromRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[18]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1219,7 +1329,7 @@ func (x *CreateFromRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFromRequestResponse.ProtoReflect.Descriptor instead.
 func (*CreateFromRequestResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{18}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CreateFromRequestResponse) GetSession() *Session {
@@ -1241,7 +1351,7 @@ type PaneSpec struct {
 
 func (x *PaneSpec) Reset() {
 	*x = PaneSpec{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[19]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1253,7 +1363,7 @@ func (x *PaneSpec) String() string {
 func (*PaneSpec) ProtoMessage() {}
 
 func (x *PaneSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[19]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1266,7 +1376,7 @@ func (x *PaneSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaneSpec.ProtoReflect.Descriptor instead.
 func (*PaneSpec) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{19}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PaneSpec) GetCommand() string {
@@ -1310,7 +1420,7 @@ type WindowSpec struct {
 
 func (x *WindowSpec) Reset() {
 	*x = WindowSpec{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[20]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1322,7 +1432,7 @@ func (x *WindowSpec) String() string {
 func (*WindowSpec) ProtoMessage() {}
 
 func (x *WindowSpec) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[20]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1335,7 +1445,7 @@ func (x *WindowSpec) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WindowSpec.ProtoReflect.Descriptor instead.
 func (*WindowSpec) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{20}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *WindowSpec) GetName() string {
@@ -1385,7 +1495,7 @@ type CreateWithWindowsRequest struct {
 
 func (x *CreateWithWindowsRequest) Reset() {
 	*x = CreateWithWindowsRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[21]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1397,7 +1507,7 @@ func (x *CreateWithWindowsRequest) String() string {
 func (*CreateWithWindowsRequest) ProtoMessage() {}
 
 func (x *CreateWithWindowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[21]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1410,7 +1520,7 @@ func (x *CreateWithWindowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWithWindowsRequest.ProtoReflect.Descriptor instead.
 func (*CreateWithWindowsRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{21}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CreateWithWindowsRequest) GetName() string {
@@ -1450,7 +1560,7 @@ type CreateWithWindowsResponse struct {
 
 func (x *CreateWithWindowsResponse) Reset() {
 	*x = CreateWithWindowsResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[22]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1462,7 +1572,7 @@ func (x *CreateWithWindowsResponse) String() string {
 func (*CreateWithWindowsResponse) ProtoMessage() {}
 
 func (x *CreateWithWindowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[22]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1475,7 +1585,7 @@ func (x *CreateWithWindowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWithWindowsResponse.ProtoReflect.Descriptor instead.
 func (*CreateWithWindowsResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{22}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CreateWithWindowsResponse) GetSession() *Session {
@@ -1495,7 +1605,7 @@ type RenameRequest struct {
 
 func (x *RenameRequest) Reset() {
 	*x = RenameRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[23]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +1617,7 @@ func (x *RenameRequest) String() string {
 func (*RenameRequest) ProtoMessage() {}
 
 func (x *RenameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[23]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +1630,7 @@ func (x *RenameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameRequest.ProtoReflect.Descriptor instead.
 func (*RenameRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{23}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RenameRequest) GetId() string {
@@ -1545,7 +1655,7 @@ type RenameResponse struct {
 
 func (x *RenameResponse) Reset() {
 	*x = RenameResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[24]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1557,7 +1667,7 @@ func (x *RenameResponse) String() string {
 func (*RenameResponse) ProtoMessage() {}
 
 func (x *RenameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[24]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1570,7 +1680,7 @@ func (x *RenameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameResponse.ProtoReflect.Descriptor instead.
 func (*RenameResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{24}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{26}
 }
 
 type SetGroupRequest struct {
@@ -1583,7 +1693,7 @@ type SetGroupRequest struct {
 
 func (x *SetGroupRequest) Reset() {
 	*x = SetGroupRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[25]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1595,7 +1705,7 @@ func (x *SetGroupRequest) String() string {
 func (*SetGroupRequest) ProtoMessage() {}
 
 func (x *SetGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[25]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1608,7 +1718,7 @@ func (x *SetGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGroupRequest.ProtoReflect.Descriptor instead.
 func (*SetGroupRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{25}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SetGroupRequest) GetId() string {
@@ -1633,7 +1743,7 @@ type SetGroupResponse struct {
 
 func (x *SetGroupResponse) Reset() {
 	*x = SetGroupResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[26]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1645,7 +1755,7 @@ func (x *SetGroupResponse) String() string {
 func (*SetGroupResponse) ProtoMessage() {}
 
 func (x *SetGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[26]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1658,7 +1768,7 @@ func (x *SetGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetGroupResponse.ProtoReflect.Descriptor instead.
 func (*SetGroupResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{26}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{28}
 }
 
 type SetTagsRequest struct {
@@ -1671,7 +1781,7 @@ type SetTagsRequest struct {
 
 func (x *SetTagsRequest) Reset() {
 	*x = SetTagsRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[27]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1683,7 +1793,7 @@ func (x *SetTagsRequest) String() string {
 func (*SetTagsRequest) ProtoMessage() {}
 
 func (x *SetTagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[27]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1696,7 +1806,7 @@ func (x *SetTagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTagsRequest.ProtoReflect.Descriptor instead.
 func (*SetTagsRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{27}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetTagsRequest) GetId() string {
@@ -1722,7 +1832,7 @@ type SetTagsResponse struct {
 
 func (x *SetTagsResponse) Reset() {
 	*x = SetTagsResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[28]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1734,7 +1844,7 @@ func (x *SetTagsResponse) String() string {
 func (*SetTagsResponse) ProtoMessage() {}
 
 func (x *SetTagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[28]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1747,7 +1857,7 @@ func (x *SetTagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTagsResponse.ProtoReflect.Descriptor instead.
 func (*SetTagsResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{28}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SetTagsResponse) GetSession() *Session {
@@ -1768,7 +1878,7 @@ type EditTagsRequest struct {
 
 func (x *EditTagsRequest) Reset() {
 	*x = EditTagsRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[29]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1780,7 +1890,7 @@ func (x *EditTagsRequest) String() string {
 func (*EditTagsRequest) ProtoMessage() {}
 
 func (x *EditTagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[29]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1793,7 +1903,7 @@ func (x *EditTagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditTagsRequest.ProtoReflect.Descriptor instead.
 func (*EditTagsRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{29}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *EditTagsRequest) GetId() string {
@@ -1826,7 +1936,7 @@ type EditTagsResponse struct {
 
 func (x *EditTagsResponse) Reset() {
 	*x = EditTagsResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[30]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1838,7 +1948,7 @@ func (x *EditTagsResponse) String() string {
 func (*EditTagsResponse) ProtoMessage() {}
 
 func (x *EditTagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[30]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1851,7 +1961,7 @@ func (x *EditTagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditTagsResponse.ProtoReflect.Descriptor instead.
 func (*EditTagsResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{30}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *EditTagsResponse) GetSession() *Session {
@@ -1870,7 +1980,7 @@ type DeleteRequest struct {
 
 func (x *DeleteRequest) Reset() {
 	*x = DeleteRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[31]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1882,7 +1992,7 @@ func (x *DeleteRequest) String() string {
 func (*DeleteRequest) ProtoMessage() {}
 
 func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[31]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1895,7 +2005,7 @@ func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{31}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *DeleteRequest) GetId() string {
@@ -1913,7 +2023,7 @@ type DeleteResponse struct {
 
 func (x *DeleteResponse) Reset() {
 	*x = DeleteResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[32]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1925,7 +2035,7 @@ func (x *DeleteResponse) String() string {
 func (*DeleteResponse) ProtoMessage() {}
 
 func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[32]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1938,7 +2048,7 @@ func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteResponse.ProtoReflect.Descriptor instead.
 func (*DeleteResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{32}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{34}
 }
 
 type RecycleRequest struct {
@@ -1950,7 +2060,7 @@ type RecycleRequest struct {
 
 func (x *RecycleRequest) Reset() {
 	*x = RecycleRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[33]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1962,7 +2072,7 @@ func (x *RecycleRequest) String() string {
 func (*RecycleRequest) ProtoMessage() {}
 
 func (x *RecycleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[33]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1975,7 +2085,7 @@ func (x *RecycleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecycleRequest.ProtoReflect.Descriptor instead.
 func (*RecycleRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{33}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RecycleRequest) GetId() string {
@@ -1994,7 +2104,7 @@ type RecycleResponse struct {
 
 func (x *RecycleResponse) Reset() {
 	*x = RecycleResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[34]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2006,7 +2116,7 @@ func (x *RecycleResponse) String() string {
 func (*RecycleResponse) ProtoMessage() {}
 
 func (x *RecycleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[34]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2019,7 +2129,7 @@ func (x *RecycleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecycleResponse.ProtoReflect.Descriptor instead.
 func (*RecycleResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{34}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RecycleResponse) GetProgressLine() string {
@@ -2038,7 +2148,7 @@ type PruneRequest struct {
 
 func (x *PruneRequest) Reset() {
 	*x = PruneRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[35]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2050,7 +2160,7 @@ func (x *PruneRequest) String() string {
 func (*PruneRequest) ProtoMessage() {}
 
 func (x *PruneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[35]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2063,7 +2173,7 @@ func (x *PruneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PruneRequest.ProtoReflect.Descriptor instead.
 func (*PruneRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{35}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *PruneRequest) GetAll() bool {
@@ -2082,7 +2192,7 @@ type PruneResponse struct {
 
 func (x *PruneResponse) Reset() {
 	*x = PruneResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[36]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2094,7 +2204,7 @@ func (x *PruneResponse) String() string {
 func (*PruneResponse) ProtoMessage() {}
 
 func (x *PruneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[36]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2107,7 +2217,7 @@ func (x *PruneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PruneResponse.ProtoReflect.Descriptor instead.
 func (*PruneResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{36}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *PruneResponse) GetCount() int32 {
@@ -2126,7 +2236,7 @@ type RiskRequest struct {
 
 func (x *RiskRequest) Reset() {
 	*x = RiskRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[37]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2138,7 +2248,7 @@ func (x *RiskRequest) String() string {
 func (*RiskRequest) ProtoMessage() {}
 
 func (x *RiskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[37]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2151,7 +2261,7 @@ func (x *RiskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskRequest.ProtoReflect.Descriptor instead.
 func (*RiskRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{37}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RiskRequest) GetId() string {
@@ -2171,7 +2281,7 @@ type RiskResponse struct {
 
 func (x *RiskResponse) Reset() {
 	*x = RiskResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[38]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2183,7 +2293,7 @@ func (x *RiskResponse) String() string {
 func (*RiskResponse) ProtoMessage() {}
 
 func (x *RiskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[38]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2196,7 +2306,7 @@ func (x *RiskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskResponse.ProtoReflect.Descriptor instead.
 func (*RiskResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{38}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RiskResponse) GetUncommittedChanges() bool {
@@ -2221,7 +2331,7 @@ type LaunchOptionsRequest struct {
 
 func (x *LaunchOptionsRequest) Reset() {
 	*x = LaunchOptionsRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[39]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2233,7 +2343,7 @@ func (x *LaunchOptionsRequest) String() string {
 func (*LaunchOptionsRequest) ProtoMessage() {}
 
 func (x *LaunchOptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[39]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2246,7 +2356,7 @@ func (x *LaunchOptionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchOptionsRequest.ProtoReflect.Descriptor instead.
 func (*LaunchOptionsRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{39}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{41}
 }
 
 type LaunchRepository struct {
@@ -2260,7 +2370,7 @@ type LaunchRepository struct {
 
 func (x *LaunchRepository) Reset() {
 	*x = LaunchRepository{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[40]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2272,7 +2382,7 @@ func (x *LaunchRepository) String() string {
 func (*LaunchRepository) ProtoMessage() {}
 
 func (x *LaunchRepository) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[40]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2285,7 +2395,7 @@ func (x *LaunchRepository) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchRepository.ProtoReflect.Descriptor instead.
 func (*LaunchRepository) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{40}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *LaunchRepository) GetName() string {
@@ -2321,7 +2431,7 @@ type LaunchOptionsResponse struct {
 
 func (x *LaunchOptionsResponse) Reset() {
 	*x = LaunchOptionsResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[41]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2333,7 +2443,7 @@ func (x *LaunchOptionsResponse) String() string {
 func (*LaunchOptionsResponse) ProtoMessage() {}
 
 func (x *LaunchOptionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[41]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2346,7 +2456,7 @@ func (x *LaunchOptionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchOptionsResponse.ProtoReflect.Descriptor instead.
 func (*LaunchOptionsResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{41}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *LaunchOptionsResponse) GetRepositories() []*LaunchRepository {
@@ -2387,7 +2497,7 @@ type RootRepoTarget struct {
 
 func (x *RootRepoTarget) Reset() {
 	*x = RootRepoTarget{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[42]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2399,7 +2509,7 @@ func (x *RootRepoTarget) String() string {
 func (*RootRepoTarget) ProtoMessage() {}
 
 func (x *RootRepoTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[42]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2412,7 +2522,7 @@ func (x *RootRepoTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootRepoTarget.ProtoReflect.Descriptor instead.
 func (*RootRepoTarget) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{42}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *RootRepoTarget) GetName() string {
@@ -2439,7 +2549,7 @@ type StatusesRequest struct {
 
 func (x *StatusesRequest) Reset() {
 	*x = StatusesRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[43]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2451,7 +2561,7 @@ func (x *StatusesRequest) String() string {
 func (*StatusesRequest) ProtoMessage() {}
 
 func (x *StatusesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[43]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2464,7 +2574,7 @@ func (x *StatusesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusesRequest.ProtoReflect.Descriptor instead.
 func (*StatusesRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{43}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *StatusesRequest) GetSessionIds() []string {
@@ -2492,7 +2602,7 @@ type StatusesResponse struct {
 
 func (x *StatusesResponse) Reset() {
 	*x = StatusesResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[44]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2504,7 +2614,7 @@ func (x *StatusesResponse) String() string {
 func (*StatusesResponse) ProtoMessage() {}
 
 func (x *StatusesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[44]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2517,7 +2627,7 @@ func (x *StatusesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusesResponse.ProtoReflect.Descriptor instead.
 func (*StatusesResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{44}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *StatusesResponse) GetStatuses() map[string]*TerminalStatus {
@@ -2536,7 +2646,7 @@ type StartTmuxRequest struct {
 
 func (x *StartTmuxRequest) Reset() {
 	*x = StartTmuxRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[45]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2548,7 +2658,7 @@ func (x *StartTmuxRequest) String() string {
 func (*StartTmuxRequest) ProtoMessage() {}
 
 func (x *StartTmuxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[45]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2561,7 +2671,7 @@ func (x *StartTmuxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTmuxRequest.ProtoReflect.Descriptor instead.
 func (*StartTmuxRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{45}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *StartTmuxRequest) GetId() string {
@@ -2581,7 +2691,7 @@ type StartTmuxResponse struct {
 
 func (x *StartTmuxResponse) Reset() {
 	*x = StartTmuxResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[46]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2593,7 +2703,7 @@ func (x *StartTmuxResponse) String() string {
 func (*StartTmuxResponse) ProtoMessage() {}
 
 func (x *StartTmuxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[46]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2606,7 +2716,7 @@ func (x *StartTmuxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTmuxResponse.ProtoReflect.Descriptor instead.
 func (*StartTmuxResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{46}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *StartTmuxResponse) GetCreated() bool {
@@ -2632,7 +2742,7 @@ type AgentPanesRequest struct {
 
 func (x *AgentPanesRequest) Reset() {
 	*x = AgentPanesRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[47]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2644,7 +2754,7 @@ func (x *AgentPanesRequest) String() string {
 func (*AgentPanesRequest) ProtoMessage() {}
 
 func (x *AgentPanesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[47]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2657,7 +2767,7 @@ func (x *AgentPanesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentPanesRequest.ProtoReflect.Descriptor instead.
 func (*AgentPanesRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{47}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *AgentPanesRequest) GetSessionIds() []string {
@@ -2678,7 +2788,7 @@ type AgentPanesResponse struct {
 
 func (x *AgentPanesResponse) Reset() {
 	*x = AgentPanesResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[48]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2690,7 +2800,7 @@ func (x *AgentPanesResponse) String() string {
 func (*AgentPanesResponse) ProtoMessage() {}
 
 func (x *AgentPanesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[48]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2703,7 +2813,7 @@ func (x *AgentPanesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentPanesResponse.ProtoReflect.Descriptor instead.
 func (*AgentPanesResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{48}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AgentPanesResponse) GetSessions() map[string]*AgentPaneList {
@@ -2722,7 +2832,7 @@ type AgentPaneList struct {
 
 func (x *AgentPaneList) Reset() {
 	*x = AgentPaneList{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[49]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2734,7 +2844,7 @@ func (x *AgentPaneList) String() string {
 func (*AgentPaneList) ProtoMessage() {}
 
 func (x *AgentPaneList) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[49]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2747,7 +2857,7 @@ func (x *AgentPaneList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentPaneList.ProtoReflect.Descriptor instead.
 func (*AgentPaneList) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{49}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AgentPaneList) GetPanes() []*AgentPane {
@@ -2769,7 +2879,7 @@ type AgentPane struct {
 
 func (x *AgentPane) Reset() {
 	*x = AgentPane{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[50]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2781,7 +2891,7 @@ func (x *AgentPane) String() string {
 func (*AgentPane) ProtoMessage() {}
 
 func (x *AgentPane) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[50]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2794,7 +2904,7 @@ func (x *AgentPane) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentPane.ProtoReflect.Descriptor instead.
 func (*AgentPane) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{50}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *AgentPane) GetPaneId() string {
@@ -2834,7 +2944,7 @@ type DiffReviewsRequest struct {
 
 func (x *DiffReviewsRequest) Reset() {
 	*x = DiffReviewsRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[51]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2846,7 +2956,7 @@ func (x *DiffReviewsRequest) String() string {
 func (*DiffReviewsRequest) ProtoMessage() {}
 
 func (x *DiffReviewsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[51]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2859,7 +2969,7 @@ func (x *DiffReviewsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffReviewsRequest.ProtoReflect.Descriptor instead.
 func (*DiffReviewsRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{51}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *DiffReviewsRequest) GetSessionId() string {
@@ -2878,7 +2988,7 @@ type DiffReviewsResponse struct {
 
 func (x *DiffReviewsResponse) Reset() {
 	*x = DiffReviewsResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[52]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2890,7 +3000,7 @@ func (x *DiffReviewsResponse) String() string {
 func (*DiffReviewsResponse) ProtoMessage() {}
 
 func (x *DiffReviewsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[52]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2903,7 +3013,7 @@ func (x *DiffReviewsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffReviewsResponse.ProtoReflect.Descriptor instead.
 func (*DiffReviewsResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{52}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *DiffReviewsResponse) GetReviews() []*DiffReview {
@@ -2929,7 +3039,7 @@ type DiffReview struct {
 
 func (x *DiffReview) Reset() {
 	*x = DiffReview{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[53]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2941,7 +3051,7 @@ func (x *DiffReview) String() string {
 func (*DiffReview) ProtoMessage() {}
 
 func (x *DiffReview) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[53]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2954,7 +3064,7 @@ func (x *DiffReview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffReview.ProtoReflect.Descriptor instead.
 func (*DiffReview) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{53}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *DiffReview) GetId() string {
@@ -3032,7 +3142,7 @@ type DiffReviewComment struct {
 
 func (x *DiffReviewComment) Reset() {
 	*x = DiffReviewComment{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[54]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3044,7 +3154,7 @@ func (x *DiffReviewComment) String() string {
 func (*DiffReviewComment) ProtoMessage() {}
 
 func (x *DiffReviewComment) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[54]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3057,7 +3167,7 @@ func (x *DiffReviewComment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffReviewComment.ProtoReflect.Descriptor instead.
 func (*DiffReviewComment) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{54}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *DiffReviewComment) GetId() string {
@@ -3146,7 +3256,7 @@ type DismissDiffCommentRequest struct {
 
 func (x *DismissDiffCommentRequest) Reset() {
 	*x = DismissDiffCommentRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[55]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3158,7 +3268,7 @@ func (x *DismissDiffCommentRequest) String() string {
 func (*DismissDiffCommentRequest) ProtoMessage() {}
 
 func (x *DismissDiffCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[55]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3171,7 +3281,7 @@ func (x *DismissDiffCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissDiffCommentRequest.ProtoReflect.Descriptor instead.
 func (*DismissDiffCommentRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{55}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *DismissDiffCommentRequest) GetCommentId() string {
@@ -3189,7 +3299,7 @@ type DismissDiffCommentResponse struct {
 
 func (x *DismissDiffCommentResponse) Reset() {
 	*x = DismissDiffCommentResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[56]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3201,7 +3311,7 @@ func (x *DismissDiffCommentResponse) String() string {
 func (*DismissDiffCommentResponse) ProtoMessage() {}
 
 func (x *DismissDiffCommentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[56]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3214,7 +3324,7 @@ func (x *DismissDiffCommentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissDiffCommentResponse.ProtoReflect.Descriptor instead.
 func (*DismissDiffCommentResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{56}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{58}
 }
 
 type DismissDiffReviewRequest struct {
@@ -3226,7 +3336,7 @@ type DismissDiffReviewRequest struct {
 
 func (x *DismissDiffReviewRequest) Reset() {
 	*x = DismissDiffReviewRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[57]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3238,7 +3348,7 @@ func (x *DismissDiffReviewRequest) String() string {
 func (*DismissDiffReviewRequest) ProtoMessage() {}
 
 func (x *DismissDiffReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[57]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3251,7 +3361,7 @@ func (x *DismissDiffReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissDiffReviewRequest.ProtoReflect.Descriptor instead.
 func (*DismissDiffReviewRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{57}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *DismissDiffReviewRequest) GetReviewId() string {
@@ -3269,7 +3379,7 @@ type DismissDiffReviewResponse struct {
 
 func (x *DismissDiffReviewResponse) Reset() {
 	*x = DismissDiffReviewResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[58]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3281,7 +3391,7 @@ func (x *DismissDiffReviewResponse) String() string {
 func (*DismissDiffReviewResponse) ProtoMessage() {}
 
 func (x *DismissDiffReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[58]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3294,7 +3404,7 @@ func (x *DismissDiffReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissDiffReviewResponse.ProtoReflect.Descriptor instead.
 func (*DismissDiffReviewResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{58}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{60}
 }
 
 type GitStatusesRequest struct {
@@ -3306,7 +3416,7 @@ type GitStatusesRequest struct {
 
 func (x *GitStatusesRequest) Reset() {
 	*x = GitStatusesRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[59]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3318,7 +3428,7 @@ func (x *GitStatusesRequest) String() string {
 func (*GitStatusesRequest) ProtoMessage() {}
 
 func (x *GitStatusesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[59]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3331,7 +3441,7 @@ func (x *GitStatusesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitStatusesRequest.ProtoReflect.Descriptor instead.
 func (*GitStatusesRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{59}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GitStatusesRequest) GetSessionIds() []string {
@@ -3351,7 +3461,7 @@ type GitStatusesResponse struct {
 
 func (x *GitStatusesResponse) Reset() {
 	*x = GitStatusesResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[60]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3363,7 +3473,7 @@ func (x *GitStatusesResponse) String() string {
 func (*GitStatusesResponse) ProtoMessage() {}
 
 func (x *GitStatusesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[60]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3376,7 +3486,7 @@ func (x *GitStatusesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitStatusesResponse.ProtoReflect.Descriptor instead.
 func (*GitStatusesResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{60}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *GitStatusesResponse) GetStatuses() map[string]*GitStatus {
@@ -3408,7 +3518,7 @@ type GitStatus struct {
 
 func (x *GitStatus) Reset() {
 	*x = GitStatus{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[61]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3420,7 +3530,7 @@ func (x *GitStatus) String() string {
 func (*GitStatus) ProtoMessage() {}
 
 func (x *GitStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[61]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3433,7 +3543,7 @@ func (x *GitStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitStatus.ProtoReflect.Descriptor instead.
 func (*GitStatus) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{61}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *GitStatus) GetPath() string {
@@ -3533,7 +3643,7 @@ type PaneStatus struct {
 
 func (x *PaneStatus) Reset() {
 	*x = PaneStatus{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[62]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3545,7 +3655,7 @@ func (x *PaneStatus) String() string {
 func (*PaneStatus) ProtoMessage() {}
 
 func (x *PaneStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[62]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3558,7 +3668,7 @@ func (x *PaneStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaneStatus.ProtoReflect.Descriptor instead.
 func (*PaneStatus) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{62}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *PaneStatus) GetPaneId() string {
@@ -3610,7 +3720,7 @@ type WindowStatus struct {
 
 func (x *WindowStatus) Reset() {
 	*x = WindowStatus{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[63]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3622,7 +3732,7 @@ func (x *WindowStatus) String() string {
 func (*WindowStatus) ProtoMessage() {}
 
 func (x *WindowStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[63]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3635,7 +3745,7 @@ func (x *WindowStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WindowStatus.ProtoReflect.Descriptor instead.
 func (*WindowStatus) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{63}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *WindowStatus) GetWindowIndex() string {
@@ -3697,7 +3807,7 @@ type TerminalStatus struct {
 
 func (x *TerminalStatus) Reset() {
 	*x = TerminalStatus{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[64]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3709,7 +3819,7 @@ func (x *TerminalStatus) String() string {
 func (*TerminalStatus) ProtoMessage() {}
 
 func (x *TerminalStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[64]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3722,7 +3832,7 @@ func (x *TerminalStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalStatus.ProtoReflect.Descriptor instead.
 func (*TerminalStatus) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{64}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *TerminalStatus) GetSessionPresent() bool {
@@ -3806,7 +3916,7 @@ type LaunchErrorDetail struct {
 
 func (x *LaunchErrorDetail) Reset() {
 	*x = LaunchErrorDetail{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[65]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3818,7 +3928,7 @@ func (x *LaunchErrorDetail) String() string {
 func (*LaunchErrorDetail) ProtoMessage() {}
 
 func (x *LaunchErrorDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[65]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3831,7 +3941,7 @@ func (x *LaunchErrorDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchErrorDetail.ProtoReflect.Descriptor instead.
 func (*LaunchErrorDetail) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{65}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *LaunchErrorDetail) GetName() string {
@@ -3903,7 +4013,7 @@ type CreateSessionErrorDetail struct {
 
 func (x *CreateSessionErrorDetail) Reset() {
 	*x = CreateSessionErrorDetail{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[66]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3915,7 +4025,7 @@ func (x *CreateSessionErrorDetail) String() string {
 func (*CreateSessionErrorDetail) ProtoMessage() {}
 
 func (x *CreateSessionErrorDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[66]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3928,7 +4038,7 @@ func (x *CreateSessionErrorDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSessionErrorDetail.ProtoReflect.Descriptor instead.
 func (*CreateSessionErrorDetail) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{66}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *CreateSessionErrorDetail) GetOperation() string {
@@ -3969,7 +4079,7 @@ type InvalidTagDetail struct {
 
 func (x *InvalidTagDetail) Reset() {
 	*x = InvalidTagDetail{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[67]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3981,7 +4091,7 @@ func (x *InvalidTagDetail) String() string {
 func (*InvalidTagDetail) ProtoMessage() {}
 
 func (x *InvalidTagDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[67]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3994,7 +4104,7 @@ func (x *InvalidTagDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvalidTagDetail.ProtoReflect.Descriptor instead.
 func (*InvalidTagDetail) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{67}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{69}
 }
 
 type ChangedFile struct {
@@ -4012,7 +4122,7 @@ type ChangedFile struct {
 
 func (x *ChangedFile) Reset() {
 	*x = ChangedFile{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[68]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4024,7 +4134,7 @@ func (x *ChangedFile) String() string {
 func (*ChangedFile) ProtoMessage() {}
 
 func (x *ChangedFile) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[68]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4037,7 +4147,7 @@ func (x *ChangedFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangedFile.ProtoReflect.Descriptor instead.
 func (*ChangedFile) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{68}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ChangedFile) GetPath() string {
@@ -4100,7 +4210,7 @@ type DiffTarget struct {
 
 func (x *DiffTarget) Reset() {
 	*x = DiffTarget{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[69]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4112,7 +4222,7 @@ func (x *DiffTarget) String() string {
 func (*DiffTarget) ProtoMessage() {}
 
 func (x *DiffTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[69]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4125,7 +4235,7 @@ func (x *DiffTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffTarget.ProtoReflect.Descriptor instead.
 func (*DiffTarget) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{69}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *DiffTarget) GetBase() string {
@@ -4159,7 +4269,7 @@ type ChangesRequest struct {
 
 func (x *ChangesRequest) Reset() {
 	*x = ChangesRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[70]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4171,7 +4281,7 @@ func (x *ChangesRequest) String() string {
 func (*ChangesRequest) ProtoMessage() {}
 
 func (x *ChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[70]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4184,7 +4294,7 @@ func (x *ChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangesRequest.ProtoReflect.Descriptor instead.
 func (*ChangesRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{70}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ChangesRequest) GetId() string {
@@ -4213,7 +4323,7 @@ type CommitInfo struct {
 
 func (x *CommitInfo) Reset() {
 	*x = CommitInfo{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[71]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4225,7 +4335,7 @@ func (x *CommitInfo) String() string {
 func (*CommitInfo) ProtoMessage() {}
 
 func (x *CommitInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[71]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4238,7 +4348,7 @@ func (x *CommitInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitInfo.ProtoReflect.Descriptor instead.
 func (*CommitInfo) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{71}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *CommitInfo) GetId() string {
@@ -4286,7 +4396,7 @@ type ChangesResponse struct {
 
 func (x *ChangesResponse) Reset() {
 	*x = ChangesResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[72]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4298,7 +4408,7 @@ func (x *ChangesResponse) String() string {
 func (*ChangesResponse) ProtoMessage() {}
 
 func (x *ChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[72]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4311,7 +4421,7 @@ func (x *ChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangesResponse.ProtoReflect.Descriptor instead.
 func (*ChangesResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{72}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ChangesResponse) GetResolved() bool {
@@ -4389,7 +4499,7 @@ type FileDiff struct {
 
 func (x *FileDiff) Reset() {
 	*x = FileDiff{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[73]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4401,7 +4511,7 @@ func (x *FileDiff) String() string {
 func (*FileDiff) ProtoMessage() {}
 
 func (x *FileDiff) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[73]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4414,7 +4524,7 @@ func (x *FileDiff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileDiff.ProtoReflect.Descriptor instead.
 func (*FileDiff) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{73}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *FileDiff) GetPath() string {
@@ -4456,7 +4566,7 @@ type FileDiffsRequest struct {
 
 func (x *FileDiffsRequest) Reset() {
 	*x = FileDiffsRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[74]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4468,7 +4578,7 @@ func (x *FileDiffsRequest) String() string {
 func (*FileDiffsRequest) ProtoMessage() {}
 
 func (x *FileDiffsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[74]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4481,7 +4591,7 @@ func (x *FileDiffsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileDiffsRequest.ProtoReflect.Descriptor instead.
 func (*FileDiffsRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{74}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *FileDiffsRequest) GetId() string {
@@ -4514,7 +4624,7 @@ type FileDiffsResponse struct {
 
 func (x *FileDiffsResponse) Reset() {
 	*x = FileDiffsResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[75]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4526,7 +4636,7 @@ func (x *FileDiffsResponse) String() string {
 func (*FileDiffsResponse) ProtoMessage() {}
 
 func (x *FileDiffsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[75]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4539,7 +4649,7 @@ func (x *FileDiffsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileDiffsResponse.ProtoReflect.Descriptor instead.
 func (*FileDiffsResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{75}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *FileDiffsResponse) GetDiffs() []*FileDiff {
@@ -4560,7 +4670,7 @@ type FileContextRequest struct {
 
 func (x *FileContextRequest) Reset() {
 	*x = FileContextRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[76]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4572,7 +4682,7 @@ func (x *FileContextRequest) String() string {
 func (*FileContextRequest) ProtoMessage() {}
 
 func (x *FileContextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[76]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4585,7 +4695,7 @@ func (x *FileContextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileContextRequest.ProtoReflect.Descriptor instead.
 func (*FileContextRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{76}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *FileContextRequest) GetId() string {
@@ -4618,7 +4728,7 @@ type FileContextResponse struct {
 
 func (x *FileContextResponse) Reset() {
 	*x = FileContextResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[77]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4630,7 +4740,7 @@ func (x *FileContextResponse) String() string {
 func (*FileContextResponse) ProtoMessage() {}
 
 func (x *FileContextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[77]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4643,7 +4753,7 @@ func (x *FileContextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileContextResponse.ProtoReflect.Descriptor instead.
 func (*FileContextResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{77}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *FileContextResponse) GetDiff() *FileDiff {
@@ -4664,7 +4774,7 @@ type FileImageRequest struct {
 
 func (x *FileImageRequest) Reset() {
 	*x = FileImageRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[78]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4676,7 +4786,7 @@ func (x *FileImageRequest) String() string {
 func (*FileImageRequest) ProtoMessage() {}
 
 func (x *FileImageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[78]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4689,7 +4799,7 @@ func (x *FileImageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileImageRequest.ProtoReflect.Descriptor instead.
 func (*FileImageRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{78}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *FileImageRequest) GetId() string {
@@ -4723,7 +4833,7 @@ type ImageVersion struct {
 
 func (x *ImageVersion) Reset() {
 	*x = ImageVersion{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[79]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4735,7 +4845,7 @@ func (x *ImageVersion) String() string {
 func (*ImageVersion) ProtoMessage() {}
 
 func (x *ImageVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[79]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4748,7 +4858,7 @@ func (x *ImageVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImageVersion.ProtoReflect.Descriptor instead.
 func (*ImageVersion) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{79}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *ImageVersion) GetMime() string {
@@ -4778,7 +4888,7 @@ type FileImageResponse struct {
 
 func (x *FileImageResponse) Reset() {
 	*x = FileImageResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[80]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4790,7 +4900,7 @@ func (x *FileImageResponse) String() string {
 func (*FileImageResponse) ProtoMessage() {}
 
 func (x *FileImageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[80]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4803,7 +4913,7 @@ func (x *FileImageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileImageResponse.ProtoReflect.Descriptor instead.
 func (*FileImageResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{80}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *FileImageResponse) GetPath() string {
@@ -4850,7 +4960,7 @@ type BranchesRequest struct {
 
 func (x *BranchesRequest) Reset() {
 	*x = BranchesRequest{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[81]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4862,7 +4972,7 @@ func (x *BranchesRequest) String() string {
 func (*BranchesRequest) ProtoMessage() {}
 
 func (x *BranchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[81]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4875,7 +4985,7 @@ func (x *BranchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BranchesRequest.ProtoReflect.Descriptor instead.
 func (*BranchesRequest) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{81}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *BranchesRequest) GetId() string {
@@ -4894,7 +5004,7 @@ type BranchesResponse struct {
 
 func (x *BranchesResponse) Reset() {
 	*x = BranchesResponse{}
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[82]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4906,7 +5016,7 @@ func (x *BranchesResponse) String() string {
 func (*BranchesResponse) ProtoMessage() {}
 
 func (x *BranchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[82]
+	mi := &file_hive_daemon_v1_daemon_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4919,7 +5029,7 @@ func (x *BranchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BranchesResponse.ProtoReflect.Descriptor instead.
 func (*BranchesResponse) Descriptor() ([]byte, []int) {
-	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{82}
+	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *BranchesResponse) GetRefs() []string {
@@ -4975,7 +5085,13 @@ const file_hive_daemon_v1_daemon_proto_rawDesc = "" +
 	"\fStopResponse\"%\n" +
 	"\rReloadRequest\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\"\x10\n" +
-	"\x0eReloadResponse\"\xb4\x03\n" +
+	"\x0eReloadResponse\"&\n" +
+	"\fWatchRequest\x12\x16\n" +
+	"\x06topics\x18\x01 \x03(\tR\x06topics\"Q\n" +
+	"\rWatchResponse\x12\x14\n" +
+	"\x05topic\x18\x01 \x01(\tR\x05topic\x12\x10\n" +
+	"\x03seq\x18\x02 \x01(\x03R\x03seq\x12\x18\n" +
+	"\apayload\x18\x03 \x01(\fR\apayload\"\xb4\x03\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -5297,12 +5413,13 @@ const file_hive_daemon_v1_daemon_proto_rawDesc = "" +
 	"\x0fBranchesRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"&\n" +
 	"\x10BranchesResponse\x12\x12\n" +
-	"\x04refs\x18\x01 \x03(\tR\x04refs2\xaa\x02\n" +
+	"\x04refs\x18\x01 \x03(\tR\x04refs2\xf2\x02\n" +
 	"\rDaemonService\x12D\n" +
 	"\x05Hello\x12\x1c.hive.daemon.v1.HelloRequest\x1a\x1d.hive.daemon.v1.HelloResponse\x12G\n" +
 	"\x06Health\x12\x1d.hive.daemon.v1.HealthRequest\x1a\x1e.hive.daemon.v1.HealthResponse\x12A\n" +
 	"\x04Stop\x12\x1b.hive.daemon.v1.StopRequest\x1a\x1c.hive.daemon.v1.StopResponse\x12G\n" +
-	"\x06Reload\x12\x1d.hive.daemon.v1.ReloadRequest\x1a\x1e.hive.daemon.v1.ReloadResponse2\xf7\x10\n" +
+	"\x06Reload\x12\x1d.hive.daemon.v1.ReloadRequest\x1a\x1e.hive.daemon.v1.ReloadResponse\x12F\n" +
+	"\x05Watch\x12\x1c.hive.daemon.v1.WatchRequest\x1a\x1d.hive.daemon.v1.WatchResponse0\x012\xf7\x10\n" +
 	"\x0eSessionService\x12A\n" +
 	"\x04List\x12\x1b.hive.daemon.v1.ListRequest\x1a\x1c.hive.daemon.v1.ListResponse\x12>\n" +
 	"\x03Get\x12\x1a.hive.daemon.v1.GetRequest\x1a\x1b.hive.daemon.v1.GetResponse\x12I\n" +
@@ -5345,7 +5462,7 @@ func file_hive_daemon_v1_daemon_proto_rawDescGZIP() []byte {
 	return file_hive_daemon_v1_daemon_proto_rawDescData
 }
 
-var file_hive_daemon_v1_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 88)
+var file_hive_daemon_v1_daemon_proto_msgTypes = make([]protoimpl.MessageInfo, 90)
 var file_hive_daemon_v1_daemon_proto_goTypes = []any{
 	(*HelloRequest)(nil),               // 0: hive.daemon.v1.HelloRequest
 	(*HelloResponse)(nil),              // 1: hive.daemon.v1.HelloResponse
@@ -5357,192 +5474,196 @@ var file_hive_daemon_v1_daemon_proto_goTypes = []any{
 	(*StopResponse)(nil),               // 7: hive.daemon.v1.StopResponse
 	(*ReloadRequest)(nil),              // 8: hive.daemon.v1.ReloadRequest
 	(*ReloadResponse)(nil),             // 9: hive.daemon.v1.ReloadResponse
-	(*Session)(nil),                    // 10: hive.daemon.v1.Session
-	(*ListRequest)(nil),                // 11: hive.daemon.v1.ListRequest
-	(*ListResponse)(nil),               // 12: hive.daemon.v1.ListResponse
-	(*GetRequest)(nil),                 // 13: hive.daemon.v1.GetRequest
-	(*GetResponse)(nil),                // 14: hive.daemon.v1.GetResponse
-	(*CreateRequest)(nil),              // 15: hive.daemon.v1.CreateRequest
-	(*CreateResponse)(nil),             // 16: hive.daemon.v1.CreateResponse
-	(*CreateFromRequestRequest)(nil),   // 17: hive.daemon.v1.CreateFromRequestRequest
-	(*CreateFromRequestResponse)(nil),  // 18: hive.daemon.v1.CreateFromRequestResponse
-	(*PaneSpec)(nil),                   // 19: hive.daemon.v1.PaneSpec
-	(*WindowSpec)(nil),                 // 20: hive.daemon.v1.WindowSpec
-	(*CreateWithWindowsRequest)(nil),   // 21: hive.daemon.v1.CreateWithWindowsRequest
-	(*CreateWithWindowsResponse)(nil),  // 22: hive.daemon.v1.CreateWithWindowsResponse
-	(*RenameRequest)(nil),              // 23: hive.daemon.v1.RenameRequest
-	(*RenameResponse)(nil),             // 24: hive.daemon.v1.RenameResponse
-	(*SetGroupRequest)(nil),            // 25: hive.daemon.v1.SetGroupRequest
-	(*SetGroupResponse)(nil),           // 26: hive.daemon.v1.SetGroupResponse
-	(*SetTagsRequest)(nil),             // 27: hive.daemon.v1.SetTagsRequest
-	(*SetTagsResponse)(nil),            // 28: hive.daemon.v1.SetTagsResponse
-	(*EditTagsRequest)(nil),            // 29: hive.daemon.v1.EditTagsRequest
-	(*EditTagsResponse)(nil),           // 30: hive.daemon.v1.EditTagsResponse
-	(*DeleteRequest)(nil),              // 31: hive.daemon.v1.DeleteRequest
-	(*DeleteResponse)(nil),             // 32: hive.daemon.v1.DeleteResponse
-	(*RecycleRequest)(nil),             // 33: hive.daemon.v1.RecycleRequest
-	(*RecycleResponse)(nil),            // 34: hive.daemon.v1.RecycleResponse
-	(*PruneRequest)(nil),               // 35: hive.daemon.v1.PruneRequest
-	(*PruneResponse)(nil),              // 36: hive.daemon.v1.PruneResponse
-	(*RiskRequest)(nil),                // 37: hive.daemon.v1.RiskRequest
-	(*RiskResponse)(nil),               // 38: hive.daemon.v1.RiskResponse
-	(*LaunchOptionsRequest)(nil),       // 39: hive.daemon.v1.LaunchOptionsRequest
-	(*LaunchRepository)(nil),           // 40: hive.daemon.v1.LaunchRepository
-	(*LaunchOptionsResponse)(nil),      // 41: hive.daemon.v1.LaunchOptionsResponse
-	(*RootRepoTarget)(nil),             // 42: hive.daemon.v1.RootRepoTarget
-	(*StatusesRequest)(nil),            // 43: hive.daemon.v1.StatusesRequest
-	(*StatusesResponse)(nil),           // 44: hive.daemon.v1.StatusesResponse
-	(*StartTmuxRequest)(nil),           // 45: hive.daemon.v1.StartTmuxRequest
-	(*StartTmuxResponse)(nil),          // 46: hive.daemon.v1.StartTmuxResponse
-	(*AgentPanesRequest)(nil),          // 47: hive.daemon.v1.AgentPanesRequest
-	(*AgentPanesResponse)(nil),         // 48: hive.daemon.v1.AgentPanesResponse
-	(*AgentPaneList)(nil),              // 49: hive.daemon.v1.AgentPaneList
-	(*AgentPane)(nil),                  // 50: hive.daemon.v1.AgentPane
-	(*DiffReviewsRequest)(nil),         // 51: hive.daemon.v1.DiffReviewsRequest
-	(*DiffReviewsResponse)(nil),        // 52: hive.daemon.v1.DiffReviewsResponse
-	(*DiffReview)(nil),                 // 53: hive.daemon.v1.DiffReview
-	(*DiffReviewComment)(nil),          // 54: hive.daemon.v1.DiffReviewComment
-	(*DismissDiffCommentRequest)(nil),  // 55: hive.daemon.v1.DismissDiffCommentRequest
-	(*DismissDiffCommentResponse)(nil), // 56: hive.daemon.v1.DismissDiffCommentResponse
-	(*DismissDiffReviewRequest)(nil),   // 57: hive.daemon.v1.DismissDiffReviewRequest
-	(*DismissDiffReviewResponse)(nil),  // 58: hive.daemon.v1.DismissDiffReviewResponse
-	(*GitStatusesRequest)(nil),         // 59: hive.daemon.v1.GitStatusesRequest
-	(*GitStatusesResponse)(nil),        // 60: hive.daemon.v1.GitStatusesResponse
-	(*GitStatus)(nil),                  // 61: hive.daemon.v1.GitStatus
-	(*PaneStatus)(nil),                 // 62: hive.daemon.v1.PaneStatus
-	(*WindowStatus)(nil),               // 63: hive.daemon.v1.WindowStatus
-	(*TerminalStatus)(nil),             // 64: hive.daemon.v1.TerminalStatus
-	(*LaunchErrorDetail)(nil),          // 65: hive.daemon.v1.LaunchErrorDetail
-	(*CreateSessionErrorDetail)(nil),   // 66: hive.daemon.v1.CreateSessionErrorDetail
-	(*InvalidTagDetail)(nil),           // 67: hive.daemon.v1.InvalidTagDetail
-	(*ChangedFile)(nil),                // 68: hive.daemon.v1.ChangedFile
-	(*DiffTarget)(nil),                 // 69: hive.daemon.v1.DiffTarget
-	(*ChangesRequest)(nil),             // 70: hive.daemon.v1.ChangesRequest
-	(*CommitInfo)(nil),                 // 71: hive.daemon.v1.CommitInfo
-	(*ChangesResponse)(nil),            // 72: hive.daemon.v1.ChangesResponse
-	(*FileDiff)(nil),                   // 73: hive.daemon.v1.FileDiff
-	(*FileDiffsRequest)(nil),           // 74: hive.daemon.v1.FileDiffsRequest
-	(*FileDiffsResponse)(nil),          // 75: hive.daemon.v1.FileDiffsResponse
-	(*FileContextRequest)(nil),         // 76: hive.daemon.v1.FileContextRequest
-	(*FileContextResponse)(nil),        // 77: hive.daemon.v1.FileContextResponse
-	(*FileImageRequest)(nil),           // 78: hive.daemon.v1.FileImageRequest
-	(*ImageVersion)(nil),               // 79: hive.daemon.v1.ImageVersion
-	(*FileImageResponse)(nil),          // 80: hive.daemon.v1.FileImageResponse
-	(*BranchesRequest)(nil),            // 81: hive.daemon.v1.BranchesRequest
-	(*BranchesResponse)(nil),           // 82: hive.daemon.v1.BranchesResponse
-	nil,                                // 83: hive.daemon.v1.HealthResponse.SessionsByStateEntry
-	nil,                                // 84: hive.daemon.v1.Session.MetadataEntry
-	nil,                                // 85: hive.daemon.v1.StatusesResponse.StatusesEntry
-	nil,                                // 86: hive.daemon.v1.AgentPanesResponse.SessionsEntry
-	nil,                                // 87: hive.daemon.v1.GitStatusesResponse.StatusesEntry
-	(*timestamppb.Timestamp)(nil),      // 88: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),        // 89: google.protobuf.Duration
+	(*WatchRequest)(nil),               // 10: hive.daemon.v1.WatchRequest
+	(*WatchResponse)(nil),              // 11: hive.daemon.v1.WatchResponse
+	(*Session)(nil),                    // 12: hive.daemon.v1.Session
+	(*ListRequest)(nil),                // 13: hive.daemon.v1.ListRequest
+	(*ListResponse)(nil),               // 14: hive.daemon.v1.ListResponse
+	(*GetRequest)(nil),                 // 15: hive.daemon.v1.GetRequest
+	(*GetResponse)(nil),                // 16: hive.daemon.v1.GetResponse
+	(*CreateRequest)(nil),              // 17: hive.daemon.v1.CreateRequest
+	(*CreateResponse)(nil),             // 18: hive.daemon.v1.CreateResponse
+	(*CreateFromRequestRequest)(nil),   // 19: hive.daemon.v1.CreateFromRequestRequest
+	(*CreateFromRequestResponse)(nil),  // 20: hive.daemon.v1.CreateFromRequestResponse
+	(*PaneSpec)(nil),                   // 21: hive.daemon.v1.PaneSpec
+	(*WindowSpec)(nil),                 // 22: hive.daemon.v1.WindowSpec
+	(*CreateWithWindowsRequest)(nil),   // 23: hive.daemon.v1.CreateWithWindowsRequest
+	(*CreateWithWindowsResponse)(nil),  // 24: hive.daemon.v1.CreateWithWindowsResponse
+	(*RenameRequest)(nil),              // 25: hive.daemon.v1.RenameRequest
+	(*RenameResponse)(nil),             // 26: hive.daemon.v1.RenameResponse
+	(*SetGroupRequest)(nil),            // 27: hive.daemon.v1.SetGroupRequest
+	(*SetGroupResponse)(nil),           // 28: hive.daemon.v1.SetGroupResponse
+	(*SetTagsRequest)(nil),             // 29: hive.daemon.v1.SetTagsRequest
+	(*SetTagsResponse)(nil),            // 30: hive.daemon.v1.SetTagsResponse
+	(*EditTagsRequest)(nil),            // 31: hive.daemon.v1.EditTagsRequest
+	(*EditTagsResponse)(nil),           // 32: hive.daemon.v1.EditTagsResponse
+	(*DeleteRequest)(nil),              // 33: hive.daemon.v1.DeleteRequest
+	(*DeleteResponse)(nil),             // 34: hive.daemon.v1.DeleteResponse
+	(*RecycleRequest)(nil),             // 35: hive.daemon.v1.RecycleRequest
+	(*RecycleResponse)(nil),            // 36: hive.daemon.v1.RecycleResponse
+	(*PruneRequest)(nil),               // 37: hive.daemon.v1.PruneRequest
+	(*PruneResponse)(nil),              // 38: hive.daemon.v1.PruneResponse
+	(*RiskRequest)(nil),                // 39: hive.daemon.v1.RiskRequest
+	(*RiskResponse)(nil),               // 40: hive.daemon.v1.RiskResponse
+	(*LaunchOptionsRequest)(nil),       // 41: hive.daemon.v1.LaunchOptionsRequest
+	(*LaunchRepository)(nil),           // 42: hive.daemon.v1.LaunchRepository
+	(*LaunchOptionsResponse)(nil),      // 43: hive.daemon.v1.LaunchOptionsResponse
+	(*RootRepoTarget)(nil),             // 44: hive.daemon.v1.RootRepoTarget
+	(*StatusesRequest)(nil),            // 45: hive.daemon.v1.StatusesRequest
+	(*StatusesResponse)(nil),           // 46: hive.daemon.v1.StatusesResponse
+	(*StartTmuxRequest)(nil),           // 47: hive.daemon.v1.StartTmuxRequest
+	(*StartTmuxResponse)(nil),          // 48: hive.daemon.v1.StartTmuxResponse
+	(*AgentPanesRequest)(nil),          // 49: hive.daemon.v1.AgentPanesRequest
+	(*AgentPanesResponse)(nil),         // 50: hive.daemon.v1.AgentPanesResponse
+	(*AgentPaneList)(nil),              // 51: hive.daemon.v1.AgentPaneList
+	(*AgentPane)(nil),                  // 52: hive.daemon.v1.AgentPane
+	(*DiffReviewsRequest)(nil),         // 53: hive.daemon.v1.DiffReviewsRequest
+	(*DiffReviewsResponse)(nil),        // 54: hive.daemon.v1.DiffReviewsResponse
+	(*DiffReview)(nil),                 // 55: hive.daemon.v1.DiffReview
+	(*DiffReviewComment)(nil),          // 56: hive.daemon.v1.DiffReviewComment
+	(*DismissDiffCommentRequest)(nil),  // 57: hive.daemon.v1.DismissDiffCommentRequest
+	(*DismissDiffCommentResponse)(nil), // 58: hive.daemon.v1.DismissDiffCommentResponse
+	(*DismissDiffReviewRequest)(nil),   // 59: hive.daemon.v1.DismissDiffReviewRequest
+	(*DismissDiffReviewResponse)(nil),  // 60: hive.daemon.v1.DismissDiffReviewResponse
+	(*GitStatusesRequest)(nil),         // 61: hive.daemon.v1.GitStatusesRequest
+	(*GitStatusesResponse)(nil),        // 62: hive.daemon.v1.GitStatusesResponse
+	(*GitStatus)(nil),                  // 63: hive.daemon.v1.GitStatus
+	(*PaneStatus)(nil),                 // 64: hive.daemon.v1.PaneStatus
+	(*WindowStatus)(nil),               // 65: hive.daemon.v1.WindowStatus
+	(*TerminalStatus)(nil),             // 66: hive.daemon.v1.TerminalStatus
+	(*LaunchErrorDetail)(nil),          // 67: hive.daemon.v1.LaunchErrorDetail
+	(*CreateSessionErrorDetail)(nil),   // 68: hive.daemon.v1.CreateSessionErrorDetail
+	(*InvalidTagDetail)(nil),           // 69: hive.daemon.v1.InvalidTagDetail
+	(*ChangedFile)(nil),                // 70: hive.daemon.v1.ChangedFile
+	(*DiffTarget)(nil),                 // 71: hive.daemon.v1.DiffTarget
+	(*ChangesRequest)(nil),             // 72: hive.daemon.v1.ChangesRequest
+	(*CommitInfo)(nil),                 // 73: hive.daemon.v1.CommitInfo
+	(*ChangesResponse)(nil),            // 74: hive.daemon.v1.ChangesResponse
+	(*FileDiff)(nil),                   // 75: hive.daemon.v1.FileDiff
+	(*FileDiffsRequest)(nil),           // 76: hive.daemon.v1.FileDiffsRequest
+	(*FileDiffsResponse)(nil),          // 77: hive.daemon.v1.FileDiffsResponse
+	(*FileContextRequest)(nil),         // 78: hive.daemon.v1.FileContextRequest
+	(*FileContextResponse)(nil),        // 79: hive.daemon.v1.FileContextResponse
+	(*FileImageRequest)(nil),           // 80: hive.daemon.v1.FileImageRequest
+	(*ImageVersion)(nil),               // 81: hive.daemon.v1.ImageVersion
+	(*FileImageResponse)(nil),          // 82: hive.daemon.v1.FileImageResponse
+	(*BranchesRequest)(nil),            // 83: hive.daemon.v1.BranchesRequest
+	(*BranchesResponse)(nil),           // 84: hive.daemon.v1.BranchesResponse
+	nil,                                // 85: hive.daemon.v1.HealthResponse.SessionsByStateEntry
+	nil,                                // 86: hive.daemon.v1.Session.MetadataEntry
+	nil,                                // 87: hive.daemon.v1.StatusesResponse.StatusesEntry
+	nil,                                // 88: hive.daemon.v1.AgentPanesResponse.SessionsEntry
+	nil,                                // 89: hive.daemon.v1.GitStatusesResponse.StatusesEntry
+	(*timestamppb.Timestamp)(nil),      // 90: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),        // 91: google.protobuf.Duration
 }
 var file_hive_daemon_v1_daemon_proto_depIdxs = []int32{
-	88, // 0: hive.daemon.v1.HelloResponse.started_at:type_name -> google.protobuf.Timestamp
+	90, // 0: hive.daemon.v1.HelloResponse.started_at:type_name -> google.protobuf.Timestamp
 	5,  // 1: hive.daemon.v1.HealthResponse.status_loop:type_name -> hive.daemon.v1.StatusLoopHealth
-	83, // 2: hive.daemon.v1.HealthResponse.sessions_by_state:type_name -> hive.daemon.v1.HealthResponse.SessionsByStateEntry
-	89, // 3: hive.daemon.v1.HealthResponse.uptime:type_name -> google.protobuf.Duration
+	85, // 2: hive.daemon.v1.HealthResponse.sessions_by_state:type_name -> hive.daemon.v1.HealthResponse.SessionsByStateEntry
+	91, // 3: hive.daemon.v1.HealthResponse.uptime:type_name -> google.protobuf.Duration
 	4,  // 4: hive.daemon.v1.HealthResponse.agents:type_name -> hive.daemon.v1.AgentCheck
-	88, // 5: hive.daemon.v1.StatusLoopHealth.last_tick:type_name -> google.protobuf.Timestamp
-	84, // 6: hive.daemon.v1.Session.metadata:type_name -> hive.daemon.v1.Session.MetadataEntry
-	88, // 7: hive.daemon.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	88, // 8: hive.daemon.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
-	10, // 9: hive.daemon.v1.ListResponse.sessions:type_name -> hive.daemon.v1.Session
-	10, // 10: hive.daemon.v1.GetResponse.session:type_name -> hive.daemon.v1.Session
-	10, // 11: hive.daemon.v1.CreateResponse.session:type_name -> hive.daemon.v1.Session
-	10, // 12: hive.daemon.v1.CreateFromRequestResponse.session:type_name -> hive.daemon.v1.Session
-	19, // 13: hive.daemon.v1.WindowSpec.panes:type_name -> hive.daemon.v1.PaneSpec
-	20, // 14: hive.daemon.v1.CreateWithWindowsRequest.windows:type_name -> hive.daemon.v1.WindowSpec
-	10, // 15: hive.daemon.v1.CreateWithWindowsResponse.session:type_name -> hive.daemon.v1.Session
-	10, // 16: hive.daemon.v1.SetTagsResponse.session:type_name -> hive.daemon.v1.Session
-	10, // 17: hive.daemon.v1.EditTagsResponse.session:type_name -> hive.daemon.v1.Session
-	40, // 18: hive.daemon.v1.LaunchOptionsResponse.repositories:type_name -> hive.daemon.v1.LaunchRepository
-	42, // 19: hive.daemon.v1.StatusesRequest.roots:type_name -> hive.daemon.v1.RootRepoTarget
-	85, // 20: hive.daemon.v1.StatusesResponse.statuses:type_name -> hive.daemon.v1.StatusesResponse.StatusesEntry
-	86, // 21: hive.daemon.v1.AgentPanesResponse.sessions:type_name -> hive.daemon.v1.AgentPanesResponse.SessionsEntry
-	50, // 22: hive.daemon.v1.AgentPaneList.panes:type_name -> hive.daemon.v1.AgentPane
-	53, // 23: hive.daemon.v1.DiffReviewsResponse.reviews:type_name -> hive.daemon.v1.DiffReview
-	88, // 24: hive.daemon.v1.DiffReview.created_at:type_name -> google.protobuf.Timestamp
-	54, // 25: hive.daemon.v1.DiffReview.comments:type_name -> hive.daemon.v1.DiffReviewComment
-	87, // 26: hive.daemon.v1.GitStatusesResponse.statuses:type_name -> hive.daemon.v1.GitStatusesResponse.StatusesEntry
-	62, // 27: hive.daemon.v1.WindowStatus.panes:type_name -> hive.daemon.v1.PaneStatus
-	63, // 28: hive.daemon.v1.TerminalStatus.windows:type_name -> hive.daemon.v1.WindowStatus
-	69, // 29: hive.daemon.v1.ChangesRequest.target:type_name -> hive.daemon.v1.DiffTarget
-	68, // 30: hive.daemon.v1.ChangesResponse.files:type_name -> hive.daemon.v1.ChangedFile
-	71, // 31: hive.daemon.v1.ChangesResponse.commits:type_name -> hive.daemon.v1.CommitInfo
-	69, // 32: hive.daemon.v1.FileDiffsRequest.target:type_name -> hive.daemon.v1.DiffTarget
-	73, // 33: hive.daemon.v1.FileDiffsResponse.diffs:type_name -> hive.daemon.v1.FileDiff
-	69, // 34: hive.daemon.v1.FileContextRequest.target:type_name -> hive.daemon.v1.DiffTarget
-	73, // 35: hive.daemon.v1.FileContextResponse.diff:type_name -> hive.daemon.v1.FileDiff
-	69, // 36: hive.daemon.v1.FileImageRequest.target:type_name -> hive.daemon.v1.DiffTarget
-	79, // 37: hive.daemon.v1.FileImageResponse.before:type_name -> hive.daemon.v1.ImageVersion
-	79, // 38: hive.daemon.v1.FileImageResponse.after:type_name -> hive.daemon.v1.ImageVersion
-	64, // 39: hive.daemon.v1.StatusesResponse.StatusesEntry.value:type_name -> hive.daemon.v1.TerminalStatus
-	49, // 40: hive.daemon.v1.AgentPanesResponse.SessionsEntry.value:type_name -> hive.daemon.v1.AgentPaneList
-	61, // 41: hive.daemon.v1.GitStatusesResponse.StatusesEntry.value:type_name -> hive.daemon.v1.GitStatus
+	90, // 5: hive.daemon.v1.StatusLoopHealth.last_tick:type_name -> google.protobuf.Timestamp
+	86, // 6: hive.daemon.v1.Session.metadata:type_name -> hive.daemon.v1.Session.MetadataEntry
+	90, // 7: hive.daemon.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	90, // 8: hive.daemon.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
+	12, // 9: hive.daemon.v1.ListResponse.sessions:type_name -> hive.daemon.v1.Session
+	12, // 10: hive.daemon.v1.GetResponse.session:type_name -> hive.daemon.v1.Session
+	12, // 11: hive.daemon.v1.CreateResponse.session:type_name -> hive.daemon.v1.Session
+	12, // 12: hive.daemon.v1.CreateFromRequestResponse.session:type_name -> hive.daemon.v1.Session
+	21, // 13: hive.daemon.v1.WindowSpec.panes:type_name -> hive.daemon.v1.PaneSpec
+	22, // 14: hive.daemon.v1.CreateWithWindowsRequest.windows:type_name -> hive.daemon.v1.WindowSpec
+	12, // 15: hive.daemon.v1.CreateWithWindowsResponse.session:type_name -> hive.daemon.v1.Session
+	12, // 16: hive.daemon.v1.SetTagsResponse.session:type_name -> hive.daemon.v1.Session
+	12, // 17: hive.daemon.v1.EditTagsResponse.session:type_name -> hive.daemon.v1.Session
+	42, // 18: hive.daemon.v1.LaunchOptionsResponse.repositories:type_name -> hive.daemon.v1.LaunchRepository
+	44, // 19: hive.daemon.v1.StatusesRequest.roots:type_name -> hive.daemon.v1.RootRepoTarget
+	87, // 20: hive.daemon.v1.StatusesResponse.statuses:type_name -> hive.daemon.v1.StatusesResponse.StatusesEntry
+	88, // 21: hive.daemon.v1.AgentPanesResponse.sessions:type_name -> hive.daemon.v1.AgentPanesResponse.SessionsEntry
+	52, // 22: hive.daemon.v1.AgentPaneList.panes:type_name -> hive.daemon.v1.AgentPane
+	55, // 23: hive.daemon.v1.DiffReviewsResponse.reviews:type_name -> hive.daemon.v1.DiffReview
+	90, // 24: hive.daemon.v1.DiffReview.created_at:type_name -> google.protobuf.Timestamp
+	56, // 25: hive.daemon.v1.DiffReview.comments:type_name -> hive.daemon.v1.DiffReviewComment
+	89, // 26: hive.daemon.v1.GitStatusesResponse.statuses:type_name -> hive.daemon.v1.GitStatusesResponse.StatusesEntry
+	64, // 27: hive.daemon.v1.WindowStatus.panes:type_name -> hive.daemon.v1.PaneStatus
+	65, // 28: hive.daemon.v1.TerminalStatus.windows:type_name -> hive.daemon.v1.WindowStatus
+	71, // 29: hive.daemon.v1.ChangesRequest.target:type_name -> hive.daemon.v1.DiffTarget
+	70, // 30: hive.daemon.v1.ChangesResponse.files:type_name -> hive.daemon.v1.ChangedFile
+	73, // 31: hive.daemon.v1.ChangesResponse.commits:type_name -> hive.daemon.v1.CommitInfo
+	71, // 32: hive.daemon.v1.FileDiffsRequest.target:type_name -> hive.daemon.v1.DiffTarget
+	75, // 33: hive.daemon.v1.FileDiffsResponse.diffs:type_name -> hive.daemon.v1.FileDiff
+	71, // 34: hive.daemon.v1.FileContextRequest.target:type_name -> hive.daemon.v1.DiffTarget
+	75, // 35: hive.daemon.v1.FileContextResponse.diff:type_name -> hive.daemon.v1.FileDiff
+	71, // 36: hive.daemon.v1.FileImageRequest.target:type_name -> hive.daemon.v1.DiffTarget
+	81, // 37: hive.daemon.v1.FileImageResponse.before:type_name -> hive.daemon.v1.ImageVersion
+	81, // 38: hive.daemon.v1.FileImageResponse.after:type_name -> hive.daemon.v1.ImageVersion
+	66, // 39: hive.daemon.v1.StatusesResponse.StatusesEntry.value:type_name -> hive.daemon.v1.TerminalStatus
+	51, // 40: hive.daemon.v1.AgentPanesResponse.SessionsEntry.value:type_name -> hive.daemon.v1.AgentPaneList
+	63, // 41: hive.daemon.v1.GitStatusesResponse.StatusesEntry.value:type_name -> hive.daemon.v1.GitStatus
 	0,  // 42: hive.daemon.v1.DaemonService.Hello:input_type -> hive.daemon.v1.HelloRequest
 	2,  // 43: hive.daemon.v1.DaemonService.Health:input_type -> hive.daemon.v1.HealthRequest
 	6,  // 44: hive.daemon.v1.DaemonService.Stop:input_type -> hive.daemon.v1.StopRequest
 	8,  // 45: hive.daemon.v1.DaemonService.Reload:input_type -> hive.daemon.v1.ReloadRequest
-	11, // 46: hive.daemon.v1.SessionService.List:input_type -> hive.daemon.v1.ListRequest
-	13, // 47: hive.daemon.v1.SessionService.Get:input_type -> hive.daemon.v1.GetRequest
-	15, // 48: hive.daemon.v1.SessionService.Create:input_type -> hive.daemon.v1.CreateRequest
-	17, // 49: hive.daemon.v1.SessionService.CreateFromRequest:input_type -> hive.daemon.v1.CreateFromRequestRequest
-	21, // 50: hive.daemon.v1.SessionService.CreateWithWindows:input_type -> hive.daemon.v1.CreateWithWindowsRequest
-	23, // 51: hive.daemon.v1.SessionService.Rename:input_type -> hive.daemon.v1.RenameRequest
-	25, // 52: hive.daemon.v1.SessionService.SetGroup:input_type -> hive.daemon.v1.SetGroupRequest
-	27, // 53: hive.daemon.v1.SessionService.SetTags:input_type -> hive.daemon.v1.SetTagsRequest
-	29, // 54: hive.daemon.v1.SessionService.EditTags:input_type -> hive.daemon.v1.EditTagsRequest
-	31, // 55: hive.daemon.v1.SessionService.Delete:input_type -> hive.daemon.v1.DeleteRequest
-	33, // 56: hive.daemon.v1.SessionService.Recycle:input_type -> hive.daemon.v1.RecycleRequest
-	35, // 57: hive.daemon.v1.SessionService.Prune:input_type -> hive.daemon.v1.PruneRequest
-	37, // 58: hive.daemon.v1.SessionService.Risk:input_type -> hive.daemon.v1.RiskRequest
-	39, // 59: hive.daemon.v1.SessionService.LaunchOptions:input_type -> hive.daemon.v1.LaunchOptionsRequest
-	43, // 60: hive.daemon.v1.SessionService.Statuses:input_type -> hive.daemon.v1.StatusesRequest
-	70, // 61: hive.daemon.v1.SessionService.Changes:input_type -> hive.daemon.v1.ChangesRequest
-	74, // 62: hive.daemon.v1.SessionService.FileDiffs:input_type -> hive.daemon.v1.FileDiffsRequest
-	76, // 63: hive.daemon.v1.SessionService.FileContext:input_type -> hive.daemon.v1.FileContextRequest
-	78, // 64: hive.daemon.v1.SessionService.FileImage:input_type -> hive.daemon.v1.FileImageRequest
-	81, // 65: hive.daemon.v1.SessionService.Branches:input_type -> hive.daemon.v1.BranchesRequest
-	59, // 66: hive.daemon.v1.SessionService.GitStatuses:input_type -> hive.daemon.v1.GitStatusesRequest
-	45, // 67: hive.daemon.v1.SessionService.StartTmux:input_type -> hive.daemon.v1.StartTmuxRequest
-	47, // 68: hive.daemon.v1.SessionService.AgentPanes:input_type -> hive.daemon.v1.AgentPanesRequest
-	51, // 69: hive.daemon.v1.SessionService.DiffReviews:input_type -> hive.daemon.v1.DiffReviewsRequest
-	55, // 70: hive.daemon.v1.SessionService.DismissDiffComment:input_type -> hive.daemon.v1.DismissDiffCommentRequest
-	57, // 71: hive.daemon.v1.SessionService.DismissDiffReview:input_type -> hive.daemon.v1.DismissDiffReviewRequest
-	1,  // 72: hive.daemon.v1.DaemonService.Hello:output_type -> hive.daemon.v1.HelloResponse
-	3,  // 73: hive.daemon.v1.DaemonService.Health:output_type -> hive.daemon.v1.HealthResponse
-	7,  // 74: hive.daemon.v1.DaemonService.Stop:output_type -> hive.daemon.v1.StopResponse
-	9,  // 75: hive.daemon.v1.DaemonService.Reload:output_type -> hive.daemon.v1.ReloadResponse
-	12, // 76: hive.daemon.v1.SessionService.List:output_type -> hive.daemon.v1.ListResponse
-	14, // 77: hive.daemon.v1.SessionService.Get:output_type -> hive.daemon.v1.GetResponse
-	16, // 78: hive.daemon.v1.SessionService.Create:output_type -> hive.daemon.v1.CreateResponse
-	18, // 79: hive.daemon.v1.SessionService.CreateFromRequest:output_type -> hive.daemon.v1.CreateFromRequestResponse
-	22, // 80: hive.daemon.v1.SessionService.CreateWithWindows:output_type -> hive.daemon.v1.CreateWithWindowsResponse
-	24, // 81: hive.daemon.v1.SessionService.Rename:output_type -> hive.daemon.v1.RenameResponse
-	26, // 82: hive.daemon.v1.SessionService.SetGroup:output_type -> hive.daemon.v1.SetGroupResponse
-	28, // 83: hive.daemon.v1.SessionService.SetTags:output_type -> hive.daemon.v1.SetTagsResponse
-	30, // 84: hive.daemon.v1.SessionService.EditTags:output_type -> hive.daemon.v1.EditTagsResponse
-	32, // 85: hive.daemon.v1.SessionService.Delete:output_type -> hive.daemon.v1.DeleteResponse
-	34, // 86: hive.daemon.v1.SessionService.Recycle:output_type -> hive.daemon.v1.RecycleResponse
-	36, // 87: hive.daemon.v1.SessionService.Prune:output_type -> hive.daemon.v1.PruneResponse
-	38, // 88: hive.daemon.v1.SessionService.Risk:output_type -> hive.daemon.v1.RiskResponse
-	41, // 89: hive.daemon.v1.SessionService.LaunchOptions:output_type -> hive.daemon.v1.LaunchOptionsResponse
-	44, // 90: hive.daemon.v1.SessionService.Statuses:output_type -> hive.daemon.v1.StatusesResponse
-	72, // 91: hive.daemon.v1.SessionService.Changes:output_type -> hive.daemon.v1.ChangesResponse
-	75, // 92: hive.daemon.v1.SessionService.FileDiffs:output_type -> hive.daemon.v1.FileDiffsResponse
-	77, // 93: hive.daemon.v1.SessionService.FileContext:output_type -> hive.daemon.v1.FileContextResponse
-	80, // 94: hive.daemon.v1.SessionService.FileImage:output_type -> hive.daemon.v1.FileImageResponse
-	82, // 95: hive.daemon.v1.SessionService.Branches:output_type -> hive.daemon.v1.BranchesResponse
-	60, // 96: hive.daemon.v1.SessionService.GitStatuses:output_type -> hive.daemon.v1.GitStatusesResponse
-	46, // 97: hive.daemon.v1.SessionService.StartTmux:output_type -> hive.daemon.v1.StartTmuxResponse
-	48, // 98: hive.daemon.v1.SessionService.AgentPanes:output_type -> hive.daemon.v1.AgentPanesResponse
-	52, // 99: hive.daemon.v1.SessionService.DiffReviews:output_type -> hive.daemon.v1.DiffReviewsResponse
-	56, // 100: hive.daemon.v1.SessionService.DismissDiffComment:output_type -> hive.daemon.v1.DismissDiffCommentResponse
-	58, // 101: hive.daemon.v1.SessionService.DismissDiffReview:output_type -> hive.daemon.v1.DismissDiffReviewResponse
-	72, // [72:102] is the sub-list for method output_type
-	42, // [42:72] is the sub-list for method input_type
+	10, // 46: hive.daemon.v1.DaemonService.Watch:input_type -> hive.daemon.v1.WatchRequest
+	13, // 47: hive.daemon.v1.SessionService.List:input_type -> hive.daemon.v1.ListRequest
+	15, // 48: hive.daemon.v1.SessionService.Get:input_type -> hive.daemon.v1.GetRequest
+	17, // 49: hive.daemon.v1.SessionService.Create:input_type -> hive.daemon.v1.CreateRequest
+	19, // 50: hive.daemon.v1.SessionService.CreateFromRequest:input_type -> hive.daemon.v1.CreateFromRequestRequest
+	23, // 51: hive.daemon.v1.SessionService.CreateWithWindows:input_type -> hive.daemon.v1.CreateWithWindowsRequest
+	25, // 52: hive.daemon.v1.SessionService.Rename:input_type -> hive.daemon.v1.RenameRequest
+	27, // 53: hive.daemon.v1.SessionService.SetGroup:input_type -> hive.daemon.v1.SetGroupRequest
+	29, // 54: hive.daemon.v1.SessionService.SetTags:input_type -> hive.daemon.v1.SetTagsRequest
+	31, // 55: hive.daemon.v1.SessionService.EditTags:input_type -> hive.daemon.v1.EditTagsRequest
+	33, // 56: hive.daemon.v1.SessionService.Delete:input_type -> hive.daemon.v1.DeleteRequest
+	35, // 57: hive.daemon.v1.SessionService.Recycle:input_type -> hive.daemon.v1.RecycleRequest
+	37, // 58: hive.daemon.v1.SessionService.Prune:input_type -> hive.daemon.v1.PruneRequest
+	39, // 59: hive.daemon.v1.SessionService.Risk:input_type -> hive.daemon.v1.RiskRequest
+	41, // 60: hive.daemon.v1.SessionService.LaunchOptions:input_type -> hive.daemon.v1.LaunchOptionsRequest
+	45, // 61: hive.daemon.v1.SessionService.Statuses:input_type -> hive.daemon.v1.StatusesRequest
+	72, // 62: hive.daemon.v1.SessionService.Changes:input_type -> hive.daemon.v1.ChangesRequest
+	76, // 63: hive.daemon.v1.SessionService.FileDiffs:input_type -> hive.daemon.v1.FileDiffsRequest
+	78, // 64: hive.daemon.v1.SessionService.FileContext:input_type -> hive.daemon.v1.FileContextRequest
+	80, // 65: hive.daemon.v1.SessionService.FileImage:input_type -> hive.daemon.v1.FileImageRequest
+	83, // 66: hive.daemon.v1.SessionService.Branches:input_type -> hive.daemon.v1.BranchesRequest
+	61, // 67: hive.daemon.v1.SessionService.GitStatuses:input_type -> hive.daemon.v1.GitStatusesRequest
+	47, // 68: hive.daemon.v1.SessionService.StartTmux:input_type -> hive.daemon.v1.StartTmuxRequest
+	49, // 69: hive.daemon.v1.SessionService.AgentPanes:input_type -> hive.daemon.v1.AgentPanesRequest
+	53, // 70: hive.daemon.v1.SessionService.DiffReviews:input_type -> hive.daemon.v1.DiffReviewsRequest
+	57, // 71: hive.daemon.v1.SessionService.DismissDiffComment:input_type -> hive.daemon.v1.DismissDiffCommentRequest
+	59, // 72: hive.daemon.v1.SessionService.DismissDiffReview:input_type -> hive.daemon.v1.DismissDiffReviewRequest
+	1,  // 73: hive.daemon.v1.DaemonService.Hello:output_type -> hive.daemon.v1.HelloResponse
+	3,  // 74: hive.daemon.v1.DaemonService.Health:output_type -> hive.daemon.v1.HealthResponse
+	7,  // 75: hive.daemon.v1.DaemonService.Stop:output_type -> hive.daemon.v1.StopResponse
+	9,  // 76: hive.daemon.v1.DaemonService.Reload:output_type -> hive.daemon.v1.ReloadResponse
+	11, // 77: hive.daemon.v1.DaemonService.Watch:output_type -> hive.daemon.v1.WatchResponse
+	14, // 78: hive.daemon.v1.SessionService.List:output_type -> hive.daemon.v1.ListResponse
+	16, // 79: hive.daemon.v1.SessionService.Get:output_type -> hive.daemon.v1.GetResponse
+	18, // 80: hive.daemon.v1.SessionService.Create:output_type -> hive.daemon.v1.CreateResponse
+	20, // 81: hive.daemon.v1.SessionService.CreateFromRequest:output_type -> hive.daemon.v1.CreateFromRequestResponse
+	24, // 82: hive.daemon.v1.SessionService.CreateWithWindows:output_type -> hive.daemon.v1.CreateWithWindowsResponse
+	26, // 83: hive.daemon.v1.SessionService.Rename:output_type -> hive.daemon.v1.RenameResponse
+	28, // 84: hive.daemon.v1.SessionService.SetGroup:output_type -> hive.daemon.v1.SetGroupResponse
+	30, // 85: hive.daemon.v1.SessionService.SetTags:output_type -> hive.daemon.v1.SetTagsResponse
+	32, // 86: hive.daemon.v1.SessionService.EditTags:output_type -> hive.daemon.v1.EditTagsResponse
+	34, // 87: hive.daemon.v1.SessionService.Delete:output_type -> hive.daemon.v1.DeleteResponse
+	36, // 88: hive.daemon.v1.SessionService.Recycle:output_type -> hive.daemon.v1.RecycleResponse
+	38, // 89: hive.daemon.v1.SessionService.Prune:output_type -> hive.daemon.v1.PruneResponse
+	40, // 90: hive.daemon.v1.SessionService.Risk:output_type -> hive.daemon.v1.RiskResponse
+	43, // 91: hive.daemon.v1.SessionService.LaunchOptions:output_type -> hive.daemon.v1.LaunchOptionsResponse
+	46, // 92: hive.daemon.v1.SessionService.Statuses:output_type -> hive.daemon.v1.StatusesResponse
+	74, // 93: hive.daemon.v1.SessionService.Changes:output_type -> hive.daemon.v1.ChangesResponse
+	77, // 94: hive.daemon.v1.SessionService.FileDiffs:output_type -> hive.daemon.v1.FileDiffsResponse
+	79, // 95: hive.daemon.v1.SessionService.FileContext:output_type -> hive.daemon.v1.FileContextResponse
+	82, // 96: hive.daemon.v1.SessionService.FileImage:output_type -> hive.daemon.v1.FileImageResponse
+	84, // 97: hive.daemon.v1.SessionService.Branches:output_type -> hive.daemon.v1.BranchesResponse
+	62, // 98: hive.daemon.v1.SessionService.GitStatuses:output_type -> hive.daemon.v1.GitStatusesResponse
+	48, // 99: hive.daemon.v1.SessionService.StartTmux:output_type -> hive.daemon.v1.StartTmuxResponse
+	50, // 100: hive.daemon.v1.SessionService.AgentPanes:output_type -> hive.daemon.v1.AgentPanesResponse
+	54, // 101: hive.daemon.v1.SessionService.DiffReviews:output_type -> hive.daemon.v1.DiffReviewsResponse
+	58, // 102: hive.daemon.v1.SessionService.DismissDiffComment:output_type -> hive.daemon.v1.DismissDiffCommentResponse
+	60, // 103: hive.daemon.v1.SessionService.DismissDiffReview:output_type -> hive.daemon.v1.DismissDiffReviewResponse
+	73, // [73:104] is the sub-list for method output_type
+	42, // [42:73] is the sub-list for method input_type
 	42, // [42:42] is the sub-list for extension type_name
 	42, // [42:42] is the sub-list for extension extendee
 	0,  // [0:42] is the sub-list for field type_name
@@ -5553,7 +5674,7 @@ func file_hive_daemon_v1_daemon_proto_init() {
 	if File_hive_daemon_v1_daemon_proto != nil {
 		return
 	}
-	file_hive_daemon_v1_daemon_proto_msgTypes[16].OneofWrappers = []any{
+	file_hive_daemon_v1_daemon_proto_msgTypes[18].OneofWrappers = []any{
 		(*CreateResponse_ProgressLine)(nil),
 		(*CreateResponse_Session)(nil),
 	}
@@ -5563,7 +5684,7 @@ func file_hive_daemon_v1_daemon_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hive_daemon_v1_daemon_proto_rawDesc), len(file_hive_daemon_v1_daemon_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   88,
+			NumMessages:   90,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

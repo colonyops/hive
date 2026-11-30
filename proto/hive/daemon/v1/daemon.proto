@@ -12,6 +12,10 @@ service DaemonService {
   rpc Stop(StopRequest) returns (StopResponse);
   // Reload re-reads config.yaml and rebuilds the engine's services.
   rpc Reload(ReloadRequest) returns (ReloadResponse);
+  // Watch streams the change signals of the pipeline this daemon hosts. It
+  // answers failed_precondition while the daemon hosts no pipeline, and it
+  // ends when the daemon stops hosting it.
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
 }
 
 // SessionService is sessionapi.API over the wire. A create failure carries a
@@ -127,6 +131,22 @@ message ReloadRequest {
 }
 
 message ReloadResponse {}
+
+message WatchRequest {
+  // topics limits the stream to these event names. Empty is every topic.
+  repeated string topics = 1;
+}
+
+message WatchResponse {
+  // topic is the pipeline event name, such as "inbox.updated".
+  string topic = 1;
+  // seq starts at 1 on each stream and counts every event the stream was
+  // given. A gap means the daemon dropped events for a slow client, which
+  // must then refetch everything.
+  int64 seq = 2;
+  // payload is the event's JSON.
+  bytes payload = 3;
+}
 
 message Session {
   string id = 1;

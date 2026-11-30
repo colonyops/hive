@@ -135,6 +135,18 @@ type NotificationRaised struct {
 	InApp     bool
 }
 
+// NotificationRequested carries a rendered notification from a pipeline host
+// with no window (the daemon) to a client that has one. The client applies
+// its own delivery policy, because only it knows whether its window has focus.
+type NotificationRequested struct {
+	Title    string
+	Body     string
+	Severity string
+	Sound    bool
+	InApp    bool
+	Data     map[string]any
+}
+
 func (LogAppended) eventName() string            { return "log.appended" }
 func (InboxUpdated) eventName() string           { return "inbox.updated" }
 func (ActivityAppended) eventName() string       { return "activity.appended" }
@@ -154,3 +166,4 @@ func (SessionLayoutRequested) eventName() string { return "session.layout-reques
 func (SchedulesUpdated) eventName() string       { return "schedules.updated" }
 func (ConnectionUpdated) eventName() string      { return "connection.updated" }
 func (NotificationRaised) eventName() string     { return "notification.raised" }
+func (NotificationRequested) eventName() string  { return "notification.requested" }

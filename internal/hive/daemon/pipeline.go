@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -21,6 +22,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/chats"
 	"github.com/colonyops/hive/internal/hive/chats/prompts"
 	"github.com/colonyops/hive/internal/hive/chats/schedule"
+	daemonv1 "github.com/colonyops/hive/internal/hive/daemon/gen/hive/daemon/v1"
 	"github.com/colonyops/hive/internal/hive/daemon/wire"
 	"github.com/colonyops/hive/internal/hive/engineops"
 	"github.com/colonyops/hive/internal/hive/inboxapi"
@@ -182,12 +184,17 @@ func (h *pipelineHost) close() {
 	}
 }
 
-func (h *pipelineHost) current() *hostedPipeline { return h.live.Load() }
+func (h *pipelineHost) current() *hostedPipeline {
+	if h == nil {
+		return nil
+	}
+	return h.live.Load()
+}
 
 // capabilities are what Hello lists: the pipeline and the chats while this
 // daemon hosts them, nothing otherwise.
 func (h *pipelineHost) capabilities() []string {
-	if h == nil || h.current() == nil {
+	if h.current() == nil {
 		return nil
 	}
 	return []string{wire.CapabilityPipeline, wire.CapabilityChats}
@@ -246,6 +253,8 @@ var errNotHosted = errors.New("this daemon does not host the inbox pipeline")
 // the window.
 type hostedPipeline struct {
 	logger zerolog.Logger
+	// ctx ends when the daemon stops hosting the pipeline.
+	ctx    context.Context
 	cancel context.CancelFunc
 
 	settings *settings.Store
@@ -285,7 +294,7 @@ func (h *pipelineHost) open(ctx context.Context, paths settings.Paths, store *se
 
 	// The pipeline outlives the call that started it; close ends it.
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	p := &hostedPipeline{logger: logger, cancel: cancel, settings: store, db: db, own: own, bus: events.New(logger)}
+	p := &hostedPipeline{logger: logger, ctx: runCtx, cancel: cancel, settings: store, db: db, own: own, bus: events.New(logger)}
 	p.build(runCtx, h, paths, cfg)
 	if err := p.start(runCtx); err != nil {
 		p.close()
@@ -388,7 +397,7 @@ func (p *hostedPipeline) build(ctx context.Context, h *pipelineHost, paths setti
 		PauseIngest:  cfg.Development.Debug.PauseIngest,
 		Mock:         mock != "",
 	}, pipeline.Ports{
-		Notifier:   busNotifier{},
+		Notifier:   busNotifier{bus: p.bus},
 		Gate:       settingsGate{store: p.settings, logger: logger},
 		Launcher:   launcher,
 		Workspaces: chatService,
@@ -562,12 +571,69 @@ func runningSessions(api sessionapi.API) func(context.Context, []session.Session
 	}
 }
 
-// busNotifier shows nothing: the daemon has no window. The pipeline's
-// observed notifier still publishes NotificationRaised and the delivery lands
-// in Activity, which is the accepted loss for a headless run.
-type busNotifier struct{}
+// busNotifier hands each notification to the Watch clients, because the
+// daemon has no window. With no client watching, the notification still lands
+// in Activity and nothing shows it: the accepted loss for a headless run.
+type busNotifier struct{ bus *events.Bus }
 
-func (busNotifier) Notify(context.Context, dispatch.SystemNotification) error { return nil }
+func (n busNotifier) Notify(ctx context.Context, in dispatch.SystemNotification) error {
+	n.bus.Publish(ctx, events.NotificationRequested{
+		Title:    in.Title,
+		Body:     in.Body,
+		Severity: in.Severity,
+		Sound:    in.Sound,
+		InApp:    in.InApp,
+		Data:     in.Data,
+	})
+	return nil
+}
+
+// watchQueue bounds what a Watch stream holds for a slow client. Past it the
+// stream drops events, and the client sees the gap in seq and refetches.
+const watchQueue = 256
+
+// watch sends the relayed bus events in topics (all when empty) until ctx
+// ends or the daemon stops hosting the pipeline.
+func (p *hostedPipeline) watch(ctx context.Context, topics []string, send func(*daemonv1.WatchResponse) error) error {
+	out, cancel := p.subscribeWatch(ctx, topics)
+	defer cancel()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-p.ctx.Done():
+			return errStoppedHosting
+		case ev := <-out:
+			if err := send(ev); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// subscribeWatch queues the stream's events. It never blocks the bus: past
+// watchQueue an event is dropped, and its seq is still spent.
+func (p *hostedPipeline) subscribeWatch(ctx context.Context, topics []string) (<-chan *daemonv1.WatchResponse, func()) {
+	out := make(chan *daemonv1.WatchResponse, watchQueue)
+	// Each event type is its own subscription goroutine, so seq is shared.
+	var seq atomic.Int64
+	cancel := events.SubscribeRelayed(ctx, p.bus, "daemon.watch", topics, func(_ context.Context, e events.Event) {
+		n := seq.Add(1)
+		payload, err := json.Marshal(e)
+		if err != nil {
+			p.logger.Warn().Err(err).Str("topic", events.Name(e)).Msg("encode a watch event")
+			return
+		}
+		select {
+		case out <- &daemonv1.WatchResponse{Topic: events.Name(e), Seq: n, Payload: payload}:
+		default:
+			p.logger.Debug().Str("topic", events.Name(e)).Msg("watch client is slow; dropped an event")
+		}
+	})
+	return out, cancel
+}
+
+var errStoppedHosting = errors.New("the daemon stopped hosting the inbox pipeline")
 
 // settingsGate is the desktop's notification policy without a window: the
 // kill switch and the sound from settings.yaml, read on every delivery, and

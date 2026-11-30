@@ -43,6 +43,8 @@ const (
 	DaemonServiceStopProcedure = "/hive.daemon.v1.DaemonService/Stop"
 	// DaemonServiceReloadProcedure is the fully-qualified name of the DaemonService's Reload RPC.
 	DaemonServiceReloadProcedure = "/hive.daemon.v1.DaemonService/Reload"
+	// DaemonServiceWatchProcedure is the fully-qualified name of the DaemonService's Watch RPC.
+	DaemonServiceWatchProcedure = "/hive.daemon.v1.DaemonService/Watch"
 	// SessionServiceListProcedure is the fully-qualified name of the SessionService's List RPC.
 	SessionServiceListProcedure = "/hive.daemon.v1.SessionService/List"
 	// SessionServiceGetProcedure is the fully-qualified name of the SessionService's Get RPC.
@@ -116,6 +118,10 @@ type DaemonServiceClient interface {
 	Stop(context.Context, *connect.Request[v1.StopRequest]) (*connect.Response[v1.StopResponse], error)
 	// Reload re-reads config.yaml and rebuilds the engine's services.
 	Reload(context.Context, *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error)
+	// Watch streams the change signals of the pipeline this daemon hosts. It
+	// answers failed_precondition while the daemon hosts no pipeline, and it
+	// ends when the daemon stops hosting it.
+	Watch(context.Context, *connect.Request[v1.WatchRequest]) (*connect.ServerStreamForClient[v1.WatchResponse], error)
 }
 
 // NewDaemonServiceClient constructs a client for the hive.daemon.v1.DaemonService service. By
@@ -153,6 +159,12 @@ func NewDaemonServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(daemonServiceMethods.ByName("Reload")),
 			connect.WithClientOptions(opts...),
 		),
+		watch: connect.NewClient[v1.WatchRequest, v1.WatchResponse](
+			httpClient,
+			baseURL+DaemonServiceWatchProcedure,
+			connect.WithSchema(daemonServiceMethods.ByName("Watch")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -162,6 +174,7 @@ type daemonServiceClient struct {
 	health *connect.Client[v1.HealthRequest, v1.HealthResponse]
 	stop   *connect.Client[v1.StopRequest, v1.StopResponse]
 	reload *connect.Client[v1.ReloadRequest, v1.ReloadResponse]
+	watch  *connect.Client[v1.WatchRequest, v1.WatchResponse]
 }
 
 // Hello calls hive.daemon.v1.DaemonService.Hello.
@@ -184,6 +197,11 @@ func (c *daemonServiceClient) Reload(ctx context.Context, req *connect.Request[v
 	return c.reload.CallUnary(ctx, req)
 }
 
+// Watch calls hive.daemon.v1.DaemonService.Watch.
+func (c *daemonServiceClient) Watch(ctx context.Context, req *connect.Request[v1.WatchRequest]) (*connect.ServerStreamForClient[v1.WatchResponse], error) {
+	return c.watch.CallServerStream(ctx, req)
+}
+
 // DaemonServiceHandler is an implementation of the hive.daemon.v1.DaemonService service.
 type DaemonServiceHandler interface {
 	Hello(context.Context, *connect.Request[v1.HelloRequest]) (*connect.Response[v1.HelloResponse], error)
@@ -191,6 +209,10 @@ type DaemonServiceHandler interface {
 	Stop(context.Context, *connect.Request[v1.StopRequest]) (*connect.Response[v1.StopResponse], error)
 	// Reload re-reads config.yaml and rebuilds the engine's services.
 	Reload(context.Context, *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error)
+	// Watch streams the change signals of the pipeline this daemon hosts. It
+	// answers failed_precondition while the daemon hosts no pipeline, and it
+	// ends when the daemon stops hosting it.
+	Watch(context.Context, *connect.Request[v1.WatchRequest], *connect.ServerStream[v1.WatchResponse]) error
 }
 
 // NewDaemonServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -224,6 +246,12 @@ func NewDaemonServiceHandler(svc DaemonServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(daemonServiceMethods.ByName("Reload")),
 		connect.WithHandlerOptions(opts...),
 	)
+	daemonServiceWatchHandler := connect.NewServerStreamHandler(
+		DaemonServiceWatchProcedure,
+		svc.Watch,
+		connect.WithSchema(daemonServiceMethods.ByName("Watch")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hive.daemon.v1.DaemonService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DaemonServiceHelloProcedure:
@@ -234,6 +262,8 @@ func NewDaemonServiceHandler(svc DaemonServiceHandler, opts ...connect.HandlerOp
 			daemonServiceStopHandler.ServeHTTP(w, r)
 		case DaemonServiceReloadProcedure:
 			daemonServiceReloadHandler.ServeHTTP(w, r)
+		case DaemonServiceWatchProcedure:
+			daemonServiceWatchHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -257,6 +287,10 @@ func (UnimplementedDaemonServiceHandler) Stop(context.Context, *connect.Request[
 
 func (UnimplementedDaemonServiceHandler) Reload(context.Context, *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hive.daemon.v1.DaemonService.Reload is not implemented"))
+}
+
+func (UnimplementedDaemonServiceHandler) Watch(context.Context, *connect.Request[v1.WatchRequest], *connect.ServerStream[v1.WatchResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("hive.daemon.v1.DaemonService.Watch is not implemented"))
 }
 
 // SessionServiceClient is a client for the hive.daemon.v1.SessionService service.
