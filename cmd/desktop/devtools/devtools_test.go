@@ -82,14 +82,18 @@ func TestPrepareReuseFreshAndReset(t *testing.T) {
 	assert.NotZero(t, vite)
 	assert.NotZero(t, wails)
 	assert.NotEqual(t, vite, wails)
-	// The loopback HTTP server (webhook listener + agent API) boots on a
-	// distinct allocated port (Item 3).
+	// The webhook listener and the API server each boot on a distinct
+	// allocated port.
 	assert.Equal(t, "true", launch[settings.EnvHTTPEnabled])
 	httpPort, err := strconv.Atoi(launch[settings.EnvHTTPPort])
 	require.NoError(t, err)
 	assert.NotZero(t, httpPort)
 	assert.NotEqual(t, vite, httpPort)
 	assert.NotEqual(t, wails, httpPort)
+	apiPort, err := strconv.Atoi(launch[settings.EnvAPIPort])
+	require.NoError(t, err)
+	assert.NotZero(t, apiPort)
+	assert.NotContains(t, []int{vite, wails, httpPort}, apiPort)
 	// The Wails MCP server is compiled in and gets a port of its own, so two
 	// worktrees never share the upstream default (ADR the-dev-build-compiles-in-the-wails-mcp-server-and-agents-drive-the-native-ui-through-it).
 	assert.Equal(t, "1", launch["WAILS_MCP"])
@@ -97,7 +101,7 @@ func TestPrepareReuseFreshAndReset(t *testing.T) {
 	mcpPort, err := strconv.Atoi(launch["WAILS_MCP_PORT"])
 	require.NoError(t, err)
 	assert.NotZero(t, mcpPort)
-	assert.NotContains(t, []int{vite, wails, httpPort}, mcpPort)
+	assert.NotContains(t, []int{vite, wails, httpPort, apiPort}, mcpPort)
 	// The same port lands in the project-scoped .mcp.json, so a Claude Code
 	// session started in the worktree finds the server without a per-user
 	// registration.

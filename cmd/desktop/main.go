@@ -236,8 +236,8 @@ func main() {
 	}
 	origins := webviewOrigins()
 
-	// The agent HTTP API shares the loopback HTTP server with the webhook
-	// listener (ADR agent-http-api); mount it before Start whenever that server is up.
+	// Every surface but webhooks mounts on the loopback API server
+	// (ADR the-desktop-api-has-its-own-loopback-listener), before Start.
 	if core.MountAPI(httpapi.PathPrefix, httpapi.New(core, logger, httpapi.Options{
 		TerminalToken: terminalToken,
 		Origins:       origins,
@@ -290,7 +290,7 @@ func main() {
 		popupTerminal = wailsui.PopupTerminalTransport{Token: terminalToken, StreamPath: path}
 		logger.Info().Str("path", path).Msg("ptyterm WebSocket stream mounted")
 	}
-	// pprof shares the same server when enabled (ADR pprof-debug-endpoint).
+	// pprof rides the API server when enabled (ADR pprof-debug-endpoint).
 	if cfg.Development.Pprof.Enabled && core.MountAPI(httpapi.PprofPathPrefix, httpapi.PprofHandler(tel.CPUProfileHandler())) {
 		logger.Info().Str("path", httpapi.PprofPathPrefix).Msg("pprof debug endpoint mounted")
 	}

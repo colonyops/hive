@@ -139,6 +139,7 @@ func TestDriveMountedBesideTheDesktopServer(t *testing.T) {
 	t.Setenv(settings.EnvMockMode, "feed")
 	t.Setenv(settings.EnvHTTPEnabled, "true")
 	t.Setenv(settings.EnvHTTPPort, "0")
+	t.Setenv(settings.EnvAPIPort, "0")
 
 	cfg, err := settings.NewStore(filepath.Join(root, "config", "settings.yaml")).Effective()
 	require.NoError(t, err)
@@ -154,7 +155,7 @@ func TestDriveMountedBesideTheDesktopServer(t *testing.T) {
 
 	id := seedAgentSession(t, core, "demo", "chat")
 
-	running, port := core.Webhooks.Endpoint(t.Context())
+	running, port := core.API.Endpoint(t.Context())
 	require.True(t, running)
 
 	driveSession, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "test"}, nil).

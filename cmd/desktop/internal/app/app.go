@@ -18,6 +18,7 @@ import (
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/applets"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/hivewatch"
+	"github.com/colonyops/hive/cmd/desktop/internal/app/loopback"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/profileimg"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/ptyterm"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/report"
@@ -104,6 +105,7 @@ type App struct {
 	HiveConfig *HiveConfigService
 	HiveCLI    *HiveCLIService
 	Webhooks   *WebhookService
+	API        *APIService
 	GitHub     *GitHubService
 	Gitea      *GiteaService
 	Grafana    *GrafanaService
@@ -201,6 +203,11 @@ type App struct {
 	webhook     *webhook.Listener
 	webhookHost string
 	webhookPort int
+
+	// apiServer carries the agent API, the MCP servers, the terminal streams,
+	// pprof and metrics, on a port apart from webhook deliveries.
+	apiServer *loopback.Server
+	apiPort   int
 
 	// hive owns the config-derived services and swaps them on Reload.
 	hive     *hive.Engine
@@ -462,6 +469,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		Remotes:    a.generatedRemote,
 	})
 	a.openWebhook(runCtx, cfg)
+	a.openAPIServer(cfg)
 
 	a.Sources = newSourcesService(a.pipeline.Producer(), a.fetchers, a.rssFetchers, a.pipelineRefusal)
 	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.pipeline.Producer(), Fetchers: a.fetchers, LookPath: a.execEnv.LookPath})
@@ -499,13 +507,14 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	}
 	a.HiveCLI = hiveCLI
 	a.ReleaseNotes = NewReleaseNotesService(cfg.Paths, cfg.Logger)
+	a.API = &APIService{server: a.apiServer, host: cfg.Settings.HTTP.Host, port: a.apiPort}
 	a.Webhooks = newWebhookService(WebhookDeps{Settings: cfg.SettingsStore, Captures: a.Stores.WebhookCaptures, Listener: a.webhook, Host: a.webhookHost, Port: a.webhookPort})
 	a.GitHub = newGitHubService(a.gitHubConnection)
 	a.Gitea = newGiteaService(a.giteaAuth)
 	a.Grafana = newGrafanaService(a.grafanaAuth)
 	a.PostHog = newPostHogService(a.posthogAuth)
 	a.Integrations = newIntegrationsService(a.credentials)
-	a.Prompts = newPromptsService(cfg.Paths, cfg.SettingsStore, a.Webhooks)
+	a.Prompts = newPromptsService(cfg.Paths, cfg.SettingsStore, a.Webhooks, a.API)
 	a.Skills = newSkillsService(a.Prompts)
 	// The retired global installer left an index beside the state dir. Nothing
 	// reads it, so drop it once; the SKILL.md files it tracked stay where they
@@ -583,7 +592,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		Updated:     func() { a.Events.Publish(a.ctx, events.AppletsUpdated{}) },
 		Logger:      logutils.Component(cfg.Logger, "applets"),
 	})
-	a.Diagnostics = &DiagnosticsService{paths: cfg.Paths, jobs: a.Jobs, build: cfg.Build, environ: a.execEnv.Environ, hive: a.HiveConfig, commands: a.profileCommands, webhooks: a.Webhooks, reveal: a.System.revealPath}
+	a.Diagnostics = &DiagnosticsService{paths: cfg.Paths, jobs: a.Jobs, build: cfg.Build, environ: a.execEnv.Environ, hive: a.HiveConfig, commands: a.profileCommands, api: a.API, reveal: a.System.revealPath}
 	a.Tasks = newTasksService(a.hive)
 	a.DiffReviews = newDiffReviewsService(DiffReviewsDeps{
 		Engine:  func() *hive.Engine { return a.hive },
@@ -667,6 +676,20 @@ func (a *App) Start(ctx context.Context) error {
 			}
 		}
 	}
+	// After the webhook listener: with api_port 0 the OS could otherwise hand
+	// the API server the saved webhook port, which is still unbound until then.
+	if a.apiServer != nil {
+		if err := a.apiServer.Start(ctx); err != nil {
+			a.logger.Warn().Err(err).Int("port", a.apiPort).Msg("loopback API server unavailable")
+		} else if a.apiPort == 0 && !a.settings.EnvironmentOverridden(settings.EnvAPIPort) {
+			if _, err := a.settingsStore.Update(func(persisted *settings.Settings) error {
+				persisted.HTTP.APIPort = a.apiServer.Port()
+				return nil
+			}); err != nil {
+				a.logger.Warn().Err(err).Msg("persist allocated API port")
+			}
+		}
+	}
 	// The login shell probe costs a shell startup and everything the app spawns
 	// on the user's behalf waits on it, so it is paid here rather than by
 	// whichever click reaches it first. The hive command reconciles after it,
@@ -700,14 +723,14 @@ func (a *App) HiveDataDir() string { return a.hiveDataDir }
 // allocates the port; callers join this base with RuntimePath
 // (ADR mcp-replaces-the-agent-facing-http-api).
 func (a *App) MCPBaseURL(ctx context.Context) string {
-	if a.Webhooks == nil {
+	if a.API == nil {
 		return ""
 	}
-	running, port := a.Webhooks.Endpoint(ctx)
+	running, port := a.API.Endpoint(ctx)
 	if !running || port == 0 {
 		return ""
 	}
-	return HTTPBaseURLAt(a.Webhooks.Host(), port)
+	return HTTPBaseURLAt(a.API.Host(), port)
 }
 
 // HiveConn exposes hive.db (sessions, messages) as a plain *sql.DB for the
@@ -757,7 +780,7 @@ func (a *App) Close() error {
 	// already been recorded as made.
 	a.pipeline.Stop()
 
-	// Before the webhook listener: a terminal WebSocket has hijacked its
+	// Before the API server: a terminal WebSocket has hijacked its
 	// connection, which http.Server.Shutdown neither tracks nor closes, so the
 	// socket has to be brought down by closing the streams behind it first
 	// (ADR terminal-transport). The context is a fresh one for the same reason Shutdown's is.
@@ -780,16 +803,20 @@ func (a *App) Close() error {
 		cancel()
 	}
 
-	if a.webhook != nil {
-		// A fresh, un-cancelled context for the graceful drain: a.ctx may
-		// already be cancelled by the line above, and handing a Done context
-		// to Shutdown would mean "stop now" instead of "you have this long
-		// to drain." WithoutCancel keeps this a context derived from a.ctx
-		// rather than a bare root, without inheriting a deadline that may
-		// have already passed.
+	// A fresh, un-cancelled context for each graceful drain: a.ctx may
+	// already be cancelled by the line above, and handing a Done context to
+	// Shutdown would mean "stop now" instead of "you have this long to drain."
+	// A shutdown failure only warns, matching Start's own bind-failure policy:
+	// a slow or stuck drain must never fail Close outright.
+	if a.apiServer != nil {
 		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(a.ctx), 3*time.Second)
-		// A shutdown failure only warns, matching Start's own bind-failure
-		// policy: a slow or stuck drain must never fail Close outright.
+		if err := a.apiServer.Stop(stopCtx); err != nil {
+			a.logger.Warn().Err(err).Msg("loopback API server shutdown")
+		}
+		cancel()
+	}
+	if a.webhook != nil {
+		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(a.ctx), 3*time.Second)
 		if err := a.webhook.Stop(stopCtx); err != nil {
 			a.logger.Warn().Err(err).Msg("webhook listener shutdown")
 		}
@@ -1050,13 +1077,13 @@ func (a *App) RefreshSources(ctx context.Context) (ingest.TickSummary, error) {
 	return a.Sources.Refresh(ctx)
 }
 
-// MountAPI mounts h onto the loopback webhook listener at prefix so the HTTP API
-// shares its port. It reports false when no listener exists. Call before Start.
+// MountAPI mounts h onto the loopback API server at prefix. It reports false
+// when there is no server. Call before Start.
 func (a *App) MountAPI(prefix string, h http.Handler) bool {
-	if a.webhook == nil {
+	if a.apiServer == nil {
 		return false
 	}
-	a.webhook.MountAPI(prefix, h)
+	a.apiServer.Mount(prefix, h)
 	return true
 }
 
@@ -1141,6 +1168,19 @@ func (a *App) openWebhook(_ context.Context, cfg Config) {
 
 	a.webhook = webhook.NewListener(a.Stores.InboxItems, a.Stores.EventLog, a.Stores.WebhookCaptures, a.Stores.InboxItems, a.pipeline.Sources().PushInstances, a.webhookHost, a.webhookPort, a.pipeline, cfg.Logger)
 	a.webhook.SetRecorder(a.Activity)
+}
+
+// openAPIServer builds the loopback API server under the same gates as the
+// webhook listener, with its own port and its own env override.
+func (a *App) openAPIServer(cfg Config) {
+	a.apiPort = cfg.Settings.HTTP.APIPort
+	if !cfg.Settings.HTTP.Enabled {
+		return
+	}
+	if cfg.MockMode != "" && !cfg.Settings.EnvironmentOverridden(settings.EnvAPIPort) {
+		return
+	}
+	a.apiServer = loopback.New(cfg.Settings.HTTP.Host, a.apiPort, logutils.Component(cfg.Logger, "api"))
 }
 
 // openHiveRuntime opens the database and the event bus once for the process:

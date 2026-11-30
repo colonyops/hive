@@ -421,13 +421,16 @@ type ProfileTelemetrySettings struct {
 	Token    string `yaml:"token,omitempty"    env:"HIVE_DESKTOP_TELEMETRY_PROFILES_TOKEN"`
 }
 
-// HTTPSettings configures the local loopback HTTP server that hosts both the
-// webhook listener and the agent API. On by default: it is loopback-only, so it
-// is reachable only from this machine.
+// HTTPSettings configures the two local loopback HTTP servers: the webhook
+// listener on Port, and the agent API, MCP servers and terminal streams on
+// APIPort. On by default: they are loopback-only, so they are reachable only
+// from this machine. A zero port is allocated by the OS at the first start and
+// then persisted, so the URLs stay stable.
 type HTTPSettings struct {
-	Enabled bool   `yaml:"enabled" env:"HIVE_DESKTOP_HTTP_ENABLED"`
-	Host    string `yaml:"host"    env:"HIVE_DESKTOP_HTTP_HOST"`
-	Port    int    `yaml:"port"    env:"HIVE_DESKTOP_HTTP_PORT"`
+	Enabled bool   `yaml:"enabled"  env:"HIVE_DESKTOP_HTTP_ENABLED"`
+	Host    string `yaml:"host"     env:"HIVE_DESKTOP_HTTP_HOST"`
+	Port    int    `yaml:"port"     env:"HIVE_DESKTOP_HTTP_PORT"`
+	APIPort int    `yaml:"api_port" env:"HIVE_DESKTOP_API_PORT"`
 }
 
 type MockSettings struct {
@@ -610,6 +613,12 @@ func (s Settings) Validate() error {
 	}
 	if !ValidListenerPort(s.HTTP.Port) {
 		return fmt.Errorf("http.port must be 0 or between 1024 and 65535")
+	}
+	if !ValidListenerPort(s.HTTP.APIPort) {
+		return fmt.Errorf("http.api_port must be 0 or between 1024 and 65535")
+	}
+	if s.HTTP.APIPort != 0 && s.HTTP.APIPort == s.HTTP.Port {
+		return fmt.Errorf("http.api_port must differ from http.port")
 	}
 	if s.Paths.Tmux != "" && !filepath.IsAbs(s.Paths.Tmux) {
 		return fmt.Errorf("paths.tmux must be an absolute path")

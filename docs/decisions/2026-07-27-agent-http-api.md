@@ -1,6 +1,6 @@
 # Agent-facing surfaces on a unified loopback server
 
-- **Status:** accepted
+- **Status:** accepted; points 1 and 5 superseded by [the-desktop-api-has-its-own-loopback-listener](2026-11-29-the-desktop-api-has-its-own-loopback-listener.md)
 - **Date:** 2026-07-27
 
 ## Context

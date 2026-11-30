@@ -230,9 +230,11 @@ menu_bar:
   feeds: [] # up to 3 {feed: <profile>/<feed>, limit: 1-10, default 3} pins shown in the
             # menu bar dropdown (ADR menu-bar-pins-are-feed-ids-in-settings-yaml-and-the-menu-runs-only-actions-that-need-no-input)
 http:
-  enabled: true # loopback server: webhook listener + agent API (ADR agent-http-api)
+  enabled: true # loopback servers: the webhook listener and the agent API
   host: 127.0.0.1
-  port: 0 # the OS chooses
+  port: 0 # webhook listener (/hooks/); the OS chooses, then it is persisted
+  api_port: 0 # MCP, terminal streams, /api/status, pprof, metrics; must differ from port
+              # (ADR the-desktop-api-has-its-own-loopback-listener)
 telemetry:
   enabled: false # export this app's own metrics, logs and traces over OTLP
   endpoint: "" # the signal-less OTLP base, https only; may be a secret reference
@@ -370,8 +372,8 @@ and `instance_id` is the OTLP instance id printed on the stack's OpenTelemetry
 tile, which is **not** the stack id.
 
 Every scalar override mirrors its YAML path, for example
-`updates.channel` → `HIVE_DESKTOP_UPDATES_CHANNEL` and `http.port` →
-`HIVE_DESKTOP_HTTP_PORT`. Paths and logging use
+`updates.channel` → `HIVE_DESKTOP_UPDATES_CHANNEL`, `http.port` →
+`HIVE_DESKTOP_HTTP_PORT` and `http.api_port` → `HIVE_DESKTOP_API_PORT`. Paths and logging use
 `HIVE_DESKTOP_DATA_DIR`, `HIVE_DESKTOP_CONFIG_DIR`,
 `HIVE_DESKTOP_FLOWS_DIR`, `HIVE_DESKTOP_ACTIONS_PATH`, and
 `HIVE_DESKTOP_LOG_LEVEL`. Wails, credentials, build stamping, and release

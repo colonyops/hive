@@ -27,6 +27,7 @@ const (
 
 	EnvHTTPEnabled = "HIVE_DESKTOP_HTTP_ENABLED"
 	EnvHTTPPort    = "HIVE_DESKTOP_HTTP_PORT"
+	EnvAPIPort     = "HIVE_DESKTOP_API_PORT"
 
 	// EnvAgentWorkspacesDir is the environment name behind
 	// agent_workspaces.dir. Named here, duplicating the settings.go struct

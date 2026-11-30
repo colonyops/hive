@@ -5,7 +5,7 @@ import (
 	"net/http/pprof"
 )
 
-// PprofPathPrefix is where PprofHandler mounts on the shared loopback server.
+// PprofPathPrefix is where PprofHandler mounts on the loopback API server.
 const PprofPathPrefix = "/debug/pprof/"
 
 // PprofHandler serves net/http/pprof on a private mux. cpuProfile replaces the

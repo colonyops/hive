@@ -33,7 +33,7 @@ import (
 	"github.com/colonyops/hive/internal/web"
 )
 
-// PathPrefix is where App mounts this handler on the webhook listener.
+// PathPrefix is where App mounts this handler on the loopback API server.
 const PathPrefix = "/api/"
 
 type Controller struct {

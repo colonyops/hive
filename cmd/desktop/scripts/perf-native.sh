@@ -8,7 +8,7 @@ set -euo pipefail
 #
 #   perf-native.sh <work-dir> [--no-build]
 #
-# HIVE_PERF_HTTP_PORT and HIVE_PERF_MCP_PORT let it run beside this worktree's dev
+# HIVE_PERF_HTTP_PORT, HIVE_PERF_API_PORT and HIVE_PERF_MCP_PORT let it run beside this worktree's dev
 # app, which holds the ports in launch.env.
 #
 # Unsetting TMUX matters as much as TMUX_TMPDIR: an inherited TMUX names the
@@ -32,7 +32,9 @@ if [[ "${2:-}" != "--no-build" ]]; then
     2> >(grep -v -e '^ld: warning' -e '^# github.com/colonyops/hive/cmd/desktop$' >&2)
 fi
 
-test -f launch.env || mise run desktop:dev:prepare
+# A launch.env from before the API port split has no HIVE_DESKTOP_API_PORT,
+# and the app then starts no API server in mock mode.
+grep -q "^HIVE_DESKTOP_API_PORT=" launch.env 2>/dev/null || mise run desktop:dev:prepare
 port() { grep "^$1=" launch.env | cut -d'"' -f2; }
 
 exec env -u TMUX -u TMUX_PANE \
@@ -47,6 +49,7 @@ exec env -u TMUX -u TMUX_PANE \
   HIVE_DESKTOP_DEVELOPMENT_PPROF_ENABLED=true \
   HIVE_DESKTOP_HTTP_ENABLED=true \
   HIVE_DESKTOP_HTTP_PORT="${HIVE_PERF_HTTP_PORT:-$(port HIVE_DESKTOP_HTTP_PORT)}" \
+  HIVE_DESKTOP_API_PORT="${HIVE_PERF_API_PORT:-$(port HIVE_DESKTOP_API_PORT)}" \
   WAILS_MCP=1 \
   WAILS_MCP_HOST=127.0.0.1 \
   WAILS_MCP_PORT="${HIVE_PERF_MCP_PORT:-$(port WAILS_MCP_PORT)}" \

@@ -55,8 +55,9 @@ individual choices; this document describes the shape everything fits into.
 > each worktree under `.hive-desktop/` (ADR desktop-configuration).
 >
 > The agent-facing surface is MCP: `cmd/desktop/internal/adapter/mcpsrv` serves the app's
-> capabilities as tools over `app.App`, on the same single loopback `http`
-> server (on by default) that hosts the webhook listener (ADR agent-http-api). It is
+> capabilities as tools over `app.App`, on the loopback API server
+> (`cmd/desktop/internal/app/loopback`, on by default, `http.api_port`), apart from the
+> webhook listener's port (ADR agent-http-api, ADR the-desktop-api-has-its-own-loopback-listener). It is
 > stateless, so it holds nothing between requests and joins no lifecycle, and
 > it is unauthenticated behind the loopback bind because it runs nothing a
 > caller writes: the one process it starts is the user's shell in a detached
@@ -413,6 +414,8 @@ cmd/desktop/internal/
                                   #   pass (ADRs terminal-typography-is-configurable,
                                   #   the-app-s-faces-are-picked-from-installed-fonts-not-from-a-bundled-set)
     hivewatch/                    # the poller for hive.db state another process writes
+    loopback/                     # the loopback API server: httpapi, mcpsrv, terminal
+                                  #   streams, pprof, metrics on http.api_port
     applets/                      # applet.yaml, catalog, built-ins, the window.hive script
     prompts/                      # Go-owned LLM prompt templates + registry (ADR go-owned-llm-prompts)
       templates/                 #   .tmpl files the registry renders
@@ -460,9 +463,9 @@ cmd/desktop/internal/
       terminalservice.go          # Available + Endpoint: the terminal's gate and
                                   #   webview bootstrap (ADR terminal-transport)
       e2e/                        # state-reset and smoke middleware
-    httpapi/                      # Mounted via ServeHTTP at a Route on the shared
-                                  #   loopback http server that also hosts the
-                                  #   webhook listener (ADR agent-http-api), in the errchain
+    httpapi/                      # Mounted via ServeHTTP at a Route on the
+                                  #   loopback API server, apart from the webhook
+                                  #   listener (ADR the-desktop-api-has-its-own-loopback-listener), in the errchain
                                   #   shape (ADR http-handler-conventions): routes.go + ctrl_*.go per
                                   #   resource, one operations table backing the
                                   #   mux. NOT an agent surface — that moved to
@@ -1189,7 +1192,7 @@ client with composable middleware, **adopted** — see below), `concurrency`
 The app's own metrics, logs and traces go out over OTLP with **no collector**
 (ADR telemetry-is-exported-over-otlp-with-no-collector-and-the-same-instruments-serve-a-local-scrape). Settings ▸ Observability reports whether each destination is enabled, configured, and active, links to its configuration guide, and owns the runtime dashboard (ADR runtime-observability-belongs-in-settings-and-samples-the-ui-while-open). Two independent gates sit over one MeterProvider:
 `telemetry.enabled` pushes to a remote endpoint, `development.metrics.enabled`
-mounts `/metrics` on the shared loopback server exactly as pprof does.
+mounts `/metrics` on the loopback API server exactly as pprof does.
 `telemetry.profiles.enabled` is a third independent gate that pushes CPU and
 standard heap profiles directly with Pyroscope (ADR
 continuous-profiles-are-pushed-directly-with-pyroscope). Every gate off is the

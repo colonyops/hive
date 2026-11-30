@@ -279,7 +279,7 @@ func (ctrl *Controller) baseOperations() []Op {
 			}{}, Handler: plain(ctrl.version),
 		},
 		{
-			Method: "GET", Path: "/api/status", Summary: "Report whether the webhook listener is running and on which host and port.",
+			Method: "GET", Path: "/api/status", Summary: "Report whether the webhook listener and the API server are running, and on which host and port.",
 			Response: statusResponse{}, Handler: ctrl.Status,
 		},
 		{

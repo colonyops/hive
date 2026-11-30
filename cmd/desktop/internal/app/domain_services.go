@@ -207,10 +207,11 @@ type PromptsService struct {
 	paths    settings.Paths
 	settings *settings.Store
 	webhooks *WebhookService
+	api      *APIService
 }
 
-func newPromptsService(paths settings.Paths, settingsStore *settings.Store, webhooks *WebhookService) *PromptsService {
-	return &PromptsService{paths: paths, settings: settingsStore, webhooks: webhooks}
+func newPromptsService(paths settings.Paths, settingsStore *settings.Store, webhooks *WebhookService, api *APIService) *PromptsService {
+	return &PromptsService{paths: paths, settings: settingsStore, webhooks: webhooks, api: api}
 }
 
 // service is rebuilt per call rather than cached: the paths and webhook state
@@ -226,7 +227,9 @@ func (s *PromptsService) service(ctx context.Context) (*prompts.Service, error) 
 	}
 	if _, port := s.webhooks.Endpoint(ctx); port > 0 {
 		env.WebhookBaseURL = WebhookBaseURLAt(s.webhooks.Host(), port)
-		env.MCPEndpoint = MCPEndpointAt(s.webhooks.Host(), port)
+	}
+	if _, port := s.api.Endpoint(ctx); port > 0 {
+		env.MCPEndpoint = MCPEndpointAt(s.api.Host(), port)
 	}
 	// A settings read failure must not take the prompts page down with it:
 	// every other prompt is still correct, so fall back to reporting the
@@ -279,10 +282,11 @@ func HTTPBaseURLAt(host string, port int) string {
 	return "http://" + net.JoinHostPort(host, strconv.Itoa(port))
 }
 
-// MCPEndpointAt is the URL of the agent MCP server — the same loopback server
-// the webhook listener uses (ADR agent-http-api), at the /mcp path (ADR mcp-replaces-the-agent-facing-http-api). It lives
-// here, not in the adapter, because the prompt text embeds it; the /mcp
-// literal avoids an import cycle back into the adapter.
+// MCPEndpointAt is the URL of the agent MCP server on the loopback API
+// server (ADR the-desktop-api-has-its-own-loopback-listener), at the /mcp
+// path (ADR mcp-replaces-the-agent-facing-http-api). It lives here, not in
+// the adapter, because the prompt text embeds it; the /mcp literal avoids an
+// import cycle back into the adapter.
 func MCPEndpointAt(host string, port int) string {
 	return HTTPBaseURLAt(host, port) + "/mcp"
 }

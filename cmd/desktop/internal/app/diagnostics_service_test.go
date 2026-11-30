@@ -32,7 +32,7 @@ func diagnosticsFixture(t *testing.T) *DiagnosticsService {
 	job.Fail(t.Context(), id, `a session named "review 347" already exists`)
 	path := filepath.Join(dir, "desktop.log")
 	require.NoError(t, os.WriteFile(path, []byte("2026-10-07T00:17:17Z INF creating session session_name=review-347\n2026-10-07T00:17:19Z INF request complete status=201\n"), 0o600))
-	return &DiagnosticsService{paths: settings.Paths{LogFile: path, HiveDataDir: dir, ReportsDir: filepath.Join(dir, "reports")}, jobs: job, build: report.Build{Version: "test"}, environ: func(context.Context) []string { return nil }, webhooks: &WebhookService{}}
+	return &DiagnosticsService{paths: settings.Paths{LogFile: path, HiveDataDir: dir, ReportsDir: filepath.Join(dir, "reports")}, jobs: job, build: report.Build{Version: "test"}, environ: func(context.Context) []string { return nil }, api: &APIService{}}
 }
 
 func TestDiagnosticsCombinesJobFailuresWithoutAgent(t *testing.T) {

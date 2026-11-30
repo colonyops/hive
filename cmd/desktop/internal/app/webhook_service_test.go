@@ -120,3 +120,21 @@ func TestWebhookServiceGeneratePort(t *testing.T) {
 	assert.GreaterOrEqual(t, port, settings.WebhookPortMin)
 	assert.LessOrEqual(t, port, settings.WebhookPortMax)
 }
+
+func TestWebhookServiceRejectsTheAPIPort(t *testing.T) {
+	isolateSettings(t)
+	t.Setenv(settings.EnvAPIPort, "")
+	store := testSettingsStore(t)
+	_, err := store.Update(func(s *settings.Settings) error {
+		s.HTTP.APIPort = 25001
+		return nil
+	})
+	require.NoError(t, err)
+	service := newWebhookService(WebhookDeps{Settings: store, Captures: nil, Listener: nil, Host: "127.0.0.1", Port: 0})
+
+	err = service.SetState(t.Context(), true, "127.0.0.1", 25001)
+	require.Error(t, err)
+	assert.Equal(t, KindInvalid, KindOf(err))
+	assert.Contains(t, err.Error(), "http.api_port")
+	require.NoError(t, service.SetState(t.Context(), true, "127.0.0.1", 25002))
+}

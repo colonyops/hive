@@ -25,10 +25,10 @@ import (
 // server's now, and its coverage moved with it to
 // cmd/desktop/internal/adapter/mcpsrv (ADR mcp-replaces-the-agent-facing-http-api).
 
-// TestServedOverWebhookListener exercises main.go's real path: MountAPI onto
-// the webhook listener, Start binds one loopback port, and the API answers
-// over TCP on it — the shared-port design end to end.
-func TestServedOverWebhookListener(t *testing.T) {
+// TestServedOverAPIServer exercises main.go's real path: MountAPI onto the
+// API server, Start binds its loopback port apart from the webhook listener,
+// and the API answers over TCP on it.
+func TestServedOverAPIServer(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(settings.EnvDataDir, filepath.Join(root, "data"))
 	t.Setenv("HIVE_CONFIG", filepath.Join(root, "hive.yaml"))
@@ -36,6 +36,7 @@ func TestServedOverWebhookListener(t *testing.T) {
 	t.Setenv(settings.EnvMockMode, "feed")
 	t.Setenv(settings.EnvHTTPEnabled, "true")
 	t.Setenv(settings.EnvHTTPPort, "0")
+	t.Setenv(settings.EnvAPIPort, "0")
 
 	cfg, err := settings.NewStore(filepath.Join(root, "config", "settings.yaml")).Effective()
 	require.NoError(t, err)
@@ -44,10 +45,10 @@ func TestServedOverWebhookListener(t *testing.T) {
 	t.Cleanup(func() { _ = core.Close() })
 
 	require.True(t, core.MountAPI(httpapi.PathPrefix, httpapi.New(core, zerolog.Nop(), httpapi.Options{}).Handler()),
-		"the webhook listener exists, so the API mounts")
+		"the API server exists, so the API mounts")
 	require.NoError(t, core.Start(t.Context()))
 
-	running, port := core.Webhooks.Endpoint(t.Context())
+	running, port := core.API.Endpoint(t.Context())
 	require.True(t, running)
 	require.NotZero(t, port)
 	base := fmt.Sprintf("http://127.0.0.1:%d", port)
@@ -55,17 +56,28 @@ func TestServedOverWebhookListener(t *testing.T) {
 	statusResp, err := http.Get(base + "/api/status") //nolint:noctx // loopback test
 	require.NoError(t, err)
 	defer statusResp.Body.Close() //nolint:errcheck // test
-	require.Equal(t, http.StatusOK, statusResp.StatusCode, "the API is reachable over the webhook port")
+	require.Equal(t, http.StatusOK, statusResp.StatusCode, "the API is reachable over the API port")
 
 	var status struct {
 		Webhook struct {
 			Running bool `json:"running"`
 			Port    int  `json:"port"`
 		} `json:"webhook"`
+		API struct {
+			Running bool `json:"running"`
+			Port    int  `json:"port"`
+		} `json:"api"`
 	}
 	require.NoError(t, json.NewDecoder(statusResp.Body).Decode(&status))
+	assert.True(t, status.API.Running)
+	assert.Equal(t, port, status.API.Port, "status reports the port it was reached on")
 	assert.True(t, status.Webhook.Running)
-	assert.Equal(t, port, status.Webhook.Port, "status reports the port it was reached on")
+	assert.NotEqual(t, port, status.Webhook.Port, "webhooks have their own port")
+
+	hookResp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/api/status", status.Webhook.Port)) //nolint:noctx // loopback test
+	require.NoError(t, err)
+	defer hookResp.Body.Close() //nolint:errcheck // test
+	assert.Equal(t, http.StatusNotFound, hookResp.StatusCode, "the webhook port serves /hooks/ only")
 
 	versionResp, err := http.Get(base + "/api/version") //nolint:noctx // loopback test
 	require.NoError(t, err)

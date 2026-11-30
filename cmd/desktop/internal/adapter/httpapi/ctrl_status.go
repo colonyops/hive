@@ -21,18 +21,27 @@ type webhookStatus struct {
 }
 
 type apiStatus struct {
+	Running    bool   `json:"running"`
+	Host       string `json:"host"`
+	Port       int    `json:"port"`
 	PathPrefix string `json:"pathPrefix"`
 }
 
 func (ctrl *Controller) Status(w http.ResponseWriter, r *http.Request) error {
-	running, port := ctrl.core.Webhooks.Endpoint(r.Context())
+	webhookRunning, webhookPort := ctrl.core.Webhooks.Endpoint(r.Context())
+	apiRunning, apiPort := ctrl.core.API.Endpoint(r.Context())
 	return server.JSON(w, http.StatusOK, statusResponse{
 		Webhook: webhookStatus{
-			Running:    running,
+			Running:    webhookRunning,
 			Host:       ctrl.core.Webhooks.Host(),
-			Port:       port,
+			Port:       webhookPort,
 			PathPrefix: webhook.PathPrefix,
 		},
-		API: apiStatus{PathPrefix: PathPrefix},
+		API: apiStatus{
+			Running:    apiRunning,
+			Host:       ctrl.core.API.Host(),
+			Port:       apiPort,
+			PathPrefix: PathPrefix,
+		},
 	})
 }

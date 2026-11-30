@@ -37,12 +37,12 @@ type TerminalEndpoint struct {
 // data path itself never crosses the Wails bridge.
 type TerminalService struct {
 	terminals *app.TerminalsService
-	webhooks  *app.WebhookService
+	api       *app.APIService
 	transport TerminalTransport
 }
 
-func NewTerminalService(terminals *app.TerminalsService, webhooks *app.WebhookService, transport TerminalTransport) *TerminalService {
-	return &TerminalService{terminals: terminals, webhooks: webhooks, transport: transport}
+func NewTerminalService(terminals *app.TerminalsService, api *app.APIService, transport TerminalTransport) *TerminalService {
+	return &TerminalService{terminals: terminals, api: api, transport: transport}
 }
 
 // Available answers even when the loopback server is down, which is why it
@@ -70,11 +70,11 @@ func (s *TerminalService) Endpoint(ctx context.Context) (TerminalEndpoint, error
 	if s.transport.Token == "" || s.transport.StreamPath == "" {
 		return TerminalEndpoint{}, app.Errorf(app.KindUnavailable, "The terminal transport is not mounted in this build.")
 	}
-	running, port := s.webhooks.Endpoint(ctx)
+	running, port := s.api.Endpoint(ctx)
 	if !running {
-		return TerminalEndpoint{}, app.Errorf(app.KindUnavailable, "The local HTTP server is not running, so the terminal has nothing to connect to. Check http.enabled in settings.yaml.")
+		return TerminalEndpoint{}, app.Errorf(app.KindUnavailable, "The terminal has nothing to connect to. %s", s.api.UnavailableReason())
 	}
-	authority := net.JoinHostPort(s.webhooks.Host(), strconv.Itoa(port))
+	authority := net.JoinHostPort(s.api.Host(), strconv.Itoa(port))
 	return TerminalEndpoint{
 		HTTPBaseURL: "http://" + authority,
 		WSURL:       "ws://" + authority + s.transport.StreamPath,

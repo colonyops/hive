@@ -331,6 +331,8 @@ func TestSettingsValidation(t *testing.T) {
 		{"delivery", func(s *Settings) { s.Notifications.Delivery = "desktop" }},
 		{"http host", func(s *Settings) { s.HTTP.Host = "0.0.0.0" }},
 		{"http port", func(s *Settings) { s.HTTP.Port = 80 }},
+		{"api port", func(s *Settings) { s.HTTP.APIPort = 80 }},
+		{"api port shares the webhook port", func(s *Settings) { s.HTTP.Port = 25001; s.HTTP.APIPort = 25001 }},
 		{"mock", func(s *Settings) { s.Development.Mocks.Mode = "mystery" }},
 		{"vite host", func(s *Settings) { s.Development.Vite.Host = "127.0.0.2" }},
 		{"negative pause", func(s *Settings) { s.Development.Debug.PauseCommit = -time.Second }},

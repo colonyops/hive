@@ -76,19 +76,12 @@ type Listener struct {
 	listener net.Listener
 	startErr error
 
-	mounts []mount
-
 	// paused, when it returns text, refuses deliveries with it: another
 	// process owns the pipeline, and a delivery here would land in its log
 	// with no engine in this process to route it.
 	paused func() string
 
 	stopOnce sync.Once
-}
-
-type mount struct {
-	prefix  string
-	handler http.Handler
 }
 
 // LogAppendNotifier must wake the flow engine synchronously. A bus event is
@@ -106,8 +99,7 @@ func NewListener(ingester Ingester, snapshots SnapshotAppender, captures Capture
 }
 
 // PauseIngest refuses deliveries with 503 whenever paused returns text, and
-// that text is the response body. The listener still serves its mounts. Call
-// before Start.
+// that text is the response body. Call before Start.
 func (l *Listener) PauseIngest(paused func() string) { l.paused = paused }
 
 // SetRecorder attaches an activity recorder so ingest failures surface in the
@@ -184,26 +176,12 @@ func (l *Listener) Host() string {
 	return l.host
 }
 
-// MountAPI mounts an additional handler at prefix so a driving adapter can
-// share the loopback port. Call it before Start: Handler() is built once there,
-// so a later mount is silently dropped.
-func (l *Listener) MountAPI(prefix string, h http.Handler) {
-	if l.server != nil {
-		l.logger.Warn().Str("prefix", prefix).Msg("MountAPI called after Start; handler will not be served")
-		return
-	}
-	l.mounts = append(l.mounts, mount{prefix: prefix, handler: h})
-}
-
 // Handler returns the listener's route handler. Exposed (rather than only
 // being installed by Start) so tests can drive deliveries through httptest
 // without binding a real port.
 func (l *Listener) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc(PathPrefix, l.handleHook)
-	for _, m := range l.mounts {
-		mux.Handle(m.prefix, m.handler)
-	}
 	return mux
 }
 

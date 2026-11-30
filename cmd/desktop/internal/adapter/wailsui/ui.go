@@ -196,9 +196,9 @@ func (u *UI) options(core *app.App, opts MountOptions) application.Options {
 		application.NewService(NewClientLogService(core.ClientLog)),
 		application.NewService(NewObservabilityService(core.Observability)),
 		application.NewService(NewDevToolsService(core.DevTools)),
-		application.NewService(NewTerminalService(core.Terminals, core.Webhooks, opts.Terminal)),
-		application.NewService(NewPopupTerminalService(core.PopupTerminals, core.Webhooks, opts.PopupTerminal)),
-		application.NewService(NewAgentsService(core.AgentWorkspaces, core.Webhooks, opts.Agents)),
+		application.NewService(NewTerminalService(core.Terminals, core.API, opts.Terminal)),
+		application.NewService(NewPopupTerminalService(core.PopupTerminals, core.API, opts.PopupTerminal)),
+		application.NewService(NewAgentsService(core.AgentWorkspaces, core.API, opts.Agents)),
 		application.NewService(u.updater),
 	}
 	if u.native != nil {

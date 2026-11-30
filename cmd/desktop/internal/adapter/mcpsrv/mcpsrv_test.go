@@ -682,11 +682,11 @@ func TestRawJSONRPCPostNeedsNoHandshake(t *testing.T) {
 	assert.Equal(t, "test", structured["version"])
 }
 
-// main.go's real path: MountAPI onto the webhook listener, Start binds one
-// loopback port, and the tools answer over TCP on it beside /hooks and
-// /api/status. The mount is an exact-match mux entry, so this is also what
-// pins the endpoint at exactly PathPrefix.
-func TestMountedOnTheSharedLoopbackServer(t *testing.T) {
+// main.go's real path: MountAPI onto the API server, Start binds its
+// loopback port, and the tools answer over TCP on it beside /api/status.
+// The mount is an exact-match mux entry, so this is also what pins the
+// endpoint at exactly PathPrefix.
+func TestMountedOnTheLoopbackAPIServer(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(settings.EnvDataDir, filepath.Join(root, "data"))
 	t.Setenv("HIVE_CONFIG", filepath.Join(root, "hive.yaml"))
@@ -694,6 +694,7 @@ func TestMountedOnTheSharedLoopbackServer(t *testing.T) {
 	t.Setenv(settings.EnvMockMode, "feed")
 	t.Setenv(settings.EnvHTTPEnabled, "true")
 	t.Setenv(settings.EnvHTTPPort, "0")
+	t.Setenv(settings.EnvAPIPort, "0")
 
 	cfg, err := settings.NewStore(filepath.Join(root, "config", "settings.yaml")).Effective()
 	require.NoError(t, err)
@@ -703,11 +704,11 @@ func TestMountedOnTheSharedLoopbackServer(t *testing.T) {
 
 	require.True(t, core.MountAPI(mcpsrv.PathPrefix,
 		mcpsrv.New(core, zerolog.Nop(), mcpsrv.Options{Version: "test"}).Handler()),
-		"the webhook listener exists, so the MCP server mounts")
+		"the API server exists, so the MCP server mounts")
 	seedItem(t, core, "hive", "ext-mounted", `{}`)
 	require.NoError(t, core.Start(t.Context()))
 
-	running, port := core.Webhooks.Endpoint(t.Context())
+	running, port := core.API.Endpoint(t.Context())
 	require.True(t, running)
 	endpoint := fmt.Sprintf("http://127.0.0.1:%d%s", port, mcpsrv.PathPrefix)
 
@@ -729,7 +730,7 @@ func TestMountedOnTheSharedLoopbackServer(t *testing.T) {
 
 	// The endpoint MCPEndpointAt renders into prompt text has to be the one
 	// that answers, or the printed URL points at nothing.
-	assert.Equal(t, endpoint, app.MCPEndpointAt(core.Webhooks.Host(), port))
+	assert.Equal(t, endpoint, app.MCPEndpointAt(core.API.Host(), port))
 }
 
 func webhookFlow() flow.Flow {

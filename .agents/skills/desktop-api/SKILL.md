@@ -1,27 +1,30 @@
 ---
 name: desktop-api
 description: Observe the Hive Desktop notification pipeline and force a re-poll through its loopback MCP server, instead of reading desktop-pipeline.db. Use to assert what an event produced in the inbox, force a refresh after a devserver overlay/action/scenario, discover the webhook port for a push, or confirm an actions.yml/flow edit actually loaded.
-compatibility: Requires a running desktop instance built from this worktree. The loopback HTTP server (webhook listener + MCP server) is on by default; launch.env pins its port via HIVE_DESKTOP_HTTP_PORT. An MCP client, or curl and jq.
+compatibility: Requires a running desktop instance built from this worktree. The loopback HTTP servers are on by default; launch.env pins the API and MCP port via HIVE_DESKTOP_API_PORT and the webhook port via HIVE_DESKTOP_HTTP_PORT. An MCP client, or curl and jq.
 ---
 
 # Observe the pipeline through the MCP server
 
 The desktop exposes its capabilities as MCP tools over `app.App` (ADR mcp-replaces-the-agent-facing-http-api), so
 a test asserts against a supported surface instead of `desktop-pipeline.db`.
-One loopback `http` server (on by default) serves webhook push (`/hooks/…`),
-the MCP server (`/mcp`), and the liveness probe (`/api/status`) on one port.
+Two loopback servers are on by default: the API server carries the MCP
+server (`/mcp`) and the liveness probe (`/api/status`), and the webhook
+listener carries webhook push (`/hooks/…`) on a port of its own
+(ADR the-desktop-api-has-its-own-loopback-listener).
 
 Pair this with the **devserver** skill: devserver *acts* (rewrites GitHub,
 pushes webhooks), these tools *observe and reload*.
 
 ## 1. Find the port and confirm the app is up
 
-The HTTP port is written to the worktree's `launch.env`. Liveness stays a plain
+Both ports are written to the worktree's `launch.env`. Liveness stays a plain
 GET, because a JSON-RPC handshake is the wrong shape for "is it running?":
 
 ```bash
-API=127.0.0.1:$(grep HIVE_DESKTOP_HTTP_PORT launch.env | cut -d'"' -f2)
-curl -s $API/api/status  | jq .   # {webhook:{running,host,port,pathPrefix}, api:{pathPrefix}}
+API=127.0.0.1:$(grep HIVE_DESKTOP_API_PORT launch.env | cut -d'"' -f2)
+HOOKS=127.0.0.1:$(grep HIVE_DESKTOP_HTTP_PORT launch.env | cut -d'"' -f2)
+curl -s $API/api/status  | jq .   # {webhook:{running,host,port,pathPrefix}, api:{running,host,port,pathPrefix}}
 curl -s $API/api/version | jq .   # revision + dirty flag of the running build
 ```
 

@@ -23,6 +23,7 @@ HIVE_DESKTOP_DATA_DIR="${data_root}/data" \
   HIVE_DESKTOP_DEVELOPMENT_PERF_ENABLED=true \
   HIVE_DESKTOP_HTTP_ENABLED=true \
   HIVE_DESKTOP_HTTP_PORT=8942 \
+  HIVE_DESKTOP_API_PORT=8943 \
   SHELL=/bin/bash \
   WAILS_SERVER_PORT=8941 \
   cmd/desktop/bin/hive-desktop-server

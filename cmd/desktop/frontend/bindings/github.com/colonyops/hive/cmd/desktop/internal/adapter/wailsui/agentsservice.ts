@@ -4,10 +4,7 @@
 /**
  * AgentsService gates and bootstraps the Agents area, and installs app-hosted
  * MCP servers into supported CLI configs. The control plane and the stream
- * both ride loopback HTTP, so neither crosses the Wails bridge. webhooks is here for the same reason it is in
- * TerminalService's signature — WebhookService.Endpoint is the authority on
- * whether the loopback server is running and on which port, which is what
- * Endpoint builds its base URLs from.
+ * both ride the loopback API server, so neither crosses the Wails bridge.
  * @module
  */
 

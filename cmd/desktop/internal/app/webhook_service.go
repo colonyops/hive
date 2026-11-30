@@ -125,6 +125,9 @@ func (s *WebhookService) SetState(_ context.Context, enabled bool, host string, 
 		current.HTTP.Enabled = enabled
 		current.HTTP.Host = host
 		current.HTTP.Port = port
+		if port != 0 && port == current.HTTP.APIPort {
+			return Errorf(KindInvalid, "Port %d is the API server's port (http.api_port). Pick another port for webhooks.", port)
+		}
 		if err := current.Validate(); err != nil {
 			return Wrap(err, KindInvalid, "validating webhook settings")
 		}
@@ -139,8 +142,19 @@ func (s *WebhookService) SetState(_ context.Context, enabled bool, host string, 
 // GeneratePort returns a fresh random port from the generation range without
 // persisting it: it is offered as a candidate, and saving is what commits it.
 func (s *WebhookService) GeneratePort(ctx context.Context) (int, error) {
-	port, err := settings.AllocateWebhookPort(ctx)
-	return port, Wrap(err, KindUnavailable, "allocating a webhook port")
+	apiPort := 0
+	if cfg, err := s.settings.Effective(); err == nil {
+		apiPort = cfg.HTTP.APIPort
+	}
+	for {
+		port, err := settings.AllocateWebhookPort(ctx)
+		if err != nil {
+			return 0, Wrap(err, KindUnavailable, "allocating a webhook port")
+		}
+		if port != apiPort {
+			return port, nil
+		}
+	}
 }
 
 // WebhookCapture is one sources.webhook node's most recent delivery.
