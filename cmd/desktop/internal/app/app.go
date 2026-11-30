@@ -536,7 +536,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.scheduler = a.AgentWorkspaces.Chats().NewScheduler(cfg.Logger, func(run schedule.Run) {
 		a.Events.Publish(a.ctx, events.SchedulesUpdated{Workspace: run.Workspace})
 		a.Activity.Record(a.ctx, activity.ScheduleRun(
-			run.ScheduleName, run.Workspace, string(run.Status), scheduleRunDetail(run)))
+			run.ScheduleName, run.Workspace, string(run.Status), chats.ScheduleRunDetail(run)))
 	})
 	schedules := a.AgentWorkspaces.Chats().Schedules(a.scheduler)
 	a.Schedules = &SchedulesService{schedules: schedules}
@@ -1055,7 +1055,7 @@ func (a *App) openHiveRuntime(ctx context.Context, cfg Config) error {
 	a.hiveServers.Store(servers.New(a.logger, a.sessions, hiveCfg.Servers, a.hiveVersion))
 	logDroppedHiveEvents(a.logger, hiveRuntime.Bus())
 	forwardDriveChanges(ctx, hiveRuntime.Bus(), a.Events)
-	a.agentCommands.Store(new(agentCommands(hiveCfg)))
+	a.agentCommands.Store(new(chats.ProfileCommands(hiveCfg)))
 	a.launcher = dispatch.NewRepositoryLauncher(
 		func() dispatch.SessionCreator { return a.sessions },
 		a.Stores.ItemSessions, a.Activity, cfg.Logger,
@@ -1207,7 +1207,7 @@ func (a *App) ReloadHiveRuntime(ctx context.Context) error {
 			return Wrap(err, KindInternal, "reloading the Hive config in the hive daemon")
 		}
 	}
-	a.agentCommands.Store(new(agentCommands(hiveCfg)))
+	a.agentCommands.Store(new(chats.ProfileCommands(hiveCfg)))
 	if old := a.hiveServers.Swap(servers.New(a.logger, a.sessions, hiveCfg.Servers, a.hiveVersion)); old != nil {
 		old.Close()
 	}
@@ -1244,14 +1244,3 @@ func (a *App) profileCommands() map[string]string {
 // change what an existing workspace runs — which is the guarantee the old
 // seam was reaching for (ADR the-workspace-command-is-a-template, superseding
 // ADR a-workspace-declares-its-own-authority §1-2).
-func agentCommands(cfg *config.Config) map[string]string {
-	commands := make(map[string]string, len(cfg.Agents.Profiles))
-	for key, profile := range cfg.Agents.Profiles {
-		line := profile.CommandOrDefault(key)
-		if flags := profile.ShellFlags(); flags != "" {
-			line += " " + flags
-		}
-		commands[key] = line
-	}
-	return commands
-}

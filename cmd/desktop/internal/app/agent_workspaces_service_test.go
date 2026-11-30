@@ -45,7 +45,7 @@ type workspacesOption func(*AgentWorkspacesDeps)
 // newTestAgentWorkspacesService builds a service over root with a real
 // tmuxcc.Manager on a private tmux server (tmuxtest.New): a chat's liveness is
 // a real tmux fact, and a faked one would only prove the fake. commands
-// stands in for agentCommands(hiveCfg).
+// stands in for chats.ProfileCommands(hiveCfg).
 func newTestAgentWorkspacesService(t *testing.T, root string, commands map[string]string, opts ...workspacesOption) *testWorkspaces {
 	t.Helper()
 	return newTestAgentWorkspacesServiceOn(t, tmuxtest.New(t), root, commands, opts...)

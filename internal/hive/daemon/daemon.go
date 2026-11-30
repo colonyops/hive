@@ -44,8 +44,15 @@ type Options struct {
 	// OnReady runs once the socket accepts connections.
 	OnReady func(socketPath string)
 	// OwnershipCheckInterval is how often the daemon checks it still owns its
-	// data dir and socket. Zero means every 30s.
+	// data dir and socket, and tries for the pipeline lock when HostPipeline
+	// is set. Zero means every 30s.
 	OwnershipCheckInterval time.Duration
+	// HostPipeline lets the daemon host the inbox pipeline and the chats
+	// while it holds the pipeline lock (EnvPipeline).
+	HostPipeline bool
+	// PipelineEnv reads the environment the desktop paths resolve from. nil
+	// is the process environment.
+	PipelineEnv func(string) string
 }
 
 // Run serves until ctx ends or a client calls Stop. It holds the instance
@@ -123,6 +130,30 @@ func Run(ctx context.Context, opts Options) error {
 		onError:   metrics.loopErrors.Inc,
 	})
 	go loop.run(runCtx)
+	checkInterval := opts.OwnershipCheckInterval
+	if checkInterval == 0 {
+		checkInterval = defaultOwnershipCheckInterval
+	}
+	var host *pipelineHost
+	hostDone := make(chan struct{})
+	if opts.HostPipeline {
+		host = newPipelineHost(logger, dataDir, engine, api)
+		if opts.PipelineEnv != nil {
+			host.env = opts.PipelineEnv
+		}
+		go func() {
+			defer close(hostDone)
+			host.run(runCtx, checkInterval)
+		}()
+	} else {
+		close(hostDone)
+	}
+	// The pipeline writes through the engine's session service, so it closes
+	// before the runtime does.
+	defer func() {
+		stop()
+		<-hostDone
+	}()
 	sessions := &sessionServer{api: api, logger: logger, statuses: loop.snapshot, gitStatuses: newGitStatusCache(api.GitStatuses)}
 	control := &controlServer{
 		runtime:   runtime,
@@ -135,6 +166,7 @@ func Run(ctx context.Context, opts Options) error {
 		stop:      stop,
 		logger:    logger,
 		loop:      loop.health,
+		pipeline:  host,
 		// Only the OS service units pass WaitLock.
 		supervised: opts.WaitLock,
 	}
@@ -143,7 +175,7 @@ func Run(ctx context.Context, opts Options) error {
 	interceptors := connect.WithInterceptors(metrics.interceptor())
 	mux.Handle(daemonv1connect.NewSessionServiceHandler(sessions, interceptors))
 	mux.Handle(daemonv1connect.NewDaemonServiceHandler(control, interceptors))
-	mux.Handle(wire.EnginePath, engineHandler(logger, engine, opts.Version))
+	mux.Handle(wire.EnginePath, engineHandler(logger, engine, opts.Version, host))
 	mux.HandleFunc("GET /healthz", healthz)
 	mux.Handle("GET /metrics", metrics.handler())
 
@@ -163,10 +195,6 @@ func Run(ctx context.Context, opts Options) error {
 			_ = os.Remove(socketPath)
 		}
 	}()
-	checkInterval := opts.OwnershipCheckInterval
-	if checkInterval == 0 {
-		checkInterval = defaultOwnershipCheckInterval
-	}
 	go watchClaims(runCtx, logger, checkInterval, stop, lock, socket)
 
 	server := newServer(mux)

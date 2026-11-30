@@ -3,7 +3,6 @@ package daemon
 import (
 	"context"
 	"errors"
-	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -38,6 +37,8 @@ type controlServer struct {
 	loop      func() *daemonv1.StatusLoopHealth
 	// supervised marks a daemon that an OS service unit started.
 	supervised bool
+	// pipeline is nil unless the daemon may host the pipeline.
+	pipeline *pipelineHost
 }
 
 var _ daemonv1connect.DaemonServiceHandler = (*controlServer)(nil)
@@ -51,6 +52,7 @@ func (c *controlServer) Hello(context.Context, *connect.Request[daemonv1.HelloRe
 		StatusAvailable: c.api.StatusAvailable(),
 		ProtocolVersion: wire.ProtocolVersion,
 		CatalogVersion:  wire.CatalogVersion,
+		Capabilities:    c.pipeline.capabilities(),
 	}), nil
 }
 
@@ -116,7 +118,10 @@ func (c *controlServer) Stop(context.Context, *connect.Request[daemonv1.StopRequ
 
 func (c *controlServer) Reload(ctx context.Context, req *connect.Request[daemonv1.ReloadRequest]) (*connect.Response[daemonv1.ReloadResponse], error) {
 	if scope := req.Msg.GetScope(); scope != wire.ReloadConfig {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("this daemon does not host the %s reload scope", scope))
+		if err := c.pipeline.reload(scope); err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+		return connect.NewResponse(&daemonv1.ReloadResponse{}), nil
 	}
 	if c.reload == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon cannot reload its config"))

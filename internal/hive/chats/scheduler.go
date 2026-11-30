@@ -2,6 +2,8 @@ package chats
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -159,4 +161,19 @@ func (s *Service) NewScheduler(logger zerolog.Logger, onRun func(schedule.Run)) 
 		Logger:   logger,
 		OnRun:    onRun,
 	})
+}
+
+// ScheduleRunDetail is the activity line a schedule run records.
+func ScheduleRunDetail(run schedule.Run) string {
+	parts := []string{string(run.Reason)}
+	if run.Missed > 0 {
+		parts = append(parts, fmt.Sprintf("%d missed", run.Missed))
+	}
+	if run.SessionID != "" {
+		parts = append(parts, fmt.Sprintf("chat %s", run.SessionID))
+	}
+	if run.Error != "" {
+		parts = append(parts, run.Error)
+	}
+	return strings.Join(parts, " · ")
 }
