@@ -3,10 +3,12 @@ import { computed } from 'vue'
 import { pullRequestMetadata } from '../lib/itemPresentation'
 import IconBadgeCheck from '~icons/lucide/badge-check'
 import IconCheck from '~icons/lucide/check'
+import IconEye from '~icons/lucide/eye'
 import IconGitPullRequestDraft from '~icons/lucide/git-pull-request-draft'
 import IconLoader from '~icons/lucide/loader'
 import IconMessageCircleWarning from '~icons/lucide/message-circle-warning'
 import IconX from '~icons/lucide/x'
+import AppTooltip from '@hive/ui/components/ui/AppTooltip.vue'
 import type { InboxItem } from '../types/feed'
 
 const props = withDefaults(defineProps<{ item: InboxItem; mode?: 'full' | 'status' | 'review' | 'changes' }>(), {
@@ -63,22 +65,14 @@ const reviewLabel = computed(() => {
       return ''
   }
 })
-const reviewShortLabel = computed(() => {
-  switch (metadata.value?.review) {
-    case 'approved':
-      return 'Approved'
-    case 'draft':
-      return 'Draft'
-    default:
-      return reviewLabel.value
-  }
-})
 const reviewIcon = computed(() => {
   switch (metadata.value?.review) {
     case 'approved':
       return IconBadgeCheck
     case 'changes_requested':
       return IconMessageCircleWarning
+    case 'review_required':
+      return IconEye
     default:
       return IconGitPullRequestDraft
   }
@@ -107,31 +101,31 @@ const visible = computed(() => showStatus.value || showReview.value || showChang
 <template>
   <span
     v-if="metadata && visible"
-    class="inline-flex shrink-0 items-center gap-3 font-mono text-micro"
+    class="inline-flex shrink-0 items-center gap-2 font-mono text-micro"
     data-testid="pr-metadata"
   >
-    <span
-      v-if="showStatus"
-      class="inline-flex shrink-0 items-center gap-1.5"
-      :class="ciTone"
-      :aria-label="ciLabel"
-      :title="ciLabel"
-      data-testid="pr-ci"
-    >
-      <component :is="ciIcon" class="size-3.5" :class="ciIconMotion" :stroke-width="2.5" aria-hidden="true" />
-      <span v-if="mode === 'full'">{{ ciLabel }}</span>
-    </span>
-    <span
-      v-if="showReview"
-      class="inline-flex shrink-0 items-center gap-1.5"
-      :class="reviewTone"
-      :aria-label="reviewLabel"
-      :title="reviewLabel"
-      data-testid="pr-review"
-    >
-      <component :is="reviewIcon" v-if="mode === 'full'" class="size-3.5" aria-hidden="true" />
-      <span>{{ mode === 'review' ? reviewShortLabel : reviewLabel }}</span>
-    </span>
+    <AppTooltip v-if="showStatus" :text="ciLabel">
+      <span
+        class="inline-flex shrink-0 items-center"
+        :class="ciTone"
+        role="img"
+        :aria-label="ciLabel"
+        data-testid="pr-ci"
+      >
+        <component :is="ciIcon" class="size-3.5" :class="ciIconMotion" :stroke-width="2.5" aria-hidden="true" />
+      </span>
+    </AppTooltip>
+    <AppTooltip v-if="showReview" :text="reviewLabel">
+      <span
+        class="inline-flex shrink-0 items-center"
+        :class="reviewTone"
+        role="img"
+        :aria-label="reviewLabel"
+        data-testid="pr-review"
+      >
+        <component :is="reviewIcon" class="size-3.5" aria-hidden="true" />
+      </span>
+    </AppTooltip>
     <span
       v-if="showChanges"
       class="inline-flex shrink-0 items-center gap-1"

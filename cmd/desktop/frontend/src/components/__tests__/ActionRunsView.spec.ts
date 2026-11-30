@@ -81,7 +81,8 @@ describe('ActionRunsView', () => {
 
     expect(wrapper.findAll('[data-testid="action-run-row"]')).toHaveLength(2)
     expect(wrapper.get('[data-testid="action-run-title"]').text()).toBe('Deploy')
-    expect(wrapper.get('[data-testid="action-run-status"]').text()).toBe('Failed')
+    expect(wrapper.get('[data-testid="action-run-status"]').attributes('aria-label')).toBe('Failed')
+    expect(wrapper.get('[data-testid="action-run-status"]').text()).toBe('')
     expect(wrapper.get('[data-testid="action-run-error"]').text()).toBe('exit status 3')
     expect(wrapper.findAll('[data-testid="action-run-attempt"]').map((h) => h.text())).toEqual([
       'Attempt 1',

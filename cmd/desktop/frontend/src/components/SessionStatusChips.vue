@@ -7,9 +7,14 @@ import IconCheck from '~icons/lucide/check'
 import IconCopy from '~icons/lucide/copy'
 import IconFileDiff from '~icons/lucide/file-diff'
 import IconGitBranch from '~icons/lucide/git-branch'
+import IconGitMerge from '~icons/lucide/git-merge'
 import IconGitPullRequest from '~icons/lucide/git-pull-request'
+import IconGitPullRequestClosed from '~icons/lucide/git-pull-request-closed'
+import IconGitPullRequestDraft from '~icons/lucide/git-pull-request-draft'
+import IconLoader from '~icons/lucide/loader'
 import IconTriangleAlert from '~icons/lucide/triangle-alert'
 import IconUpload from '~icons/lucide/upload'
+import IconX from '~icons/lucide/x'
 import AppTooltip from '@hive/ui/components/ui/AppTooltip.vue'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import { useClipboard } from '@hive/ui/composables/useClipboard'
@@ -48,13 +53,50 @@ const animateArrival = computed(() => !props.pullRequest?.cached)
 // worth a chip: a branch without one is the normal state of an unpushed session.
 const pr = computed(() => (props.pullRequest?.status === 'found' ? props.pullRequest : null))
 
-const prLabel = computed(() => {
+const prIcon = computed(() => {
+  const found = pr.value
+  if (found?.state === 'MERGED') return IconGitMerge
+  if (found?.state === 'CLOSED') return IconGitPullRequestClosed
+  if (found?.isDraft) return IconGitPullRequestDraft
+  return IconGitPullRequest
+})
+
+const prStateLabel = computed(() => {
   const found = pr.value
   if (!found) return ''
-  if (found.state === 'MERGED') return `#${found.number} merged`
-  if (found.state === 'CLOSED') return `#${found.number} closed`
-  return found.isDraft ? `#${found.number} draft` : `#${found.number}`
+  if (found.state === 'MERGED') return 'Merged'
+  if (found.state === 'CLOSED') return 'Closed'
+  if (found.isDraft) return 'Draft'
+  if (found.reviewDecision === 'CHANGES_REQUESTED') return 'Changes requested'
+  if (found.reviewDecision === 'APPROVED') return 'Approved'
+  return 'Open'
 })
+
+const checksLabel = computed(() => {
+  switch (pr.value?.checks) {
+    case 'passing':
+      return 'Checks pass'
+    case 'failing':
+      return 'Checks fail'
+    case 'pending':
+      return 'Checks pending'
+    default:
+      return ''
+  }
+})
+
+const checksIcon = computed(() => {
+  switch (pr.value?.checks) {
+    case 'passing':
+      return IconCheck
+    case 'failing':
+      return IconX
+    default:
+      return IconLoader
+  }
+})
+
+const prTooltip = computed(() => [prStateLabel.value, checksLabel.value].filter(Boolean).join(' · '))
 
 const prTone = computed(() => {
   const found = pr.value
@@ -169,18 +211,32 @@ async function copyLink(): Promise<void> {
         <span v-if="showGitGroup" class="mx-2 h-3.5 w-px shrink-0 bg-border" aria-hidden="true" />
 
         <div class="flex shrink-0 items-center gap-1">
-          <button
-            v-if="pr"
-            type="button"
-            class="flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 hover:bg-chip"
-            :class="prTone"
-            data-testid="session-status-pr"
-            @click="openPullRequest"
-          >
-            <IconGitPullRequest class="size-3" aria-hidden="true" />
-            <span class="font-mono">{{ prLabel }}</span>
-            <span v-if="pr.checks" :class="checksTone" data-testid="session-status-checks">{{ pr.checks }}</span>
-          </button>
+          <AppTooltip v-if="pr" :text="prTooltip">
+            <button
+              type="button"
+              class="flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 hover:bg-chip"
+              :class="prTone"
+              :aria-label="`Pull request #${pr.number}: ${prTooltip}`"
+              data-testid="session-status-pr"
+              @click="openPullRequest"
+            >
+              <component :is="prIcon" class="size-3" aria-hidden="true" />
+              <span class="font-mono">#{{ pr.number }}</span>
+              <component
+                :is="checksIcon"
+                v-if="checksLabel"
+                class="size-3"
+                :class="[
+                  checksTone,
+                  pr.checks === 'pending' ? 'motion-safe:animate-spin motion-safe:[animation-duration:1.8s]' : '',
+                ]"
+                :stroke-width="2.5"
+                role="img"
+                :aria-label="checksLabel"
+                data-testid="session-status-checks"
+              />
+            </button>
+          </AppTooltip>
 
           <IconButton
             v-if="pr"
