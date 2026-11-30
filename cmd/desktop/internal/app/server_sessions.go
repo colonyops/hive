@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/platform/promptfile"
 
 	"github.com/colonyops/hive/internal/domain/multiplexer"

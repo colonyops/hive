@@ -12,7 +12,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/ingest"
+	"github.com/colonyops/hive/internal/hive/pipeline/ingest"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/hive/pipeline/sources/connector"
 	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"

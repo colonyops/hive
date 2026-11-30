@@ -22,7 +22,7 @@ const interruptedOutputCommandError = "interrupted: application stopped while ac
 // background would be unauthorized and unsafe.
 //
 // Only the pipeline owner calls this, once, after it takes the pipeline lock
-// and before any store exists. It writes both job and output_command rows, so
+// and before the pipeline starts. It writes both job and output_command rows, so
 // it lives on DB (placement clause 4).
 func (db *DB) RecoverInterruptedOutputCommands(ctx context.Context) error {
 	now := time.Now().UnixMilli()

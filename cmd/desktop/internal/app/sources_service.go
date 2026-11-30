@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/ingest"
+	"github.com/colonyops/hive/internal/hive/pipeline/ingest"
 	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
 	"github.com/colonyops/hive/internal/hive/pipeline/sources/rss"
 )

@@ -14,10 +14,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/profileimg"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime/js"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/runtime"
+	"github.com/colonyops/hive/internal/hive/pipeline/runtime/js"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/hive/pipeline/sourcemark"
 	"github.com/colonyops/hive/internal/hive/pipeline/sources/exec"

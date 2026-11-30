@@ -16,7 +16,7 @@ import (
 
 	"github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/e2e"
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/pkg/logutils"
 	"github.com/wailsapp/wails/v3/pkg/application"

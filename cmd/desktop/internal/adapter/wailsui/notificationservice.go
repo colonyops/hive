@@ -8,7 +8,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 )
 
@@ -97,7 +97,7 @@ func (n FlowNotifier) Notify(_ context.Context, in dispatch.SystemNotification) 
 	// native call to make and no notification permission to need: the
 	// in-app toast itself is not this port's job any more. events.go
 	// subscribes to the core's NotificationRaised (published once this
-	// Notify returns successfully, see app.go's observedNotifier) and emits
+	// Notify returns successfully, see observedNotifier in internal/hive/pipeline) and emits
 	// notification:toast from there — the frontend's behavior is unchanged,
 	// only where the emission happens moved off this ad hoc call site.
 	if in.InApp {

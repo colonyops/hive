@@ -19,14 +19,13 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/mcpcatalog"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/prompts"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/ptyterm"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/schedule"
 	"github.com/colonyops/hive/internal/domain/terminal"
 	"github.com/colonyops/hive/internal/domain/terminal/assess"
 	terminalstatus "github.com/colonyops/hive/internal/domain/terminal/status"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 	"github.com/colonyops/hive/internal/platform/execenv"
@@ -1615,7 +1614,7 @@ func (s *AgentWorkspacesService) launchTerminal(ctx context.Context, rec stores.
 	env := []string{
 		"HIVE_AGENT_SESSION=" + rec.ID,
 		"HIVE_AGENT_WORKSPACE=" + opts.dir,
-		ptyterm.ImageProtocolEnv,
+		promptfile.ImageProtocolEnv,
 	}
 	if rec.EndToken != "" {
 		env = append(env, "HIVE_AGENT_SESSION_TOKEN="+rec.EndToken)

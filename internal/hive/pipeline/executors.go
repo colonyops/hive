@@ -1,22 +1,22 @@
-package app
+package pipeline
 
 import (
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 )
 
 // outputExecutors builds the dispatch executor map: one Executor per action
 // type the output worker can run. It is a function of its dependencies
 // rather than a method so TestOutputExecutorsCoverEveryActionType can hold it
-// against actions.Types() without standing up an App — the same split
-// buildSources/sourceFactories uses for the connector registry.
+// against actions.Types() without standing up a Runner — the same split
+// sourceFactories uses for the connector registry.
 //
 // The map is not a mirror of the actions.yml catalog: dispatch.ActionTypeNotify
 // and dispatch.ActionTypeCreateTask belong to flow terminals. Their config
 // lives in the flow, not in actions.yml, so they have no registry entry in
 // package actions and never will -- FlowActions resolves them from the live
-// flow set instead (see buildOutputWorker). The invariant the test holds is
+// flow set instead (see New). The invariant the test holds is
 // therefore coverage of actions.Types(), not set equality with this map's
 // keys.
 //

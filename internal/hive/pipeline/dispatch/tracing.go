@@ -2,6 +2,8 @@ package dispatch
 
 import "github.com/colonyops/hive/internal/platform/observe"
 
+// The scope name keeps the path from before the move to internal/hive/pipeline,
+// so existing dashboards and queries keep their series.
 var tracer = observe.Tracer("/internal/app/dispatch")
 
 // A dispatched action is a trigger, so Dispatcher.Execute roots one span per

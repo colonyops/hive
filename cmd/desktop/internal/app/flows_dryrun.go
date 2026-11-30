@@ -3,8 +3,8 @@ package app
 import (
 	"context"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
 	"github.com/colonyops/hive/internal/hive/pipeline/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/runtime"
 	"github.com/colonyops/hive/internal/hive/pipeline/sources"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )

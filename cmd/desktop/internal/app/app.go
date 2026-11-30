@@ -18,14 +18,10 @@ import (
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/applets"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/hivewatch"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/ingest"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/profileimg"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/ptyterm"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/report"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime/js"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/schedule"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/terminalimg"
 	"github.com/colonyops/hive/internal/config"
@@ -34,15 +30,16 @@ import (
 	"github.com/colonyops/hive/internal/hive"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	hiveevents "github.com/colonyops/hive/internal/hive/events"
+	"github.com/colonyops/hive/internal/hive/pipeline"
 	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/activity"
 	"github.com/colonyops/hive/internal/hive/pipeline/dirwatch"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/ingest"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/hive/pipeline/sourcemark"
-	"github.com/colonyops/hive/internal/hive/pipeline/sources/connector"
-	execsource "github.com/colonyops/hive/internal/hive/pipeline/sources/exec"
 	"github.com/colonyops/hive/internal/hive/pipeline/sources/gitea"
 	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
 	"github.com/colonyops/hive/internal/hive/pipeline/sources/github/ghclient"
@@ -193,31 +190,14 @@ type App struct {
 	// There is no auth beside it: the connector reads public feeds.
 	rssFetchers *rss.Fetchers
 
-	pipeline pipelineOwner
+	// ownership is this process's claim on the data directory's pipeline. It
+	// is released after the database closes, so no write lands after another
+	// process takes over.
+	ownership *pipeline.Ownership
+	// pipeline runs the producer, the flow engine, the output worker and
+	// retention when this process owns the data directory.
+	pipeline *pipeline.Runner
 
-	// sources resolves the current flow set into live connector instances.
-	// Both ingress paths go through it — the poll producer takes its
-	// pull-mode instances, the webhook listener its push-mode ones — so a
-	// connector is constructed one way regardless of how it delivers.
-	sources *ingest.Resolver
-
-	// Background subsystems, owned here so main.go stops holding them.
-	// Uniform lifecycle through a plugs manager was evaluated and declined
-	// for now — see the note on Close.
-	producer *ingest.Producer
-	engine   *runtime.Engine
-	// scripts is the one script-language registry in the process. The engine's
-	// runners and a dry run's throwaway runner resolve `function` nodes through
-	// the same one, so a flow cannot execute differently depending on which
-	// asked for it.
-	scripts *runtime.ScriptRegistry
-	outputs *dispatch.Worker
-	// dispatcher is shared with the worker rather than private to it: a
-	// terminal action runs the same executors without a durable command
-	// behind it, and a second dispatcher would be a second executor map to
-	// keep in step.
-	dispatcher  *dispatch.Dispatcher
-	retention   *ingest.Maintenance
 	webhook     *webhook.Listener
 	webhookHost string
 	webhookPort int
@@ -348,16 +328,6 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		a.fetchers.SetSearchTTL(a.pollInterval)
 	}
 
-	if err := a.claimPipeline(ctx, cfg.Paths.StateDir); err != nil {
-		cancel()
-		return nil, err
-	}
-	built := false
-	defer func() {
-		if !built {
-			_ = a.pipeline.lock.Release()
-		}
-	}()
 	dbOptions := queries.DefaultOpenOptions()
 	dbOptions.PauseCommit = cfg.Settings.Development.Debug.PauseCommit
 	dbOptions.Logger = cfg.Logger
@@ -366,15 +336,17 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		cancel()
 		return nil, fmt.Errorf("open desktop store: %w", err)
 	}
-	if a.OwnsPipeline() {
-		// Both rewrite rows another process may be using, so only the owner
-		// runs them.
-		compactPipelineStoreAtStartup(ctx, db, queries.DatabasePath(cfg.Paths.StateDir), cfg.Logger)
-		if err := db.RecoverInterruptedOutputCommands(ctx); err != nil {
-			cancel()
-			return nil, errors.Join(fmt.Errorf("recover interrupted commands: %w", err), db.Close())
-		}
+	a.ownership, err = pipeline.Claim(ctx, cfg.Logger, cfg.Paths.StateDir, db)
+	if err != nil {
+		cancel()
+		return nil, errors.Join(err, db.Close())
 	}
+	built := false
+	defer func() {
+		if !built {
+			_ = a.ownership.Release()
+		}
+	}()
 	a.db = db
 	a.Stores = datastores.New(db, datastores.Options{Logger: cfg.Logger})
 
@@ -459,16 +431,40 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	// no connection callback to drop its cache on.
 	a.rssFetchers = rss.NewFetchers(cfg.Logger)
 
-	a.retention = ingest.NewMaintenance(db, retentionPolicy(cfg.Settings.Retention), ingest.DefaultRetentionInterval, cfg.Logger)
-	a.scripts = runtime.NewScriptRegistry()
-	a.scripts.Register(js.New(runtime.NewScriptPool(0)))
-	a.engine = a.buildEngine(cfg.Logger)
-	a.sources = a.buildSources(cfg.Logger)
-	a.producer = a.buildProducer(cfg.Logger)
+	a.pipeline = pipeline.New(runCtx, cfg.Logger, pipeline.Config{
+		Ownership: a.ownership,
+		DB:        db,
+		Stores:    a.Stores,
+		Bus:       a.Events,
+		Flows:     a.flowStore,
+		Actions:   a.actionStore,
+		Fetchers: pipeline.Fetchers{
+			GitHub:  a.fetchers,
+			Grafana: a.grafanaFetchers,
+			PostHog: a.posthogFetchers,
+			Gitea:   a.giteaFetchers,
+			RSS:     a.rssFetchers,
+		},
+		Env:          a.execEnv,
+		Activity:     a.Activity,
+		Jobs:         a.Jobs,
+		PollInterval: a.pollInterval,
+		Retention:    cfg.Settings.Retention,
+		PauseIngest:  cfg.Settings.Development.Debug.PauseIngest,
+		Mock:         cfg.MockMode != "",
+	}, pipeline.Ports{
+		Notifier:   cfg.Notifier,
+		Gate:       cfg.Gate,
+		Launcher:   a.launcher,
+		Workspaces: workspaceLauncher{a},
+		Messages:   func() dispatch.MessageService { return a.hive.Messages() },
+		Tasks:      func() dispatch.TaskCreator { return a.hive.HC() },
+		Remotes:    a.generatedRemote,
+	})
 	a.openWebhook(runCtx, cfg)
 
-	a.Sources = newSourcesService(a.producer, a.fetchers, a.rssFetchers, a.pipelineRefusal)
-	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.producer, Fetchers: a.fetchers, LookPath: a.execEnv.LookPath})
+	a.Sources = newSourcesService(a.pipeline.Producer(), a.fetchers, a.rssFetchers, a.pipelineRefusal)
+	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.pipeline.Producer(), Fetchers: a.fetchers, LookPath: a.execEnv.LookPath})
 	a.TerminalImages = &TerminalImagesService{store: terminalimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "terminal-images"))}
 	profileImages := profileimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "profiles"))
 	sourceMarks := sourcemark.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "webhookmarks"))
@@ -478,7 +474,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		Creds:    a.credentials,
 		Images:   profileImages,
 		Marks:    sourceMarks,
-		Scripts:  a.scripts,
+		Scripts:  a.pipeline.Scripts(),
 		Settings: a.settingsStore,
 		Events:   a.Events,
 	})
@@ -549,10 +545,9 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		Events:          a.Events,
 		Logger:          cfg.Logger,
 	})
-	a.outputs = a.buildOutputWorker(cfg)
-	a.Jobs.setCommandCanceller(a.outputs.Cancel)
+	a.Jobs.setCommandCanceller(a.pipeline.Worker().Cancel)
 	a.ActionRuns = newActionRunsService(a.Stores.ActionRuns, dispatch.NewFlowActions(a.flowStore, a.actionStore))
-	a.Inbox = newInboxService(InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.outputs, Remotes: a.generatedRemote, Paused: a.pipelineRefusal})
+	a.Inbox = newInboxService(InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.pipeline.Worker(), Remotes: a.generatedRemote, Paused: a.pipelineRefusal})
 	a.MenuBar = newMenuBarService(MenuBarDeps{
 		Settings: cfg.SettingsStore,
 		Flows:    a.flowStore,
@@ -567,7 +562,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		Windows: a.terminals, Tmux: a.terminals,
 		Servers: a.hiveServers.Load, ServerTmux: a.serverTerminals.SessionTmux,
 		AgentWindows: a.terminals, AgentCommands: a.profileCommands,
-		Jobs: a.Jobs, Items: a.Stores.InboxItems, Links: a.Stores.ItemSessions, Catalog: a.actionStore, Dispatcher: a.dispatcher,
+		Jobs: a.Jobs, Items: a.Stores.InboxItems, Links: a.Stores.ItemSessions, Catalog: a.actionStore, Dispatcher: a.pipeline.Dispatcher(),
 		Recorder: a.Activity, Events: a.Events, Logger: cfg.Logger,
 		Forges: newSessionForges(
 			newGitHubForge(gitHubClient, a.credentials),
@@ -621,69 +616,10 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	// Schedules are saved with the manifest, so the write that reaches the
 	// running loop is the workspace editor's, not a route of its own.
 	a.AgentWorkspaces.OnSchedulesChanged = func(string) { a.scheduler.Reload() }
+	a.pipeline.Own(a.scheduler)
 
 	built = true
 	return a, nil
-}
-
-type pipelineCompactor interface {
-	Compact(context.Context, queries.CompactionPolicy) (queries.CompactionResult, error)
-}
-
-func compactPipelineStoreAtStartup(ctx context.Context, db pipelineCompactor, path string, logger zerolog.Logger) {
-	before, beforeErr := os.Stat(path)
-	started := time.Now()
-	result, compactErr := db.Compact(ctx, queries.DefaultCompactionPolicy())
-	duration := time.Since(started)
-	after, afterErr := os.Stat(path)
-
-	if beforeErr != nil {
-		logger.Warn().Err(beforeErr).Str("path", path).Msg("pipeline compaction: measure size before maintenance")
-	}
-	if afterErr != nil {
-		logger.Warn().Err(afterErr).Str("path", path).Msg("pipeline compaction: measure size after maintenance")
-	}
-
-	if compactErr != nil {
-		event := logger.Warn().Err(compactErr).Dur("duration", duration)
-		if beforeErr == nil {
-			event = event.Int64("before_bytes", before.Size())
-		}
-		if afterErr == nil {
-			event = event.Int64("after_bytes", after.Size())
-		}
-		event.Msg("pipeline compaction failed; startup continuing")
-		return
-	}
-
-	ratio := float64(0)
-	if result.PageCount > 0 {
-		ratio = float64(result.FreelistCount) / float64(result.PageCount)
-	}
-	if !result.Compacted {
-		logger.Debug().
-			Int64("page_count", result.PageCount).
-			Int64("freelist_count", result.FreelistCount).
-			Float64("reclaimable_ratio", ratio).
-			Int64("reclaimable_bytes", result.ReclaimableBytes).
-			Dur("duration", duration).
-			Msg("pipeline compaction skipped")
-		return
-	}
-
-	event := logger.Info().
-		Int64("page_count", result.PageCount).
-		Int64("freelist_count", result.FreelistCount).
-		Float64("reclaimable_ratio", ratio).
-		Int64("reclaimable_bytes", result.ReclaimableBytes).
-		Dur("duration", duration)
-	if beforeErr == nil {
-		event = event.Int64("before_bytes", before.Size())
-	}
-	if afterErr == nil {
-		event = event.Int64("after_bytes", after.Size())
-	}
-	event.Msg("pipeline database compacted")
 }
 
 // Start runs the background subsystems: the config watchers, the output
@@ -712,12 +648,8 @@ func (a *App) Start(ctx context.Context) error {
 	// After the watcher, so the scheduler's first pass evaluates the workspace
 	// set the watcher is already keeping current.
 	owner := a.OwnsPipeline()
-	if owner {
-		if err := a.startPipeline(ctx); err != nil {
-			return err
-		}
-	} else {
-		a.awaitPipeline()
+	if err := a.pipeline.Start(ctx); err != nil {
+		return err
 	}
 	if a.webhook != nil {
 		a.webhook.PauseIngest(a.pipelineRefusal)
@@ -810,7 +742,6 @@ func (a *App) HiveConn() *sql.DB {
 // tolerates it or a plugs release makes signal registration optional.
 func (a *App) Close() error {
 	a.cancel()
-	a.stopAwaitingPipeline()
 
 	if a.Applets != nil {
 		a.Applets.Stop()
@@ -825,19 +756,7 @@ func (a *App) Close() error {
 	// Before the terminals: a pass in flight is launching chats through them,
 	// and stopping the transport underneath it would fail a launch that has
 	// already been recorded as made.
-	if a.scheduler != nil {
-		a.scheduler.Stop()
-	}
-	if a.producer != nil {
-		a.producer.Stop()
-	}
-	if a.outputs != nil {
-		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(a.ctx), 3*time.Second)
-		if stopErr := a.outputs.Stop(stopCtx); stopErr != nil {
-			a.logger.Warn().Err(stopErr).Msg("action dispatch shutdown")
-		}
-		cancel()
-	}
+	a.pipeline.Stop()
 
 	// Before the webhook listener: a terminal WebSocket has hijacked its
 	// connection, which http.Server.Shutdown neither tracks nor closes, so the
@@ -877,8 +796,8 @@ func (a *App) Close() error {
 		}
 		cancel()
 	}
-	a.engine.Stop()
-	a.retention.Stop()
+	a.pipeline.Close()
+	var err error
 	if a.flowsWatcher != nil {
 		a.flowsWatcher.Close()
 	}
@@ -897,9 +816,8 @@ func (a *App) Close() error {
 	if fleet := a.hiveServers.Load(); fleet != nil {
 		fleet.Close()
 	}
-	var err error
 	if a.hiveRuntime != nil {
-		if closeErr := a.hiveRuntime.Close(); closeErr != nil {
+		if closeErr := a.hiveRuntime.Close(); closeErr != nil && err == nil {
 			err = fmt.Errorf("close hive runtime: %w", closeErr)
 		}
 	}
@@ -914,8 +832,8 @@ func (a *App) Close() error {
 	if closeErr := a.db.Close(); closeErr != nil && err == nil {
 		err = fmt.Errorf("close desktop store: %w", closeErr)
 	}
-	if releaseErr := a.pipeline.lock.Release(); releaseErr != nil && err == nil {
-		err = fmt.Errorf("release pipeline lock: %w", releaseErr)
+	if releaseErr := a.ownership.Release(); releaseErr != nil && err == nil {
+		err = releaseErr
 	}
 	return err
 }
@@ -1094,8 +1012,7 @@ func (a *App) openAgentWorkspaces(root string, logger zerolog.Logger) {
 // directly — the e2e source-to-commit harness, which stands in for a producer
 // tick.
 func (a *App) PublishLogAppended(nextOffset int64) {
-	a.engine.Wake()
-	a.Events.Publish(a.ctx, events.LogAppended{NextOffset: nextOffset})
+	a.pipeline.PublishLogAppended(nextOffset)
 }
 
 // PublishFlowsUpdated announces a change to the flow set, reinstalls the
@@ -1108,7 +1025,7 @@ func (a *App) PublishLogAppended(nextOffset int64) {
 // one drain — the flows watcher coalesces a deploy's flow and layout writes
 // into a single reload before this is called.
 func (a *App) PublishFlowsUpdated(reason string) {
-	a.engine.Reload()
+	a.pipeline.ReloadFlows()
 	a.Events.Publish(a.ctx, events.FlowsUpdated{Reason: reason})
 	a.runSourcesForFlowChange()
 }
@@ -1144,99 +1061,13 @@ func (a *App) MountAPI(prefix string, h http.Handler) bool {
 	return true
 }
 
-// buildEngine wires the flow engine over the store and the live flow set. It
-// runs in every mode, including the mock ones: a fixture that seeds inbox
-// items also appends the source snapshot they came from, so the engine's
-// replay recomputes exactly the membership the fixture declared rather than
-// contradicting it.
-func (a *App) buildEngine(logger zerolog.Logger) *runtime.Engine {
-	return runtime.NewEngine(runtime.EngineOptions{
-		Log:      a.Stores.EventLog,
-		Items:    a.Stores.InboxItems,
-		Commits:  a.Stores.EventLog,
-		KV:       a.Stores.NodeKV,
-		Flows:    a.flowStore,
-		Scripts:  a.scripts,
-		Logger:   logger,
-		Events:   a.Events,
-		Recorder: a.Activity,
-	})
-}
-
-// buildSources wires the instance half of every source connector's
-// declaration. The descriptors are static and live in the registry; the
-// factories need dependencies — the GitHub fetcher — and so are built here,
-// at the one place that holds them.
-//
-// TestFactoriesCoverEveryDescriptor fails if a registered connector has no
-// factory, which is the failure mode this split trades for: a connector
-// declared and not wired is a source node the editor offers and nothing ever
-// polls.
-func (a *App) buildSources(logger zerolog.Logger) *ingest.Resolver {
-	return ingest.NewResolver(a.flowStore, sourceFactories(a.fetchers, a.grafanaFetchers, a.posthogFetchers, a.giteaFetchers, a.rssFetchers, a.execEnv), logger)
-}
-
-// sourceFactories is the instance half of the connector registry. It is a
-// function of its dependencies rather than a method so the bijection test can
-// hold it against the descriptors without standing up an App.
-func sourceFactories(fetchers *ghsource.Fetchers, grafanaFetchers *grafana.Fetchers, posthogFetchers *posthog.Fetchers, giteaFetchers *gitea.Fetchers, rssFetchers *rss.Fetchers, env execsource.Environment) map[string]connector.Factory {
-	factories := map[string]connector.Factory{
-		webhook.Descriptor.Type:    webhook.NewFactory(),
-		execsource.Descriptor.Type: execsource.NewFactory(env),
-	}
-	// Mock modes have no fetchers, so the GitHub connector has nothing to
-	// construct instances over and is left out of the map: resolving one logs
-	// and skips rather than dereferencing nil.
-	if fetchers != nil {
-		factories[ghsource.Descriptor.Type] = ghsource.NewFactory(fetchers)
-	}
-	// Always wired in a real build; the nil guard is only for the bijection test.
-	if grafanaFetchers != nil {
-		factories[grafana.MetricsDescriptor.Type] = grafana.NewMetricsFactory(grafanaFetchers)
-		factories[grafana.AlertsDescriptor.Type] = grafana.NewAlertsFactory(grafanaFetchers)
-		factories[grafana.IRMAlertsDescriptor.Type] = grafana.NewIRMAlertsFactory(grafanaFetchers)
-	}
-	if posthogFetchers != nil {
-		factories[posthog.ErrorsDescriptor.Type] = posthog.NewErrorsFactory(posthogFetchers)
-		factories[posthog.AlertsDescriptor.Type] = posthog.NewAlertsFactory(posthogFetchers)
-	}
-	if giteaFetchers != nil {
-		factories[gitea.Descriptor.Type] = gitea.NewFactory(giteaFetchers)
-	}
-	if rssFetchers != nil {
-		factories[rss.Descriptor.Type] = rss.NewFactory(rssFetchers)
-	}
-	return factories
-}
-
 // lastTicker keeps mock modes' missing producer a nil interface rather than
 // a non-nil one wrapping a nil pointer.
 func (a *App) lastTicker() LastTicker {
-	if a.producer == nil {
-		return nil
+	if producer := a.pipeline.Producer(); producer != nil {
+		return producer
 	}
-	return a.producer
-}
-
-// buildProducer starts nothing; it wires the event-log producer over every
-// enabled pull-mode source node across all flows. Mock modes have no fetcher
-// and therefore no producer.
-func (a *App) buildProducer(logger zerolog.Logger) *ingest.Producer {
-	if a.fetchers == nil {
-		return nil
-	}
-	producer := ingest.NewProducer(ingest.ProducerDeps{
-		Ingester:  a.Stores.InboxItems,
-		Snapshots: a.Stores.EventLog,
-		Heads:     a.Stores.SourceHeads,
-		Sources:   a.sources,
-		Interval:  a.pollInterval,
-		Notifier:  a,
-		Logger:    logger,
-	})
-	producer.SetRecorder(a.Activity)
-	producer.SetDebugPause(a.settings.Development.Debug.PauseIngest)
-	return producer
+	return nil
 }
 
 // generatedRemote reads the engine per call so a config reload changes the
@@ -1245,75 +1076,12 @@ func (a *App) generatedRemote(repo, itemURL string) string {
 	return a.hive.Sessions().GeneratedRemote(repo, itemURL)
 }
 
-// buildOutputWorker wires the output worker. Mock modes keep the worker for
-// explicit detail-pane confirmation RPCs but never start its loop: that keeps
-// the configured action path real in e2e while stopping a background shell
-// action from compromising fixture determinism.
-func (a *App) buildOutputWorker(cfg Config) *dispatch.Worker {
-	messages := func() dispatch.MessageService { return a.hive.Messages() }
-	tasks := func() dispatch.TaskCreator { return a.hive.HC() }
-	a.dispatcher = dispatch.NewDispatcher(outputExecutors(a.launcher, a.AgentWorkspaces, messages, tasks, a.observedNotifier(cfg.Notifier), cfg.Gate, a.Stores.InboxItems, a.execEnv, cfg.Logger), a.generatedRemote)
-	worker := dispatch.NewWorker(a.Stores.OutputCommands, dispatch.NewFlowActions(a.flowStore, a.actionStore), a.dispatcher, dispatch.DefaultOutputWorkerInterval, cfg.Logger)
-	worker.SetRecorder(a.Activity)
-	worker.SetJobRecorder(a.Jobs)
-	worker.SetRunLogSink(a.Stores.ActionRuns)
-	return worker
-}
+// workspaceLauncher reaches AgentWorkspaces at launch time, because the
+// pipeline is built before that service is.
+type workspaceLauncher struct{ a *App }
 
-// retentionPolicy applies retention.action_runs over the defaults. It is read
-// once at startup, like polling.interval, so a change needs a restart.
-func retentionPolicy(r settings.RetentionSettings) queries.RetentionPolicy {
-	policy := queries.DefaultRetentionPolicy()
-	if r.ActionRuns > 0 {
-		policy.ActionRunLimit = int64(r.ActionRuns)
-	}
-	return policy
-}
-
-// observedNotifier decorates the adapter's delivery port so the core learns
-// when a notify terminal's delivery actually reaches the user. dispatch's
-// NotifyExecutor calls this port directly and never touches the event bus —
-// events carry payloads in the core, not in dispatch, which is why the wrap
-// happens here instead: app.go is where Config's driven port enters the
-// core. Only a successful delivery publishes: dispatch itself retries a
-// failed one rather than recording it, so announcing on error would report a
-// notification the user never saw. A nil port stays nil — NotifyExecutor's
-// own nil check is what turns "no notifier configured" into a typed failure,
-// and wrapping nil here would silently paper over that.
-func (a *App) observedNotifier(next dispatch.SystemNotifier) dispatch.SystemNotifier {
-	if next == nil {
-		return nil
-	}
-	return systemNotifierFunc(func(ctx context.Context, in dispatch.SystemNotification) error {
-		if err := next.Notify(ctx, in); err != nil {
-			return err
-		}
-		profileID, _ := in.Data["profileId"].(string)
-		itemID, _ := in.Data["itemId"].(int64)
-		// a.ctx, not the incoming ctx, on purpose: every other publish in this
-		// file uses the app's own lifetime rather than whatever call
-		// triggered it (see the field doc on App.ctx), and a Buffer
-		// subscriber's blocking wait should be bounded by "is the app still
-		// running", not by a dispatch command's own deadline.
-		//nolint:contextcheck // deliberate -- see comment above
-		a.Events.Publish(a.ctx, events.NotificationRaised{
-			ProfileID: profileID,
-			ItemID:    itemID,
-			Title:     in.Title,
-			Body:      in.Body,
-			Severity:  in.Severity,
-			InApp:     in.InApp,
-		})
-		return nil
-	})
-}
-
-// systemNotifierFunc adapts a plain function to dispatch.SystemNotifier, the
-// same shape http.HandlerFunc gives http.Handler.
-type systemNotifierFunc func(ctx context.Context, n dispatch.SystemNotification) error
-
-func (f systemNotifierFunc) Notify(ctx context.Context, n dispatch.SystemNotification) error {
-	return f(ctx, n)
+func (w workspaceLauncher) LaunchWorkspaceSession(ctx context.Context, req dispatch.LaunchWorkspaceSessionRequest) (dispatch.SessionExecutionOutcome, error) {
+	return w.a.AgentWorkspaces.LaunchWorkspaceSession(ctx, req)
 }
 
 type defaultAgentEnvReader struct{ env *execenv.Resolver }
@@ -1372,7 +1140,7 @@ func (a *App) openWebhook(_ context.Context, cfg Config) {
 		return
 	}
 
-	a.webhook = webhook.NewListener(a.Stores.InboxItems, a.Stores.EventLog, a.Stores.WebhookCaptures, a.Stores.InboxItems, a.sources.PushInstances, a.webhookHost, a.webhookPort, a, cfg.Logger)
+	a.webhook = webhook.NewListener(a.Stores.InboxItems, a.Stores.EventLog, a.Stores.WebhookCaptures, a.Stores.InboxItems, a.pipeline.Sources().PushInstances, a.webhookHost, a.webhookPort, a.pipeline, cfg.Logger)
 	a.webhook.SetRecorder(a.Activity)
 }
 

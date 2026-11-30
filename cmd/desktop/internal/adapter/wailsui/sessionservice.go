@@ -4,9 +4,9 @@ import (
 	"context"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
 	"github.com/colonyops/hive/internal/hive/gitstatus"
 	"github.com/colonyops/hive/internal/hive/pipeline/actions"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 )
 
 // SessionService is the frontend API for the New Session form and for managing

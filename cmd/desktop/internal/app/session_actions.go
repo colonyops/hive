@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
 	"github.com/colonyops/hive/internal/domain/session"
 	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/activity"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 )
 
 // terminalFailureStderrBytes bounds the diagnostic tail a failed terminal
