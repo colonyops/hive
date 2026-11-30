@@ -404,7 +404,7 @@ func printReleasePlan(plan releasePlan) {
 }
 
 func verifyMigrationOrder(ctx context.Context) error {
-	if err := quietCommand(ctx, "./scripts/check-migration-order.sh", "internal/hive/pipeline/store/queries/migrations"); err != nil {
+	if err := quietCommand(ctx, "./scripts/check-migration-order.sh", "internal/hive/pipeline/store/queries/migrations", "cmd/desktop/internal/app/data/queries/migrations"); err != nil {
 		return fmt.Errorf("verify migration order: %w", err)
 	}
 	return nil
