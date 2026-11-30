@@ -78,6 +78,10 @@ message HelloResponse {
   // catalog_version is the revision of the operation catalog the daemon
   // serves at /mcp. Daemons that serve no engine operations send 0.
   int32 catalog_version = 7;
+  // capabilities names what the daemon hosts beside sessions: "pipeline" and
+  // "chats" while it owns the data dir's inbox pipeline. Empty on an older
+  // daemon or while another process owns the pipeline.
+  repeated string capabilities = 8;
 }
 
 message HealthRequest {}
@@ -114,7 +118,13 @@ message StopRequest {}
 
 message StopResponse {}
 
-message ReloadRequest {}
+message ReloadRequest {
+  // scope is what to reload: "" is config.yaml, "credentials" drops the
+  // connectors' caches after a login elsewhere, and "pipeline" reloads the
+  // flows, actions.yml and settings.yaml. A daemon that does not host the
+  // pipeline refuses the last two with failed_precondition.
+  string scope = 1;
+}
 
 message ReloadResponse {}
 

@@ -23,6 +23,8 @@ import (
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
+	"github.com/colonyops/hive/internal/hive/refusal"
+	"github.com/colonyops/hive/internal/ops"
 	"github.com/colonyops/hive/internal/platform/execenv"
 )
 
@@ -79,6 +81,8 @@ type Runner struct {
 	bus    *events.Bus
 	own    *Ownership
 	mock   bool
+	// fetchers are dropped by RefreshSources, so a refresh refetches.
+	fetchers Fetchers
 
 	// ctx is the Runner's lifetime. The takeover wait and the bus publishes
 	// run on it, and Stop cancels it. A publish from the producer or a webhook
@@ -114,12 +118,13 @@ type Runner struct {
 func New(ctx context.Context, logger zerolog.Logger, cfg Config, ports Ports) *Runner {
 	runCtx, cancel := context.WithCancel(ctx)
 	r := &Runner{
-		logger: logger,
-		bus:    cfg.Bus,
-		own:    cfg.Ownership,
-		mock:   cfg.Mock,
-		ctx:    runCtx,
-		cancel: cancel,
+		logger:   logger,
+		bus:      cfg.Bus,
+		own:      cfg.Ownership,
+		mock:     cfg.Mock,
+		fetchers: cfg.Fetchers,
+		ctx:      runCtx,
+		cancel:   cancel,
 	}
 
 	r.retention = ingest.NewMaintenance(cfg.DB, retentionPolicy(cfg.Retention), ingest.DefaultRetentionInterval, logger)
@@ -221,6 +226,32 @@ func (r *Runner) Scripts() *runtime.ScriptRegistry { return r.scripts }
 
 // Sources resolves the flow set into connector instances.
 func (r *Runner) Sources() *ingest.Resolver { return r.sources }
+
+// RefreshSources clears the fetch caches and drains every source now. Engine
+// commits are asynchronous, so a caller reading items back should retry
+// briefly. Mock modes have no producer and answer unavailable.
+func (r *Runner) RefreshSources(ctx context.Context) (ingest.TickSummary, error) {
+	if r.fetchers.GitHub != nil {
+		r.fetchers.GitHub.InvalidateAll()
+	}
+	// A feed's cache holds its ETag as well as its window, so dropping it is
+	// what makes refresh refetch rather than answer 304 from the last window.
+	if r.fetchers.RSS != nil {
+		r.fetchers.RSS.InvalidateAll()
+	}
+	return r.RunSources(ctx)
+}
+
+// RunSources drains every source now against whatever the fetch caches hold.
+func (r *Runner) RunSources(ctx context.Context) (ingest.TickSummary, error) {
+	if owner := r.own.Refusal(); owner != "" {
+		return ingest.TickSummary{}, refusal.Errorf(ops.KindUnavailable, "source refresh runs in the process that owns the pipeline: %s", owner)
+	}
+	if r.producer == nil {
+		return ingest.TickSummary{}, refusal.Errorf(ops.KindUnavailable, "source refresh is unavailable in this mode")
+	}
+	return r.producer.Refresh(ctx), nil
+}
 
 // ReloadFlows reinstalls the engine's runners against the current flow set.
 func (r *Runner) ReloadFlows() { r.engine.Reload() }

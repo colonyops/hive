@@ -214,10 +214,10 @@ func newPromptsService(paths settings.Paths, settingsStore *settings.Store, webh
 	return &PromptsService{paths: paths, settings: settingsStore, webhooks: webhooks, api: api}
 }
 
-// service is rebuilt per call rather than cached: the paths and webhook state
-// it embeds are user-editable while the app runs, and a cached service would
-// keep handing out a stale port after the listener rebinds.
-func (s *PromptsService) service(ctx context.Context) (*prompts.Service, error) {
+// env is read per call rather than cached: the paths and webhook state it
+// embeds are user-editable while the app runs, and a cached one would keep
+// handing out a stale port after the listener rebinds.
+func (s *PromptsService) env(ctx context.Context) prompts.Env {
 	env := prompts.Env{
 		FlowsDir:           s.paths.FlowsDir,
 		ActionsPath:        s.paths.ActionsPath,
@@ -232,16 +232,17 @@ func (s *PromptsService) service(ctx context.Context) (*prompts.Service, error) 
 		env.MCPEndpoint = MCPEndpointAt(s.api.Host(), port)
 	}
 	// A settings read failure must not take the prompts page down with it:
-	// every other prompt is still correct, so fall back to reporting the
-	// listener as enabled and let the webhook settings pane surface the error.
+	// every other prompt is still correct, so report the listener as off and
+	// let the webhook settings pane surface the error.
 	if cfg, err := s.settings.Effective(); err == nil {
 		env.WebhookEnabled = cfg.HTTP.Enabled
 		env.MCPEnabled = cfg.HTTP.Enabled
-	} else {
-		env.WebhookEnabled = false
-		env.MCPEnabled = false
 	}
-	svc, err := prompts.New(env)
+	return env
+}
+
+func (s *PromptsService) service(ctx context.Context) (*prompts.Service, error) {
+	svc, err := prompts.New(s.env(ctx))
 	return svc, Wrap(err, KindInternal, "building the prompt catalog")
 }
 

@@ -3,6 +3,7 @@ package inboxapi
 import (
 	"context"
 
+	"github.com/colonyops/hive/internal/hive/daemonclient"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 	"github.com/colonyops/hive/internal/ops"
 	actionops "github.com/colonyops/hive/internal/ops/actions"
@@ -51,3 +52,7 @@ func (f forward) ActionRunList(ctx context.Context, in actionops.ActionRunListIn
 func (f forward) ActionRunGet(ctx context.Context, in actionops.ActionRunGetIn) (ActionRun, error) {
 	return mcpops.Call[actionops.ActionRunGetIn, ActionRun](ctx, f.c, actionops.ActionRunGet, in)
 }
+
+// NewDaemon reaches the inbox through the hive daemon, for a daemon whose
+// Hello lists wire.CapabilityPipeline.
+func NewDaemon(c *daemonclient.Client) API { return forward{c: c.EngineCaller()} }

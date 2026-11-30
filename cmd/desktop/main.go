@@ -334,7 +334,7 @@ func main() {
 	// data directory it shares with the engine (hive dt tab ...). Written after
 	// Start, which is when the loopback port exists.
 	if base := core.MCPBaseURL(ctx); base != "" {
-		endpoint := desktopendpoint.Endpoint{URL: base, PID: os.Getpid(), StartedAt: time.Now(), Token: chatsToken}
+		endpoint := desktopendpoint.Endpoint{URL: base, PID: os.Getpid(), StartedAt: time.Now(), Token: chatsToken, Pipeline: desktopendpoint.PipelineOwner}
 		if err := desktopendpoint.Write(core.HiveDataDir(), endpoint); err != nil {
 			logger.Warn().Err(err).Msg("the desktop endpoint file was not written; hive dt commands need --desktop-url or HIVE_DESKTOP_URL")
 		}

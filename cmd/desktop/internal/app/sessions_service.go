@@ -19,6 +19,7 @@ import (
 	"github.com/colonyops/hive/internal/hive"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	"github.com/colonyops/hive/internal/hive/gitstatus"
+	"github.com/colonyops/hive/internal/hive/pipeline"
 	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/activity"
 	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
@@ -375,68 +376,23 @@ func (s *SessionsService) ItemChats(ctx context.Context, itemID int64) ([]ItemCh
 // joined to the state hive reports for them now. The read is also what
 // reconciles (ADR a-session-can-link-to-many-inbox-items).
 func (s *SessionsService) ItemSessions(ctx context.Context, itemID int64) ([]ItemSessionView, error) {
-	ref, err := s.items.RefByID(ctx, itemID)
+	sessions, err := s.ItemSessionLister().List(ctx, itemID)
 	if err != nil {
-		if stores.IsNotFound(err) {
-			return nil, Wrap(err, KindNotFound, "inbox item %d not found", itemID)
-		}
-		return nil, Wrap(err, KindInternal, "reading inbox item %d", itemID)
+		return nil, fromRefusal(err)
 	}
-	links, err := s.links.List(ctx, ref)
-	if err != nil {
-		return nil, Wrap(err, KindInternal, "listing sessions for item %d", itemID)
-	}
-	if len(links) == 0 {
-		return []ItemSessionView{}, nil
-	}
-
-	sessions, err := s.ListSessions(ctx)
-	if err != nil {
-		return nil, err
-	}
-	known := make(map[string]session.Session, len(sessions))
+	views := make([]ItemSessionView, 0, len(sessions))
 	for _, sess := range sessions {
-		known[sess.ID] = sess
-	}
-
-	views := make([]ItemSessionView, 0, len(links))
-	ids := make([]string, 0, len(links))
-	var gone []string
-	for _, link := range links {
-		summary, ok := known[link.SessionID]
-		if !ok {
-			gone = append(gone, link.SessionID)
-			continue
-		}
-		ids = append(ids, summary.ID)
-		views = append(views, ItemSessionView{
-			ID:        summary.ID,
-			Name:      summary.Name,
-			Slug:      summary.Slug,
-			Repo:      summary.Remote,
-			State:     string(summary.State),
-			Tags:      append([]string{}, summary.Tags...),
-			CreatedAt: time.UnixMilli(link.CreatedAt),
-		})
-	}
-	if err := s.links.Unlink(ctx, gone); err != nil {
-		// The view above is already correct without the prune; failing the read
-		// over a cleanup would hide the sessions that do still exist.
-		s.logger.Warn().Err(err).Int64("item_id", itemID).Msg("dropping links to deleted sessions")
-	}
-
-	running, err := s.runningSessions(ctx, sessions, ids)
-	if err != nil {
-		// Same reason as the prune above: the views are already correct
-		// without liveness, and failing the read blanks a pane that had an
-		// answer.
-		s.logger.Warn().Err(err).Int64("item_id", itemID).Msg("reading session status")
-		return views, nil
-	}
-	for i := range views {
-		views[i].Running = running[views[i].ID]
+		views = append(views, ItemSessionView(sess))
 	}
 	return views, nil
+}
+
+// ItemSessionLister is the item-session join this service reads with, for
+// the inbox operations.
+func (s *SessionsService) ItemSessionLister() *pipeline.ItemSessions {
+	return pipeline.NewItemSessions(pipeline.ItemSessionsDeps{
+		Items: s.items, Links: s.links, Sessions: s.ListSessions, Running: s.runningSessions, Logger: s.logger,
+	})
 }
 
 // SessionDetail reads one session in full.

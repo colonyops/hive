@@ -5,14 +5,18 @@ package daemontest
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/rs/zerolog"
+	"github.com/stretchr/testify/require"
 
 	"github.com/colonyops/hive/internal/hive"
 	"github.com/colonyops/hive/internal/hive/daemon"
 	"github.com/colonyops/hive/internal/hive/hivetest"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	sessionsvc "github.com/colonyops/hive/internal/hive/session"
 	"github.com/colonyops/hive/pkg/executil/executiltest"
 )
@@ -53,4 +57,20 @@ func Socket(t *testing.T, mux sessionsvc.Multiplexer, configure ...func(*daemon.
 		t.Fatal("daemon did not start listening")
 	}
 	return ""
+}
+
+// HostPipeline lets the daemon host the inbox pipeline and the chats, over
+// desktop paths in temp dirs and the feed mock mode, so no keychain, producer
+// or real settings take part. Ticks run every 50ms.
+func HostPipeline(t *testing.T) func(*daemon.Options) {
+	t.Helper()
+	configDir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(configDir, "settings.yaml"),
+		[]byte("development:\n  mocks:\n    mode: feed\n"), 0o600))
+	return func(o *daemon.Options) {
+		env := map[string]string{settings.EnvDataDir: o.Config.DataDir, settings.EnvConfigDir: configDir}
+		o.HostPipeline = true
+		o.OwnershipCheckInterval = 50 * time.Millisecond
+		o.PipelineEnv = func(name string) string { return env[name] }
+	}
 }

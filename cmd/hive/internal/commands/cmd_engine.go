@@ -16,6 +16,7 @@ import (
 	"github.com/colonyops/hive/cmd/hive/internal/opscli"
 	"github.com/colonyops/hive/internal/domain/hc"
 	"github.com/colonyops/hive/internal/domain/session"
+	"github.com/colonyops/hive/internal/hive/daemonclient"
 	"github.com/colonyops/hive/internal/hive/engineops"
 	"github.com/colonyops/hive/internal/hive/servers"
 	sessionsvc "github.com/colonyops/hive/internal/hive/session"
@@ -401,7 +402,7 @@ func callEngine(ctx context.Context, a *app.App, name string, args map[string]an
 func callEngineOn(ctx context.Context, a *app.App, name, server string, args map[string]any, progress io.Writer) (any, error) {
 	fleet := engineops.WithFleet(func() *servers.Fleet { return a.Servers })
 	desktop := NewDesktopClient(a.Config.DataDir, os.Getenv(desktopURLEnv), a.Build.Version)
-	hosts := engineops.WithHosts(desktopHosts(desktop))
+	hosts := engineops.WithHosts(pipelineHosts(desktop, pipelineDaemon(a)))
 	handlers := engineops.New(a.Logger, a.Engine, fleet, hosts, engineops.WithProgress(progress))
 	for _, op := range handlers.Ops() {
 		if op.Spec.Info().Name == name {
@@ -418,4 +419,18 @@ func find(cmds []*cli.Command, name string) *cli.Command {
 		}
 	}
 	return nil
+}
+
+// pipelineDaemon reaches the local daemon to ask whether it hosts the inbox
+// and the chats. It never starts or replaces a daemon: a probe must not spawn
+// one, or stop an older one that hosts the pipeline. It does not depend on
+// experimental.daemon, because a daemon hosts the pipeline by its own
+// setting, and the chats it runs call back through hive mcp serve.
+func pipelineDaemon(a *app.App) *daemonclient.Client {
+	return daemonclient.New(daemonclient.Options{
+		Dialer:        daemonclient.LocalDialer(a.Config.DataDir),
+		Logger:        a.Logger,
+		CheckProtocol: true,
+		ClientVersion: a.Build.Version,
+	})
 }

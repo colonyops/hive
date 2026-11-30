@@ -3,16 +3,14 @@ package app
 import (
 	"context"
 	"os"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/rs/zerolog"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/hivecli"
+	"github.com/colonyops/hive/internal/hive/chats"
 	"github.com/colonyops/hive/internal/hive/chats/mcpcatalog"
-	"github.com/colonyops/hive/internal/ops/catalog"
 	"github.com/colonyops/hive/internal/platform/execenv"
 )
 
@@ -98,19 +96,7 @@ func (r *hiveCLIResolver) Usable(ctx context.Context) (string, bool) {
 	return path, true
 }
 
-// serveToolsets lists the toolsets `hive mcp serve` serves for servePath,
-// read from the operation catalogue so a new toolset needs no edit here.
-func serveToolsets(servePath string) []string {
-	var names []string
-	for _, op := range catalog.All() {
-		toolset := op.Info().Toolset
-		if toolset.MCPPath == servePath {
-			names = append(names, toolset.Name)
-		}
-	}
-	slices.Sort(names)
-	return slices.Compact(names)
-}
+func serveToolsets(servePath string) []string { return chats.ServeToolsets(servePath) }
 
 // stdioServe is a usable hive plus the data directory it serves from.
 type stdioServe struct {
@@ -118,9 +104,7 @@ type stdioServe struct {
 	dataDir string
 }
 
-func (s stdioServe) args(toolsets []string) []string {
-	return []string{"--data-dir", s.dataDir, "mcp", "serve", "--toolset", strings.Join(toolsets, ",")}
-}
+func (s stdioServe) args(toolsets []string) []string { return chats.ServeArgs(s.dataDir, toolsets) }
 
 func (s stdioServe) server(toolsets []string) mcpcatalog.Server {
 	return mcpcatalog.Server{Transport: mcpcatalog.TransportStdio, Command: s.hive, Args: s.args(toolsets)}

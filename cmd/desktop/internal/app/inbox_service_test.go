@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/colonyops/hive/internal/hive/pipeline"
 	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
@@ -35,7 +36,7 @@ func waitForTestWorker(t *testing.T, worker *dispatch.Worker) {
 
 func newTestInboxService(db *queries.DB, actionStore *actions.ActionStore, worker *dispatch.Worker) *InboxService {
 	st := stores.New(db, stores.Options{})
-	return newInboxService(InboxDeps{Items: st.InboxItems, Commands: st.OutputCommands, NodeRuns: st.NodeRuns, Catalog: actionStore, Worker: worker})
+	return newInboxService(pipeline.NewInbox(pipeline.InboxDeps{Items: st.InboxItems, Commands: st.OutputCommands, NodeRuns: st.NodeRuns, Catalog: actionStore, Worker: worker}))
 }
 
 // recordingActionExecutor captures the context an action was dispatched with —
@@ -430,10 +431,10 @@ func TestInboxService_NewSessionDraftUsesTheInjectedRemoteGenerator(t *testing.T
 	t.Parallel()
 	db := queries.OpenForTest(t)
 	st := stores.New(db, stores.Options{})
-	service := newInboxService(InboxDeps{
+	service := newInboxService(pipeline.NewInbox(pipeline.InboxDeps{
 		Items: st.InboxItems, Commands: st.OutputCommands, NodeRuns: st.NodeRuns, Catalog: configuredActionStore(t),
 		Remotes: func(repo, _ string) string { return "git@github.com:" + repo + ".git" },
-	})
+	}))
 	itemID := insertActionItemSource(t, db, "github", "pr-1", "PR", "Fix the crash",
 		map[string]any{"repo": "acme/site", "url": "https://github.com/acme/site/issues/1"})
 

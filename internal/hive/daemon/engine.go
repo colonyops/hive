@@ -20,16 +20,21 @@ func servedRemotely(info ops.Info) bool {
 
 // engineHandler serves the engine operations over MCP with the handlers the
 // desktop and hive mcp serve mount, so a remote call is checked and answered
-// as a local one. It has no fleet: a daemon acts on its own machine only.
+// as a local one. The inbox and chat operations answer from host, and are
+// unavailable without one. It has no fleet: a daemon acts on its own machine only.
 // Stateless, because a client may reach it over a new ssh connection on any
 // call.
-func engineHandler(logger zerolog.Logger, engine *hive.Engine, version string) http.Handler {
+func engineHandler(logger zerolog.Logger, engine *hive.Engine, version string, host *pipelineHost) http.Handler {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "hive-daemon", Version: version}, nil)
 	internal := func(err error) error {
 		logger.Error().Err(err).Msg("engine tool failed")
 		return ops.Errorf(ops.KindInternal, "hive could not complete the request")
 	}
-	for _, op := range engineops.New(logger, engine).Ops() {
+	var opts []engineops.Option
+	if host != nil {
+		opts = append(opts, engineops.WithHosts(host.hosts()))
+	}
+	for _, op := range engineops.New(logger, engine, opts...).Ops() {
 		if servedRemotely(op.Spec.Info()) {
 			op.Mount(srv, internal)
 		}

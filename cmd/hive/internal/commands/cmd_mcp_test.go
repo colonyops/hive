@@ -86,7 +86,7 @@ func noEngine(t *testing.T) engineOpener {
 func connectServeWith(t *testing.T, dataDir string, engine *localEngine, caller string, toolsets ...string) *mcp.ClientSession {
 	t.Helper()
 	client := NewDesktopClient(dataDir, "", "test")
-	hosted := newLocalEngine(t.Context(), openHosted(zerolog.Nop(), client), "test", zerolog.Nop())
+	hosted := newLocalEngine(t.Context(), openHosted(zerolog.Nop(), client, nil), "test", zerolog.Nop())
 	t.Cleanup(func() { _ = hosted.Close() })
 	srv, err := newMCPServer(client, engines{engine: engine, hosted: hosted}, caller, toolsets, "test", zerolog.Nop())
 	require.NoError(t, err)

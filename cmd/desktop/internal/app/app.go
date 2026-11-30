@@ -28,8 +28,10 @@ import (
 	"github.com/colonyops/hive/internal/domain/review"
 	"github.com/colonyops/hive/internal/hive"
 	"github.com/colonyops/hive/internal/hive/chatapi"
+	"github.com/colonyops/hive/internal/hive/chats"
 	"github.com/colonyops/hive/internal/hive/chats/agentws"
 	"github.com/colonyops/hive/internal/hive/chats/schedule"
+	"github.com/colonyops/hive/internal/hive/daemon/wire"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	hiveevents "github.com/colonyops/hive/internal/hive/events"
 	"github.com/colonyops/hive/internal/hive/pipeline"
@@ -43,11 +45,6 @@ import (
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/hive/pipeline/sourcemark"
 	"github.com/colonyops/hive/internal/hive/pipeline/sources/gitea"
-	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
-	"github.com/colonyops/hive/internal/hive/pipeline/sources/github/ghclient"
-	"github.com/colonyops/hive/internal/hive/pipeline/sources/grafana"
-	"github.com/colonyops/hive/internal/hive/pipeline/sources/posthog"
-	"github.com/colonyops/hive/internal/hive/pipeline/sources/rss"
 	"github.com/colonyops/hive/internal/hive/pipeline/sources/webhook"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 	datastores "github.com/colonyops/hive/internal/hive/pipeline/store/stores"
@@ -167,31 +164,8 @@ type App struct {
 	// openAgentWorkspaces sets it; the Agents area is what surfaces it to the
 	// user (phase 6) rather than silently creating a second root elsewhere.
 	agentWorkspaceRootProblem string
-	fetchers                  *ghsource.Fetchers
 	credentials               credentials.Store
-
-	// gitHubConnection acquires and releases GitHub credentials. It is one
-	// connector's, not the app's: nothing here is gated on it holding one.
-	gitHubConnection ghsource.Connection
-
-	// grafanaFetchers hands out one per-stack fetcher; grafanaAuth connects and
-	// disconnects stacks. Like GitHub, nothing is gated on them.
-	grafanaFetchers *grafana.Fetchers
-	grafanaAuth     *grafana.Authenticator
-
-	// posthogFetchers hands out one per-project fetcher; posthogAuth connects
-	// and disconnects projects. Like GitHub, nothing is gated on them.
-	posthogFetchers *posthog.Fetchers
-	posthogAuth     *posthog.Authenticator
-
-	// giteaFetchers hands out one per-account fetcher; giteaAuth connects and
-	// disconnects instances. Like GitHub, nothing is gated on them.
-	giteaFetchers *gitea.Fetchers
-	giteaAuth     *gitea.Authenticator
-
-	// rssFetchers is the shared feed client and its per-URL window cache.
-	// There is no auth beside it: the connector reads public feeds.
-	rssFetchers *rss.Fetchers
+	connectors                *pipeline.Connectors
 
 	// ownership is this process's claim on the data directory's pipeline. It
 	// is released after the database closes, so no write lands after another
@@ -199,7 +173,9 @@ type App struct {
 	ownership *pipeline.Ownership
 	// pipeline runs the producer, the flow engine, the output worker and
 	// retention when this process owns the data directory.
-	pipeline *pipeline.Runner
+	pipeline   *pipeline.Runner
+	inbox      *pipeline.Inbox
+	actionRuns *pipeline.ActionRuns
 
 	webhook     *webhook.Listener
 	webhookHost string
@@ -319,23 +295,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 
 	// Mock modes get an in-memory credential store: a keychain read can
 	// prompt, and a fixture run that prompts is a fixture run that hangs.
-	a.credentials = buildCredentialStore(cfg.MockMode, cfg.Paths.CredentialsIndexPath, cfg.CredentialKeyringService)
-
-	// One client template backs both the fetch layer and the connect flow, so a
-	// development instance pointed at cmd/desktop/devserver never splits its traffic
-	// between the proxy and real GitHub. The API base is the ADR devserver-github-proxy dev
-	// override and is empty in shipped builds; the OAuth base is never
-	// redirected, so the device flow still reaches github.com.
-	gitHubOpts := []ghclient.Option{ghclient.WithLogger(cfg.Logger)}
-	if apiBase := cfg.Settings.GitHubAPIBase(); apiBase != "" {
-		gitHubOpts = append(gitHubOpts, ghclient.WithAPIBase(apiBase))
-	}
-	gitHubClient := ghclient.NewClient(gitHubOpts...)
-
-	if cfg.MockMode == "" {
-		a.fetchers = ghsource.NewFetchers(gitHubClient, a.credentials, cfg.Logger)
-		a.fetchers.SetSearchTTL(a.pollInterval)
-	}
+	a.credentials = pipeline.NewCredentialStore(cfg.MockMode, cfg.Paths.CredentialsIndexPath, cfg.CredentialKeyringService)
 
 	dbOptions := queries.DefaultOpenOptions()
 	dbOptions.PauseCommit = cfg.Settings.Development.Debug.PauseCommit
@@ -361,9 +321,6 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 
 	a.Activity = newActivityService(a.Stores.ActivityEvents, a.Events, cfg.Logger)
 	a.Jobs = newJobService(a.Stores.Jobs, a.Events, cfg.Logger)
-	if a.fetchers != nil {
-		a.fetchers.SetRecorder(a.Activity)
-	}
 
 	a.terminals = tmuxcc.NewManager(runCtx, tmuxcc.ManagerOptions{
 		Logger:  cfg.Logger,
@@ -392,68 +349,26 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.openAgentWorkspaces(cfg.Paths.AgentWorkspacesDir, cfg.Logger)
 	a.actionStore.SetUsageChecker(newActionUsage(a.flowStore, a.Stores.OutputCommands))
 
-	a.gitHubConnection = buildGitHubConnection(cfg.MockMode, gitHubClient, a.credentials, func() {
-		// Every connection transition drops this provider's fetch caches
-		// before anything is notified: a different account must never be
-		// served items fetched with the previous token. Fetchers is already
-		// GitHub's alone, so invalidating all of them is exactly this
-		// provider's scope — and over-invalidating costs a refetch, where
-		// under-invalidating serves another account's items.
-		if a.fetchers != nil {
-			a.fetchers.InvalidateAll()
-		}
-		a.Events.Publish(a.ctx, events.ConnectionUpdated{Provider: ghsource.Provider})
+	a.connectors = pipeline.NewConnectors(runCtx, pipeline.ConnectorsOptions{
+		Creds:         a.credentials,
+		StateDir:      cfg.Paths.StateDir,
+		Mock:          cfg.MockMode,
+		GitHubAPIBase: cfg.Settings.GitHubAPIBase(),
+		PollInterval:  a.pollInterval,
+		Recorder:      a.Activity,
+		Bus:           a.Events,
+		Changed:       func(ctx context.Context, _ string) { a.nudgeDaemon(ctx, wire.ReloadCredentials) },
+		Logger:        cfg.Logger,
 	})
-
-	// Grafana's client is built per tick from a stack URL and token, so unlike
-	// GitHub there is no mock-mode fetch template to gate on — the fetcher
-	// registry and its stack store are always wired.
-	grafanaStacks := grafana.NewStackStore(filepath.Join(cfg.Paths.StateDir, "grafana-stacks.json"))
-	a.grafanaFetchers = grafana.NewFetchers(grafanaStacks, a.credentials, cfg.Logger)
-	a.grafanaAuth = grafana.NewAuthenticator(a.credentials, grafanaStacks, cfg.Logger, func(credentials.Ref) {
-		// Drop every stack's cooldown so a freshly connected account isn't held
-		// back by its predecessor's rate limit, then announce so Integrations re-reads.
-		a.grafanaFetchers.InvalidateAll()
-		a.Events.Publish(a.ctx, events.ConnectionUpdated{Provider: grafana.Provider})
-	})
-
-	// PostHog binds a host and project to the account at connect time, the same
-	// shape as a Grafana stack, so its registry and binding store are likewise
-	// always wired rather than gated on a mock-mode fetch template.
-	posthogProjects := posthog.NewProjectStore(filepath.Join(cfg.Paths.StateDir, "posthog-projects.json"))
-	a.posthogFetchers = posthog.NewFetchers(posthogProjects, a.credentials, cfg.Logger)
-	a.posthogAuth = posthog.NewAuthenticator(a.credentials, posthogProjects, cfg.Logger, func(credentials.Ref) {
-		a.posthogFetchers.InvalidateAll()
-		a.Events.Publish(a.ctx, events.ConnectionUpdated{Provider: posthog.Provider})
-	})
-
-	// Gitea binds a host to the account at connect time, the same shape again,
-	// so its registry and binding store are likewise always wired.
-	giteaInstances := gitea.NewInstanceStore(filepath.Join(cfg.Paths.StateDir, "gitea-instances.json"))
-	a.giteaFetchers = gitea.NewFetchers(giteaInstances, a.credentials, cfg.Logger)
-	a.giteaAuth = gitea.NewAuthenticator(a.credentials, giteaInstances, cfg.Logger, func(credentials.Ref) {
-		a.giteaFetchers.InvalidateAll()
-		a.Events.Publish(a.ctx, events.ConnectionUpdated{Provider: gitea.Provider})
-	})
-
-	// Feeds need no account, so the client is wired unconditionally and has
-	// no connection callback to drop its cache on.
-	a.rssFetchers = rss.NewFetchers(cfg.Logger)
 
 	a.pipeline = pipeline.New(runCtx, cfg.Logger, pipeline.Config{
-		Ownership: a.ownership,
-		DB:        db,
-		Stores:    a.Stores,
-		Bus:       a.Events,
-		Flows:     a.flowStore,
-		Actions:   a.actionStore,
-		Fetchers: pipeline.Fetchers{
-			GitHub:  a.fetchers,
-			Grafana: a.grafanaFetchers,
-			PostHog: a.posthogFetchers,
-			Gitea:   a.giteaFetchers,
-			RSS:     a.rssFetchers,
-		},
+		Ownership:    a.ownership,
+		DB:           db,
+		Stores:       a.Stores,
+		Bus:          a.Events,
+		Flows:        a.flowStore,
+		Actions:      a.actionStore,
+		Fetchers:     a.connectors.Fetchers(),
 		Env:          a.execEnv,
 		Activity:     a.Activity,
 		Jobs:         a.Jobs,
@@ -473,8 +388,8 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.openWebhook(runCtx, cfg)
 	a.openAPIServer(cfg)
 
-	a.Sources = newSourcesService(a.pipeline.Producer(), a.fetchers, a.rssFetchers, a.pipelineRefusal)
-	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.pipeline.Producer(), Fetchers: a.fetchers, LookPath: a.execEnv.LookPath})
+	a.Sources = newSourcesService(a.pipeline)
+	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.pipeline.Producer(), Fetchers: a.connectors.GitHub, LookPath: a.execEnv.LookPath})
 	a.TerminalImages = &TerminalImagesService{store: terminalimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "terminal-images"))}
 	profileImages := profileimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "profiles"))
 	sourceMarks := sourcemark.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "webhookmarks"))
@@ -511,10 +426,10 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.ReleaseNotes = NewReleaseNotesService(cfg.Paths, cfg.Logger)
 	a.API = &APIService{server: a.apiServer, host: cfg.Settings.HTTP.Host, port: a.apiPort}
 	a.Webhooks = newWebhookService(WebhookDeps{Settings: cfg.SettingsStore, Captures: a.Stores.WebhookCaptures, Listener: a.webhook, Host: a.webhookHost, Port: a.webhookPort})
-	a.GitHub = newGitHubService(a.gitHubConnection)
-	a.Gitea = newGiteaService(a.giteaAuth)
-	a.Grafana = newGrafanaService(a.grafanaAuth)
-	a.PostHog = newPostHogService(a.posthogAuth)
+	a.GitHub = newGitHubService(a.connectors.GitHubConnection)
+	a.Gitea = newGiteaService(a.connectors.GiteaAuth)
+	a.Grafana = newGrafanaService(a.connectors.GrafanaAuth)
+	a.PostHog = newPostHogService(a.connectors.PostHogAuth)
 	a.Integrations = newIntegrationsService(a.credentials)
 	a.Prompts = newPromptsService(cfg.Paths, cfg.SettingsStore, a.Webhooks, a.API)
 	a.Skills = newSkillsService(a.Prompts)
@@ -557,8 +472,10 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		Logger:          cfg.Logger,
 	})
 	a.Jobs.setCommandCanceller(a.pipeline.Worker().Cancel)
-	a.ActionRuns = newActionRunsService(a.Stores.ActionRuns, dispatch.NewFlowActions(a.flowStore, a.actionStore))
-	a.Inbox = newInboxService(InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.pipeline.Worker(), Remotes: a.generatedRemote, Paused: a.pipelineRefusal})
+	a.actionRuns = pipeline.NewActionRuns(a.Stores.ActionRuns, dispatch.NewFlowActions(a.flowStore, a.actionStore))
+	a.ActionRuns = newActionRunsService(a.actionRuns)
+	a.inbox = pipeline.NewInbox(pipeline.InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.pipeline.Worker(), Remotes: a.generatedRemote, Paused: a.pipelineRefusal})
+	a.Inbox = newInboxService(a.inbox)
 	a.MenuBar = newMenuBarService(MenuBarDeps{
 		Settings: cfg.SettingsStore,
 		Flows:    a.flowStore,
@@ -576,8 +493,8 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		Jobs: a.Jobs, Items: a.Stores.InboxItems, Links: a.Stores.ItemSessions, Catalog: a.actionStore, Dispatcher: a.pipeline.Dispatcher(),
 		Recorder: a.Activity, Events: a.Events, Logger: cfg.Logger,
 		Forges: newSessionForges(
-			newGitHubForge(gitHubClient, a.credentials),
-			newGiteaForge(gitea.NewPullRequests(giteaInstances, a.credentials, a.giteaFetchers)),
+			newGitHubForge(a.connectors.GitHubClient, a.credentials),
+			newGiteaForge(gitea.NewPullRequests(a.connectors.GiteaInstances, a.credentials, a.connectors.Gitea)),
 		),
 		ExecEnv:         a.execEnv,
 		EditorCommand:   a.Settings,
@@ -620,7 +537,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.scheduler = a.AgentWorkspaces.Chats().NewScheduler(cfg.Logger, func(run schedule.Run) {
 		a.Events.Publish(a.ctx, events.SchedulesUpdated{Workspace: run.Workspace})
 		a.Activity.Record(a.ctx, activity.ScheduleRun(
-			run.ScheduleName, run.Workspace, string(run.Status), scheduleRunDetail(run)))
+			run.ScheduleName, run.Workspace, string(run.Status), chats.ScheduleRunDetail(run)))
 	})
 	schedules := a.AgentWorkspaces.Chats().Schedules(a.scheduler)
 	a.Schedules = &SchedulesService{schedules: schedules}
@@ -875,57 +792,13 @@ func (a *App) PipelineDB() *queries.DB {
 	return a.db
 }
 
-func buildGitHubConnection(mock string, client *ghclient.Client, creds credentials.Store, onChange func()) ghsource.Connection {
-	switch mock {
-	case "feed", "pipeline", "action-smoke":
-		return ghsource.NewMockConnection(true, creds, onChange)
-	case settings.MockOnboarding:
-		return ghsource.NewMockConnection(false, creds, onChange)
-	default:
-		return ghsource.NewLiveConnection(client, creds, onChange)
-	}
-}
-
-// buildCredentialStore picks the credential backing. Mock modes never touch
-// the OS keychain: reading one can prompt, and the e2e harness has no way to
-// answer.
-func buildCredentialStore(mock, indexPath, keyringService string) credentials.Store {
-	if mock != "" {
-		return credentials.NewMemoryStore()
-	}
-	return credentials.NewKeychainStoreWithService(indexPath, keyringService)
-}
-
-// openActions loads actions.yml eagerly — rather than waiting for the first
-// lazy List/Get — so a broken file is logged at startup instead of surfacing
-// silently as "no actions found". A watcher that fails to start degrades to
-// no hot-reload: the app still works, edits just need a restart.
+// openActions loads and watches actions.yml. A reload is announced and
+// recorded, so the change is auditable.
 func (a *App) openActions(path string, logger zerolog.Logger) {
-	if _, err := actions.SeedDefaultsIfMissing(path); err != nil {
-		logger.Warn().Err(err).Msg("actions seed failed")
-	}
-	a.actionStore = actions.NewActionStore(path)
-	if err := a.actionStore.Reload(); err != nil {
-		logger.Warn().Err(err).Msg("actions.yml load failed; using last-good (likely empty) action set")
-	}
-
-	actionsFile := filepath.Base(path)
-	isActionsFile := func(p string) bool { return filepath.Base(p) == actionsFile }
-	watcher, err := dirwatch.New(filepath.Dir(path), isActionsFile, func() {
-		if err := a.actionStore.Reload(); err != nil {
-			logger.Warn().Err(err).Msg("actions.yml reload failed")
-		}
-		count := len(a.actionStore.List())
+	a.actionStore, a.actionsWatcher = pipeline.OpenActions(path, logger, func(count int) {
 		a.Events.Publish(a.ctx, events.ActionsUpdated{Count: count})
-		// A hand edit (or the app's own write) reloaded actions.yml: record
-		// the now-effective action count so the change is auditable.
 		a.Activity.Record(a.ctx, activity.ConfigReloaded("actions.yml", count))
-	}, logger, dirwatch.WithComponent("actions-watcher"))
-	if err != nil {
-		logger.Warn().Err(err).Msg("actions.yml hot-reload unavailable")
-		return
-	}
-	a.actionsWatcher = watcher
+	})
 }
 
 // openApplets loads the applet catalog and watches the applets folder, so an
@@ -950,90 +823,23 @@ func (a *App) openApplets(dir, hiveVersion string, logger zerolog.Logger) {
 	a.appletsWatcher = watcher
 }
 
-// openFlows constructs the flow store over settings.FlowsDir() and a watcher
-// that reloads it on any flows/*.yaml change, including the app's own
-// SaveFlow/SaveLayout writes. It must run before the producer, which
-// resolves enabled flow ids live from the flow store.
-//
-// The rail order comes from settings.yaml, which the flow package does not
-// read; it is process state the watcher's reloads leave alone. Reordering the
-// rail pushes it back through FlowsService.SetOrder, so only a hand edit of
-// settings.yaml waits for the next launch.
+// openFlows builds and watches the flow store. Reordering the rail pushes the
+// order back through FlowsService.SetOrder, so only a hand edit of the order
+// in settings.yaml waits for the next launch.
 func (a *App) openFlows(dir string, logger zerolog.Logger) {
-	a.flowStore = flow.NewFlowStore(dir, actions.NewRefs(a.actionStore))
-	a.flowStore.SetOrder(a.settings.Profiles.Order)
-
-	watcher, err := dirwatch.New(dir, flow.IsFlowFile, func() {
-		if err := a.flowStore.Reload(); err != nil {
-			logger.Warn().Err(err).Msg("flows reload failed")
-		}
+	a.flowStore, a.flowsWatcher = pipeline.OpenFlows(dir, a.actionStore, a.settings.Profiles.Order, logger, func() {
 		a.PublishFlowsUpdated("reload")
-	}, logger, dirwatch.WithComponent("flows-watcher"))
-	if err != nil {
-		logger.Warn().Err(err).Msg("flows hot-reload unavailable")
-		return
-	}
-	a.flowsWatcher = watcher
+	})
 }
 
-// openAgentWorkspaces ensures the workspace root exists, seeds it — and,
-// only when EnsureRoot creates it for the first time, the Hive workspace too
-// — then loads it eagerly, with the same warn-and-keep-last-good shape and
-// the same publish-even-on-failure behaviour as openActions (app.go:610-637)
-// so the UI re-reads and sees the error.
-//
-// When EnsureRoot fails, root is a configured location Hive cannot reach (an
-// unmounted volume, a signed-out iCloud Drive) or one occupied by a file —
-// spec §14 says that is reported, not silently replaced with a second empty
-// root elsewhere. So nothing past that point may create root or anything
-// under it: no seed, no Hive workspace, no watcher (dirwatch.New's own
-// MkdirAll would recreate exactly what EnsureRoot just refused to). The store
-// still gets built — its Reload on a missing root is already a valid, empty
-// snapshot — so the rest of the app has something non-nil to read; the
-// Agents area (phase 6) is what surfaces the unavailable root to the user.
+// openAgentWorkspaces opens and watches the workspace root. A hand edit to a
+// manifest's schedules is a schedule change like any other, so the scheduler
+// re-reads on the same signal the UI does.
 func (a *App) openAgentWorkspaces(root string, logger zerolog.Logger) {
-	created, err := agentws.EnsureRoot(root)
-	if err != nil {
-		logger.Warn().Err(err).Str("root", root).Str("setting", "agent_workspaces.dir").Msg("agent workspace root unavailable")
-		a.agentWorkspaceRootProblem = err.Error()
-		a.agentWorkspaceStore = agentws.NewStore(root)
-		if err := a.agentWorkspaceStore.Reload(); err != nil {
-			logger.Warn().Err(err).Msg("agent workspace root load failed; using last-good (likely empty) workspace set")
-		}
-		return
-	}
-
-	if err := agentws.SeedDefaultsIfMissing(root); err != nil {
-		logger.Warn().Err(err).Msg("agent workspace defaults seed failed")
-	}
-	if created {
-		if err := agentws.SeedHiveWorkspace(root); err != nil {
-			logger.Warn().Err(err).Msg("hive workspace seed failed")
-		}
-	}
-
-	a.agentWorkspaceStore = agentws.NewStore(root)
-	if err := a.agentWorkspaceStore.Reload(); err != nil {
-		logger.Warn().Err(err).Msg("agent workspace root load failed; using last-good (likely empty) workspace set")
-	}
-
-	// One level of subdirectories reaches each agent-workspace.yaml. Agent
-	// writes into docs/ and the generator's output sit deeper and never reload.
-	watcher, err := dirwatch.New(root, agentws.IsWatchedFile, func() {
-		if err := a.agentWorkspaceStore.Reload(); err != nil {
-			logger.Warn().Err(err).Msg("agent workspace reload failed")
-		}
-		count := len(a.agentWorkspaceStore.Statuses())
+	a.agentWorkspaceStore, a.agentWorkspacesWatcher, a.agentWorkspaceRootProblem = chats.OpenWorkspaces(root, logger, func(count int) {
 		a.Events.Publish(a.ctx, events.AgentWorkspacesUpdated{Count: count})
-		// A hand edit to a manifest's schedules: list is a schedule change like
-		// any other, so the scheduler re-reads on the same signal the UI does.
 		a.scheduler.Reload()
-	}, logger, dirwatch.WithSubdirectories(), dirwatch.WithComponent("agentws-watcher"))
-	if err != nil {
-		logger.Warn().Err(err).Msg("agent workspace hot-reload unavailable")
-		return
-	}
-	a.agentWorkspacesWatcher = watcher
+	})
 }
 
 // PublishLogAppended announces that the event log grew and wakes the engine to
@@ -1250,7 +1056,7 @@ func (a *App) openHiveRuntime(ctx context.Context, cfg Config) error {
 	a.hiveServers.Store(servers.New(a.logger, a.sessions, hiveCfg.Servers, a.hiveVersion))
 	logDroppedHiveEvents(a.logger, hiveRuntime.Bus())
 	forwardDriveChanges(ctx, hiveRuntime.Bus(), a.Events)
-	a.agentCommands.Store(new(agentCommands(hiveCfg)))
+	a.agentCommands.Store(new(chats.ProfileCommands(hiveCfg)))
 	a.launcher = dispatch.NewRepositoryLauncher(
 		func() dispatch.SessionCreator { return a.sessions },
 		a.Stores.ItemSessions, a.Activity, cfg.Logger,
@@ -1398,11 +1204,11 @@ func (a *App) ReloadHiveRuntime(ctx context.Context) error {
 	}
 	// A change to experimental.daemon itself applies on the next launch.
 	if a.hiveDaemon != nil {
-		if err := a.hiveDaemon.Reload(ctx); err != nil {
+		if err := a.hiveDaemon.Reload(ctx, wire.ReloadConfig); err != nil {
 			return Wrap(err, KindInternal, "reloading the Hive config in the hive daemon")
 		}
 	}
-	a.agentCommands.Store(new(agentCommands(hiveCfg)))
+	a.agentCommands.Store(new(chats.ProfileCommands(hiveCfg)))
 	if old := a.hiveServers.Swap(servers.New(a.logger, a.sessions, hiveCfg.Servers, a.hiveVersion)); old != nil {
 		old.Close()
 	}
@@ -1428,25 +1234,16 @@ func (a *App) profileCommands() map[string]string {
 	return nil
 }
 
-// agentCommands projects hive's agent profiles onto a full command line,
-// flags included, for workspace presets and peer agent windows.
-//
-// Flags used to be dropped here so a workspace could not inherit
-// --dangerously-skip-permissions from hive's config. They now cross, because
-// the destination changed: a preset is seeded into the manifest once, where
-// the user reads and edits it, rather than resolved out of hive.yaml at every
-// launch. Workspace launches do not read this map, so a hive config edit cannot
-// change what an existing workspace runs — which is the guarantee the old
-// seam was reaching for (ADR the-workspace-command-is-a-template, superseding
-// ADR a-workspace-declares-its-own-authority §1-2).
-func agentCommands(cfg *config.Config) map[string]string {
-	commands := make(map[string]string, len(cfg.Agents.Profiles))
-	for key, profile := range cfg.Agents.Profiles {
-		line := profile.CommandOrDefault(key)
-		if flags := profile.ShellFlags(); flags != "" {
-			line += " " + flags
+// nudgeDaemon tells a daemon that hosts the pipeline to reload scope, because
+// a keychain write in this process raises no event the daemon sees. It never
+// starts a daemon, and a daemon that hosts nothing refuses, which is fine.
+func (a *App) nudgeDaemon(ctx context.Context, scope string) {
+	client := daemonclient.New(daemonclient.Options{Dialer: daemonclient.LocalDialer(a.hiveDataDir), Logger: a.logger})
+	go func() {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		if err := client.Reload(ctx, scope); err != nil {
+			a.logger.Debug().Err(err).Str("scope", scope).Msg("daemon reload nudge")
 		}
-		commands[key] = line
-	}
-	return commands
+	}()
 }

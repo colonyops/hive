@@ -8,19 +8,40 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/colonyops/hive/internal/hive/chatapi"
+	"github.com/colonyops/hive/internal/hive/daemon/wire"
+	"github.com/colonyops/hive/internal/hive/daemonclient"
 	"github.com/colonyops/hive/internal/hive/engineops"
 	"github.com/colonyops/hive/internal/hive/inboxapi"
 	"github.com/colonyops/hive/internal/ops"
 	"github.com/colonyops/hive/internal/ops/chats"
 )
 
-// desktopHosts reach the inbox and the chats through the running desktop,
-// which runs them.
-func desktopHosts(client *DesktopClient) engineops.Hosts {
-	caller := desktopForward{client: client}
+// pipelineHosts reach the inbox and the chats through the hive daemon when
+// its Hello lists them, and through the running desktop otherwise. A nil
+// daemon always means the desktop. The daemon is asked on every call, because
+// the process that owns the pipeline can change while this one runs.
+func pipelineHosts(desktop *DesktopClient, daemon *daemonclient.Client) engineops.Hosts {
+	caller := desktopForward{client: desktop}
+	hosts := func(ctx context.Context, capability string) bool {
+		if daemon == nil {
+			return false
+		}
+		info, err := daemon.Hello(ctx)
+		return err == nil && info.Has(capability)
+	}
 	return engineops.Hosts{
-		Inbox: func(context.Context) (inboxapi.API, error) { return inboxapi.NewDesktopForward(caller), nil },
-		Chats: func(context.Context) (chatapi.API, error) { return chatapi.NewDesktopForward(caller), nil },
+		Inbox: func(ctx context.Context) (inboxapi.API, error) {
+			if hosts(ctx, wire.CapabilityPipeline) {
+				return inboxapi.NewDaemon(daemon), nil
+			}
+			return inboxapi.NewDesktopForward(caller), nil
+		},
+		Chats: func(ctx context.Context) (chatapi.API, error) {
+			if hosts(ctx, wire.CapabilityChats) {
+				return chatapi.NewDaemon(daemon), nil
+			}
+			return chatapi.NewDesktopForward(caller), nil
+		},
 	}
 }
 
