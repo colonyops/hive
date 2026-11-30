@@ -48,6 +48,8 @@ const (
 	// DaemonServiceInvokeActionProcedure is the fully-qualified name of the DaemonService's
 	// InvokeAction RPC.
 	DaemonServiceInvokeActionProcedure = "/hive.daemon.v1.DaemonService/InvokeAction"
+	// DaemonServiceChatCallProcedure is the fully-qualified name of the DaemonService's ChatCall RPC.
+	DaemonServiceChatCallProcedure = "/hive.daemon.v1.DaemonService/ChatCall"
 	// SessionServiceListProcedure is the fully-qualified name of the SessionService's List RPC.
 	SessionServiceListProcedure = "/hive.daemon.v1.SessionService/List"
 	// SessionServiceGetProcedure is the fully-qualified name of the SessionService's Get RPC.
@@ -131,6 +133,12 @@ type DaemonServiceClient interface {
 	// it, while it is this daemon's pipeline client; no MCP or CLI operation
 	// reaches it.
 	InvokeAction(context.Context, *connect.Request[v1.InvokeActionRequest]) (*connect.Response[v1.InvokeActionResponse], error)
+	// ChatCall runs one chats.Backend method on the chats this daemon hosts,
+	// for a Hive Desktop that shows them. It is desktop-only, as InvokeAction
+	// is: it edits workspace grants and the MCP catalogue, which no agent may
+	// reach, so no MCP or CLI operation maps to it. It answers unavailable
+	// while the daemon hosts no chats.
+	ChatCall(context.Context, *connect.Request[v1.ChatCallRequest]) (*connect.Response[v1.ChatCallResponse], error)
 }
 
 // NewDaemonServiceClient constructs a client for the hive.daemon.v1.DaemonService service. By
@@ -180,6 +188,12 @@ func NewDaemonServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(daemonServiceMethods.ByName("InvokeAction")),
 			connect.WithClientOptions(opts...),
 		),
+		chatCall: connect.NewClient[v1.ChatCallRequest, v1.ChatCallResponse](
+			httpClient,
+			baseURL+DaemonServiceChatCallProcedure,
+			connect.WithSchema(daemonServiceMethods.ByName("ChatCall")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -191,6 +205,7 @@ type daemonServiceClient struct {
 	reload       *connect.Client[v1.ReloadRequest, v1.ReloadResponse]
 	watch        *connect.Client[v1.WatchRequest, v1.WatchResponse]
 	invokeAction *connect.Client[v1.InvokeActionRequest, v1.InvokeActionResponse]
+	chatCall     *connect.Client[v1.ChatCallRequest, v1.ChatCallResponse]
 }
 
 // Hello calls hive.daemon.v1.DaemonService.Hello.
@@ -223,6 +238,11 @@ func (c *daemonServiceClient) InvokeAction(ctx context.Context, req *connect.Req
 	return c.invokeAction.CallUnary(ctx, req)
 }
 
+// ChatCall calls hive.daemon.v1.DaemonService.ChatCall.
+func (c *daemonServiceClient) ChatCall(ctx context.Context, req *connect.Request[v1.ChatCallRequest]) (*connect.Response[v1.ChatCallResponse], error) {
+	return c.chatCall.CallUnary(ctx, req)
+}
+
 // DaemonServiceHandler is an implementation of the hive.daemon.v1.DaemonService service.
 type DaemonServiceHandler interface {
 	Hello(context.Context, *connect.Request[v1.HelloRequest]) (*connect.Response[v1.HelloResponse], error)
@@ -240,6 +260,12 @@ type DaemonServiceHandler interface {
 	// it, while it is this daemon's pipeline client; no MCP or CLI operation
 	// reaches it.
 	InvokeAction(context.Context, *connect.Request[v1.InvokeActionRequest]) (*connect.Response[v1.InvokeActionResponse], error)
+	// ChatCall runs one chats.Backend method on the chats this daemon hosts,
+	// for a Hive Desktop that shows them. It is desktop-only, as InvokeAction
+	// is: it edits workspace grants and the MCP catalogue, which no agent may
+	// reach, so no MCP or CLI operation maps to it. It answers unavailable
+	// while the daemon hosts no chats.
+	ChatCall(context.Context, *connect.Request[v1.ChatCallRequest]) (*connect.Response[v1.ChatCallResponse], error)
 }
 
 // NewDaemonServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -285,6 +311,12 @@ func NewDaemonServiceHandler(svc DaemonServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(daemonServiceMethods.ByName("InvokeAction")),
 		connect.WithHandlerOptions(opts...),
 	)
+	daemonServiceChatCallHandler := connect.NewUnaryHandler(
+		DaemonServiceChatCallProcedure,
+		svc.ChatCall,
+		connect.WithSchema(daemonServiceMethods.ByName("ChatCall")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hive.daemon.v1.DaemonService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DaemonServiceHelloProcedure:
@@ -299,6 +331,8 @@ func NewDaemonServiceHandler(svc DaemonServiceHandler, opts ...connect.HandlerOp
 			daemonServiceWatchHandler.ServeHTTP(w, r)
 		case DaemonServiceInvokeActionProcedure:
 			daemonServiceInvokeActionHandler.ServeHTTP(w, r)
+		case DaemonServiceChatCallProcedure:
+			daemonServiceChatCallHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -330,6 +364,10 @@ func (UnimplementedDaemonServiceHandler) Watch(context.Context, *connect.Request
 
 func (UnimplementedDaemonServiceHandler) InvokeAction(context.Context, *connect.Request[v1.InvokeActionRequest]) (*connect.Response[v1.InvokeActionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hive.daemon.v1.DaemonService.InvokeAction is not implemented"))
+}
+
+func (UnimplementedDaemonServiceHandler) ChatCall(context.Context, *connect.Request[v1.ChatCallRequest]) (*connect.Response[v1.ChatCallResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hive.daemon.v1.DaemonService.ChatCall is not implemented"))
 }
 
 // SessionServiceClient is a client for the hive.daemon.v1.SessionService service.

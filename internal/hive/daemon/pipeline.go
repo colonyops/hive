@@ -261,8 +261,7 @@ func (h *pipelineHost) hosts() engineops.Hosts {
 		Chats: func(context.Context) (chatapi.API, error) {
 			live := h.current()
 			if live == nil {
-				return nil, ops.Errorf(ops.KindUnavailable,
-					"this hive daemon does not host the chats: its config.yaml has experimental.daemon off, or Hive Desktop runs them")
+				return nil, ops.Errorf(ops.KindUnavailable, "%s", errChatsNotHosted)
 			}
 			return live.chats, nil
 		},
@@ -296,6 +295,8 @@ func (h *pipelineHost) reload(scope string) error {
 
 var errNotHosted = errors.New("this daemon does not host the inbox pipeline")
 
+var errChatsNotHosted = errors.New("this hive daemon does not host the chats: its config.yaml has experimental.daemon off, or Hive Desktop runs them")
+
 // hostedPipeline is everything the daemon runs while it owns the pipeline.
 // It mirrors the desktop's composition (cmd/desktop/internal/app.New) minus
 // the window.
@@ -320,6 +321,9 @@ type hostedPipeline struct {
 
 	inbox inboxapi.API
 	chats chatapi.API
+	// backend serves DaemonService.ChatCall for a desktop that shows these
+	// chats.
+	backend chats.Backend
 	// records give the engine's Drive the chats this daemon runs.
 	records chats.DriveRecords
 	// invoker runs the actions the desktop client invokes.
@@ -498,6 +502,7 @@ func (p *hostedPipeline) build(ctx context.Context, h *pipelineHost, paths setti
 		Sources:     p.runner,
 	})
 	p.chats = chatapi.NewLocal(chatService, schedules)
+	p.backend = chats.LocalBackend{Service: chatService, Schedules: schedules}
 }
 
 func (p *hostedPipeline) start(ctx context.Context) error {

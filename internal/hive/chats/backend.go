@@ -16,7 +16,7 @@ import (
 //
 // The local-only verbs stay off it: the first-run chat, inbox launches and
 // the browser-storage pin import belong to this machine.
-type Backend interface {
+type Backend interface { //nolint:interfacebloat // the whole surface of one host, as sessionapi.API is; chatwire carries it method by method
 	RootProblem(ctx context.Context) string
 	List(ctx context.Context) ([]WorkspaceView, error)
 	Open(ctx context.Context, dir string) (OpenResult, error)

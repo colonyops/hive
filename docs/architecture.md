@@ -150,6 +150,14 @@ port to the daemon. It still waits for the lock, so when the daemon stops the
 desktop takes over, starts its webhook listener and rewrites `endpoint.json`
 (`Runner.OnTakeover`).
 
+A server's chats reach the desktop through `DaemonService.ChatCall`, a second
+desktop-only RPC. It carries one `chats.Backend` method (a name and its JSON)
+to the chats the server's daemon hosts; `internal/hive/chats/chatwire` holds
+the one method table both ends read, and `daemonclient.Client.Chats` is the
+remote `Backend`. It has no MCP or CLI operation because it edits workspace
+grants and the MCP catalogue, which no agent may reach (ADR
+a-workspace-declares-its-own-authority).
+
 `hive` (the CLI/TUI in `cmd/hive`) is the other program in the same
 repository. Both run on the hive engine under `internal/`. The CLI does
 not import the desktop. The desktop imports one CLI package, `cmd/hive/cli`,
