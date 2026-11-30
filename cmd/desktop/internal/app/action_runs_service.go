@@ -3,27 +3,18 @@ package app
 import (
 	"context"
 
-	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
-	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
-)
-
-const (
-	actionRunDefaultListLimit = 100
-	actionRunMaxListLimit     = 500
-	actionRunDefaultLogLimit  = 2000
-	actionRunMaxLogLimit      = 10000
+	"github.com/colonyops/hive/internal/hive/pipeline"
 )
 
 // ActionRunsService reads what output commands did: the run history and the
 // log each attempt wrote. Terminal-target actions have no durable command and
-// so no run here.
+// so no run here. pipeline.ActionRuns does the work.
 type ActionRunsService struct {
-	runs    *stores.ActionRunStore
-	actions dispatch.ActionLister
+	runs *pipeline.ActionRuns
 }
 
-func newActionRunsService(runs *stores.ActionRunStore, actions dispatch.ActionLister) *ActionRunsService {
-	return &ActionRunsService{runs: runs, actions: actions}
+func newActionRunsService(runs *pipeline.ActionRuns) *ActionRunsService {
+	return &ActionRunsService{runs: runs}
 }
 
 type ActionRunSummary struct {
@@ -64,101 +55,39 @@ type ActionRunLogPage struct {
 // List returns runs newest first, before the given run id (zero for the
 // newest). Limits outside 1..500 default to 100.
 func (s *ActionRunsService) List(ctx context.Context, beforeID int64, limit int) ([]ActionRunSummary, error) {
-	if limit <= 0 || limit > actionRunMaxListLimit {
-		limit = actionRunDefaultListLimit
-	}
-	rows, err := s.runs.List(ctx, beforeID, limit)
+	runs, err := s.runs.List(ctx, beforeID, limit)
 	if err != nil {
-		return nil, Wrap(err, KindInternal, "listing action runs")
+		return nil, fromRefusal(err)
 	}
-	out := make([]ActionRunSummary, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, s.summary(row))
+	out := make([]ActionRunSummary, 0, len(runs))
+	for _, run := range runs {
+		out = append(out, ActionRunSummary(run))
 	}
 	return out, nil
 }
 
 func (s *ActionRunsService) Get(ctx context.Context, commandID int64) (ActionRunSummary, error) {
-	row, err := s.runs.Get(ctx, commandID)
-	if stores.IsNotFound(err) {
-		return ActionRunSummary{}, Wrap(err, KindNotFound, "action run %d not found", commandID)
-	}
-	if err != nil {
-		return ActionRunSummary{}, Wrap(err, KindInternal, "reading action run %d", commandID)
-	}
-	return s.summary(row), nil
+	run, err := s.runs.Get(ctx, commandID)
+	return ActionRunSummary(run), fromRefusal(err)
 }
 
 // Log reads lines after afterID, oldest first.
 func (s *ActionRunsService) Log(ctx context.Context, commandID, afterID int64, limit int) (ActionRunLogPage, error) {
-	if limit <= 0 || limit > actionRunMaxLogLimit {
-		limit = actionRunDefaultLogLimit
-	}
-	if _, err := s.runs.Get(ctx, commandID); err != nil {
-		if stores.IsNotFound(err) {
-			return ActionRunLogPage{}, Wrap(err, KindNotFound, "action run %d not found", commandID)
-		}
-		return ActionRunLogPage{}, Wrap(err, KindInternal, "reading action run %d", commandID)
-	}
-	return s.readLog(ctx, commandID, afterID, limit)
+	page, err := s.runs.Log(ctx, commandID, afterID, limit)
+	return logPage(page), fromRefusal(err)
 }
 
 // Tail reads the last lines of a run's log, for a reader that wants where it
 // ended rather than where it began.
 func (s *ActionRunsService) Tail(ctx context.Context, commandID int64, lines int) (ActionRunLogPage, error) {
-	if lines <= 0 || lines > actionRunMaxLogLimit {
-		lines = actionRunDefaultLogLimit
-	}
-	if _, err := s.runs.Get(ctx, commandID); err != nil {
-		if stores.IsNotFound(err) {
-			return ActionRunLogPage{}, Wrap(err, KindNotFound, "action run %d not found", commandID)
-		}
-		return ActionRunLogPage{}, Wrap(err, KindInternal, "reading action run %d", commandID)
-	}
-	afterID, err := s.runs.TailCursor(ctx, commandID, lines)
-	if err != nil {
-		return ActionRunLogPage{}, Wrap(err, KindInternal, "reading action run %d log", commandID)
-	}
-	return s.readLog(ctx, commandID, afterID, lines)
+	page, err := s.runs.Tail(ctx, commandID, lines)
+	return logPage(page), fromRefusal(err)
 }
 
-func (s *ActionRunsService) readLog(ctx context.Context, commandID, afterID int64, limit int) (ActionRunLogPage, error) {
-	rows, err := s.runs.ListLog(ctx, commandID, afterID, limit+1)
-	if err != nil {
-		return ActionRunLogPage{}, Wrap(err, KindInternal, "reading action run %d log", commandID)
+func logPage(p pipeline.ActionRunLogPage) ActionRunLogPage {
+	out := ActionRunLogPage{Lines: make([]ActionRunLogLine, 0, len(p.Lines)), NextAfterID: p.NextAfterID, More: p.More}
+	for _, line := range p.Lines {
+		out.Lines = append(out.Lines, ActionRunLogLine(line))
 	}
-	page := ActionRunLogPage{Lines: make([]ActionRunLogLine, 0, min(len(rows), limit)), NextAfterID: afterID}
-	if len(rows) > limit {
-		page.More = true
-		rows = rows[:limit]
-	}
-	for _, row := range rows {
-		page.Lines = append(page.Lines, ActionRunLogLine{ID: row.ID, Attempt: row.Attempt, Stream: row.Stream, Text: row.Text, At: row.CreatedAt})
-		page.NextAfterID = row.ID
-	}
-	return page, nil
-}
-
-func (s *ActionRunsService) summary(row stores.ActionRun) ActionRunSummary {
-	summary := ActionRunSummary{
-		ID: row.ID, ActionID: row.ActionID, Label: row.Label, Status: row.Status, Attempts: row.Attempts,
-		Lane: row.DispatchLane, Rerun: row.IsRerun, Key: row.Key,
-		CreatedAt: row.CreatedAt, StartedAt: row.ClaimedAt, FinishedAt: row.FinishedAt, Error: row.LastError,
-		ItemID: row.ItemID, ItemTitle: row.ItemTitle,
-	}
-	if row.Item.Known() {
-		summary.ProfileID = row.Item.ProfileID
-	}
-	if s.actions != nil {
-		if action, ok := s.actions.Get(row.ActionID); ok {
-			summary.Type = action.Type
-			if summary.Label == "" {
-				summary.Label = action.Label
-			}
-		}
-	}
-	if summary.Label == "" {
-		summary.Label = row.ActionID
-	}
-	return summary
+	return out
 }

@@ -4,8 +4,6 @@ import (
 	"context"
 
 	"github.com/colonyops/hive/internal/hive/pipeline/ingest"
-	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
-	"github.com/colonyops/hive/internal/hive/pipeline/sources/rss"
 )
 
 // SourcesService is ingestion on demand: a producer tick someone asked for
@@ -19,40 +17,26 @@ import (
 // or retyped source node has nothing cached under its query anyway — so Run
 // keeps them and stays cheap enough to fire on every deploy.
 type SourcesService struct {
-	producer *ingest.Producer
-	fetchers *ghsource.Fetchers
-	feeds    *rss.Fetchers
-	// paused names the pipeline's owner while another process holds it, and
-	// is empty otherwise.
-	paused func() string
+	runner sourceRunner
 }
 
-func newSourcesService(producer *ingest.Producer, fetchers *ghsource.Fetchers, feeds *rss.Fetchers, paused func() string) *SourcesService {
-	return &SourcesService{producer: producer, fetchers: fetchers, feeds: feeds, paused: paused}
+type sourceRunner interface {
+	RefreshSources(ctx context.Context) (ingest.TickSummary, error)
+	RunSources(ctx context.Context) (ingest.TickSummary, error)
+}
+
+func newSourcesService(runner sourceRunner) *SourcesService {
+	return &SourcesService{runner: runner}
 }
 
 // Refresh clears the fetch caches and drains every source now. Engine commits
 // are asynchronous, so a caller reading items back should retry briefly. Mock
 // modes have no producer and return KindUnavailable.
 func (s *SourcesService) Refresh(ctx context.Context) (ingest.TickSummary, error) {
-	if s.fetchers != nil {
-		s.fetchers.InvalidateAll()
-	}
-	// A feed's cache holds its ETag as well as its window, so dropping it is
-	// what makes refresh refetch rather than answer 304 from the last window.
-	if s.feeds != nil {
-		s.feeds.InvalidateAll()
-	}
-	return s.Run(ctx)
+	return fromRefusal1(s.runner.RefreshSources(ctx))
 }
 
 // Run drains every source now against whatever the fetch caches already hold.
 func (s *SourcesService) Run(ctx context.Context) (ingest.TickSummary, error) {
-	if owner := pipelineOwnerOf(s.paused); owner != "" {
-		return ingest.TickSummary{}, Errorf(KindUnavailable, "source refresh runs in the process that owns the pipeline: %s", owner)
-	}
-	if s.producer == nil {
-		return ingest.TickSummary{}, Errorf(KindUnavailable, "source refresh is unavailable in this mode")
-	}
-	return s.producer.Refresh(ctx), nil
+	return fromRefusal1(s.runner.RunSources(ctx))
 }

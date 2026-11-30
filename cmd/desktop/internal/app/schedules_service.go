@@ -12,17 +12,17 @@ type SchedulesService struct {
 }
 
 func (s *SchedulesService) List(ctx context.Context, workspace string) ([]chats.ScheduleView, error) {
-	return fromChats1(s.schedules.List(ctx, workspace))
+	return fromRefusal1(s.schedules.List(ctx, workspace))
 }
 
 func (s *SchedulesService) RunNow(ctx context.Context, workspace, id string) (chats.RunView, error) {
-	return fromChats1(s.schedules.RunNow(ctx, workspace, id))
+	return fromRefusal1(s.schedules.RunNow(ctx, workspace, id))
 }
 
 func (s *SchedulesService) Runs(ctx context.Context, workspace, id string, limit int) ([]chats.RunView, error) {
-	return fromChats1(s.schedules.Runs(ctx, workspace, id, limit))
+	return fromRefusal1(s.schedules.Runs(ctx, workspace, id, limit))
 }
 
 func (s *SchedulesService) Preview(ctx context.Context, req chats.PreviewRequest) (chats.PreviewView, error) {
-	return fromChats1(s.schedules.Preview(ctx, req))
+	return fromRefusal1(s.schedules.Preview(ctx, req))
 }

@@ -11,12 +11,3 @@ func (a *App) PipelineOwnerPID() int { return a.ownership.OwnerPID() }
 // pipelineRefusal is empty in the owner, and otherwise says who owns the
 // pipeline, for the errors a reader returns.
 func (a *App) pipelineRefusal() string { return a.ownership.Refusal() }
-
-// pipelineOwnerOf calls refusal, a service's view of pipelineRefusal. A nil
-// refusal means this process owns the pipeline.
-func pipelineOwnerOf(refusal func() string) string {
-	if refusal == nil {
-		return ""
-	}
-	return refusal()
-}

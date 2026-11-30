@@ -2,11 +2,11 @@ package chatapi
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 	"time"
 
 	chatsvc "github.com/colonyops/hive/internal/hive/chats"
+	"github.com/colonyops/hive/internal/hive/refusal"
 	"github.com/colonyops/hive/internal/ops"
 	"github.com/colonyops/hive/internal/ops/chats"
 	"github.com/colonyops/hive/internal/ops/workspaces"
@@ -22,21 +22,10 @@ type local struct {
 	schedules *chatsvc.Schedules
 }
 
-// refusal gives a chats refusal the ops kind it already carries, keeping the
-// cause in the message: a chats message is written as a context prefix
-// ("launching session x"), so without the cause it says nothing about why.
-// Any other error is left for the mount's own mapping.
-func refusal(err error) error {
-	if e, ok := errors.AsType[*chatsvc.Error](err); ok {
-		return ops.Wrap(e.Kind, err, "%s", err.Error())
-	}
-	return err
-}
-
 func answer[T any](v T, err error) (T, error) {
 	if err != nil {
 		var zero T
-		return zero, refusal(err)
+		return zero, refusal.ToOps(err)
 	}
 	return v, nil
 }
@@ -51,7 +40,7 @@ func chatOf(v chatsvc.SessionView) Chat {
 func (l local) ChatList(ctx context.Context, in chats.ChatListIn) (Chats, error) {
 	views, err := l.svc.ListChats(ctx, l.workspaceDir(in.Workspace))
 	if err != nil {
-		return Chats{}, refusal(err)
+		return Chats{}, refusal.ToOps(err)
 	}
 	out := Chats{Chats: make([]Chat, 0, len(views))}
 	for _, v := range views {
@@ -100,7 +89,7 @@ func (l local) ChatPinDelete(ctx context.Context, in chats.ChatIn) (Chat, error)
 func (l local) WorkspaceList(ctx context.Context) (Workspaces, error) {
 	views, err := l.svc.List(ctx)
 	if err != nil {
-		return Workspaces{}, refusal(err)
+		return Workspaces{}, refusal.ToOps(err)
 	}
 	out := Workspaces{Workspaces: make([]Workspace, 0, len(views)), Presets: []Preset{}}
 	for _, w := range views {
@@ -131,7 +120,7 @@ func (l local) WorkspaceCreate(ctx context.Context, in workspaces.WorkspaceCreat
 	}
 	w, err := l.svc.CreateWorkspace(ctx, chatsvc.WorkspaceEdit{Dir: in.Dir, Name: in.Name, Command: command})
 	if err != nil {
-		return Workspace{}, refusal(err)
+		return Workspace{}, refusal.ToOps(err)
 	}
 	return Workspace{Dir: w.Dir, Name: w.Name, Command: w.Command, Danger: w.Danger, Problem: w.Problem, Schedules: []string{}}, nil
 }
@@ -140,7 +129,7 @@ func (l local) ScheduleList(ctx context.Context, in workspaces.WorkspaceIn) (Sch
 	workspace := l.workspaceDir(in.Workspace)
 	rows, err := l.schedules.List(ctx, workspace)
 	if err != nil {
-		return Schedules{}, refusal(err)
+		return Schedules{}, refusal.ToOps(err)
 	}
 	out := Schedules{Workspace: workspace, Schedules: make([]Schedule, 0, len(rows))}
 	for _, row := range rows {
@@ -165,7 +154,7 @@ func (l local) ScheduleDelete(ctx context.Context, in workspaces.ScheduleIn) (Sc
 func (l local) SchedulePreview(ctx context.Context, in workspaces.SchedulePreviewIn) (SchedulePreview, error) {
 	preview, err := l.schedules.Preview(ctx, chatsvc.PreviewRequest{Workspace: l.workspaceDir(in.Workspace), Cron: in.Cron, Prompt: in.Prompt})
 	if err != nil {
-		return SchedulePreview{}, refusal(err)
+		return SchedulePreview{}, refusal.ToOps(err)
 	}
 	out := SchedulePreview{
 		Next: make([]string, 0, len(preview.Next)), Prompt: preview.Prompt, FirstRunPrompt: preview.FirstRunPrompt,
@@ -180,7 +169,7 @@ func (l local) SchedulePreview(ctx context.Context, in workspaces.SchedulePrevie
 func (l local) ScheduleRunList(ctx context.Context, in workspaces.ScheduleRunListIn) (ScheduleRuns, error) {
 	runs, err := l.schedules.Runs(ctx, l.workspaceDir(in.Workspace), in.ID, in.Limit)
 	if err != nil {
-		return ScheduleRuns{}, refusal(err)
+		return ScheduleRuns{}, refusal.ToOps(err)
 	}
 	out := ScheduleRuns{Runs: make([]ScheduleRun, 0, len(runs))}
 	for _, run := range runs {

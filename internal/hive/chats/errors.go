@@ -2,49 +2,25 @@ package chats
 
 import (
 	"errors"
-	"fmt"
 
+	"github.com/colonyops/hive/internal/hive/refusal"
 	"github.com/colonyops/hive/internal/ops"
 	tmuxcc "github.com/colonyops/hive/internal/platform/tmux/control"
 )
 
-// Error is a refusal with a kind from the ops vocabulary. Its text is the
-// message and then the cause, which is what the desktop shows and what a
-// schedule run records. ops.Error leaves the cause out of its text, so it does
-// not fit here.
-type Error struct {
-	Kind ops.Kind
-	Msg  string
-	Err  error
-}
-
-func (e *Error) Error() string {
-	if e.Err == nil {
-		return e.Msg
-	}
-	return e.Msg + ": " + e.Err.Error()
-}
-
-func (e *Error) Unwrap() error { return e.Err }
+// Error is a chats refusal.
+type Error = refusal.Error
 
 func errorf(kind ops.Kind, format string, args ...any) *Error {
-	return &Error{Kind: kind, Msg: fmt.Sprintf(format, args...)}
+	return refusal.Errorf(kind, format, args...)
 }
 
 func wrap(err error, kind ops.Kind, format string, args ...any) error {
-	if err == nil {
-		return nil
-	}
-	return &Error{Kind: kind, Msg: fmt.Sprintf(format, args...), Err: err}
+	return refusal.Wrap(err, kind, format, args...)
 }
 
 // KindOf answers the kind of a chats refusal, and internal for any other error.
-func KindOf(err error) ops.Kind {
-	if e, ok := errors.AsType[*Error](err); ok {
-		return e.Kind
-	}
-	return ops.KindInternal
-}
+func KindOf(err error) ops.Kind { return refusal.KindOf(err) }
 
 func terminalError(err error, format string, args ...any) error {
 	switch {

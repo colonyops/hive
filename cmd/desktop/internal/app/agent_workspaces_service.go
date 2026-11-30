@@ -22,6 +22,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
+	"github.com/colonyops/hive/internal/hive/refusal"
 	"github.com/colonyops/hive/internal/platform/execenv"
 	tmuxcc "github.com/colonyops/hive/internal/platform/tmux/control"
 	"github.com/colonyops/hive/pkg/logutils"
@@ -132,22 +133,23 @@ func newAgentWorkspacesService(d AgentWorkspacesDeps) *AgentWorkspacesService {
 // Chats is the chat backend this service hands its non-window work to.
 func (s *AgentWorkspacesService) Chats() *chats.Service { return s.chats }
 
-// fromChats gives a chats refusal the app's error type with the same kind,
-// message and cause, so its text, wire kind and HTTP status do not change. A
-// chats error wrapped in more context keeps that context as the cause.
-func fromChats(err error) error {
-	e, ok := errors.AsType[*chats.Error](err)
+// fromRefusal gives an internal service's refusal the app's error type with
+// the same kind, message and cause, so its text, wire kind and HTTP status do
+// not change. A refusal wrapped in more context keeps that context as the
+// cause.
+func fromRefusal(err error) error {
+	e, ok := errors.AsType[*refusal.Error](err)
 	switch {
 	case !ok:
 		return err
-	case error(e) == err: //nolint:errorlint // identity, not equality: is the chats error the outermost one
+	case error(e) == err: //nolint:errorlint // identity, not equality: is the refusal the outermost one
 		return &Error{Kind: Kind(e.Kind), Msg: e.Msg, Err: e.Err}
 	default:
 		return &Error{Kind: Kind(e.Kind), Msg: e.Msg, Err: err}
 	}
 }
 
-func fromChats1[T any](v T, err error) (T, error) { return v, fromChats(err) }
+func fromRefusal1[T any](v T, err error) (T, error) { return v, fromRefusal(err) }
 
 // chatHost is what the chat backend needs from this run: the loopback base
 // the app-hosted MCP entries hang off, and the hive CLI that serves the
@@ -256,7 +258,7 @@ func (s *AgentWorkspacesService) RootProblem(ctx context.Context) string {
 }
 
 func (s *AgentWorkspacesService) List(ctx context.Context) ([]chats.WorkspaceView, error) {
-	return fromChats1(s.chats.List(ctx))
+	return fromRefusal1(s.chats.List(ctx))
 }
 
 func (s *AgentWorkspacesService) SessionLaunchWorkspaces(ctx context.Context) []dispatch.SessionLaunchWorkspace {
@@ -264,35 +266,35 @@ func (s *AgentWorkspacesService) SessionLaunchWorkspaces(ctx context.Context) []
 }
 
 func (s *AgentWorkspacesService) Open(ctx context.Context, dir string) (chats.OpenResult, error) {
-	return fromChats1(s.chats.Open(ctx, dir))
+	return fromRefusal1(s.chats.Open(ctx, dir))
 }
 
 func (s *AgentWorkspacesService) Sessions(ctx context.Context, dir string) ([]chats.SessionView, error) {
-	return fromChats1(s.chats.Sessions(ctx, dir))
+	return fromRefusal1(s.chats.Sessions(ctx, dir))
 }
 
 func (s *AgentWorkspacesService) AllSessions(ctx context.Context) ([]chats.SessionView, error) {
-	return fromChats1(s.chats.AllSessions(ctx))
+	return fromRefusal1(s.chats.AllSessions(ctx))
 }
 
 func (s *AgentWorkspacesService) ListChats(ctx context.Context, workspace string) ([]chats.SessionView, error) {
-	return fromChats1(s.chats.ListChats(ctx, workspace))
+	return fromRefusal1(s.chats.ListChats(ctx, workspace))
 }
 
 func (s *AgentWorkspacesService) CreateChat(ctx context.Context, req chats.CreateChat) (chats.SessionView, error) {
-	return fromChats1(s.chats.CreateChat(ctx, req))
+	return fromRefusal1(s.chats.CreateChat(ctx, req))
 }
 
 func (s *AgentWorkspacesService) PinChat(ctx context.Context, id string, pinned bool) (chats.SessionView, error) {
-	return fromChats1(s.chats.PinChat(ctx, id, pinned))
+	return fromRefusal1(s.chats.PinChat(ctx, id, pinned))
 }
 
 func (s *AgentWorkspacesService) ImportPins(ctx context.Context, ids []string) error {
-	return fromChats(s.chats.ImportPins(ctx, ids))
+	return fromRefusal(s.chats.ImportPins(ctx, ids))
 }
 
 func (s *AgentWorkspacesService) LaunchWorkspaceSession(ctx context.Context, req dispatch.LaunchWorkspaceSessionRequest) (dispatch.SessionExecutionOutcome, error) {
-	return fromChats1(s.chats.LaunchWorkspaceSession(ctx, req))
+	return fromRefusal1(s.chats.LaunchWorkspaceSession(ctx, req))
 }
 
 // StartSession is one new chat's launch from a window. Cols and Rows are the
@@ -315,17 +317,17 @@ func (s *AgentWorkspacesService) StartSession(ctx context.Context, req StartSess
 		Detached: req.Detached, ScheduleID: req.ScheduleID,
 	})
 	if err != nil || req.Detached || view.ExitedEarly {
-		return view, fromChats(err)
+		return view, fromRefusal(err)
 	}
 	return s.attachLaunched(ctx, view, req.Cols, req.Rows)
 }
 
 func (s *AgentWorkspacesService) StartFirstRunChat(ctx context.Context) (chats.SessionView, error) {
-	return fromChats1(s.chats.StartFirstRunChat(ctx, DefaultProfileName))
+	return fromRefusal1(s.chats.StartFirstRunChat(ctx, DefaultProfileName))
 }
 
 func (s *AgentWorkspacesService) SessionLive(ctx context.Context, id string) (bool, error) {
-	return fromChats1(s.chats.SessionLive(ctx, id))
+	return fromRefusal1(s.chats.SessionLive(ctx, id))
 }
 
 // ResumeSession attaches to a chat that is still running, or to the one the
@@ -333,7 +335,7 @@ func (s *AgentWorkspacesService) SessionLive(ctx context.Context, id string) (bo
 func (s *AgentWorkspacesService) ResumeSession(ctx context.Context, id string, cols, rows int) (chats.SessionView, error) {
 	view, err := s.chats.ResumeSession(ctx, id)
 	if err != nil || view.ExitedEarly {
-		return view, fromChats(err)
+		return view, fromRefusal(err)
 	}
 	return s.attachLaunched(ctx, view, cols, rows)
 }
@@ -384,19 +386,19 @@ func firstActiveWindow(windows []tmuxcc.Window) tmuxcc.Window {
 }
 
 func (s *AgentWorkspacesService) CloseSession(ctx context.Context, id string) (bool, error) {
-	return fromChats1(s.chats.CloseSession(ctx, id))
+	return fromRefusal1(s.chats.CloseSession(ctx, id))
 }
 
 func (s *AgentWorkspacesService) RenameSession(ctx context.Context, id, name string) error {
-	return fromChats(s.chats.RenameSession(ctx, id, name))
+	return fromRefusal(s.chats.RenameSession(ctx, id, name))
 }
 
 func (s *AgentWorkspacesService) DeleteSession(ctx context.Context, id string) error {
-	return fromChats(s.chats.DeleteSession(ctx, id))
+	return fromRefusal(s.chats.DeleteSession(ctx, id))
 }
 
 func (s *AgentWorkspacesService) DeleteWorkspace(ctx context.Context, dir string) error {
-	return fromChats(s.chats.DeleteWorkspace(ctx, dir))
+	return fromRefusal(s.chats.DeleteWorkspace(ctx, dir))
 }
 
 func (s *AgentWorkspacesService) Presets(ctx context.Context) []agentws.Preset {
@@ -404,19 +406,19 @@ func (s *AgentWorkspacesService) Presets(ctx context.Context) []agentws.Preset {
 }
 
 func (s *AgentWorkspacesService) CreateWorkspace(ctx context.Context, req chats.WorkspaceEdit) (chats.WorkspaceView, error) {
-	return fromChats1(s.chats.CreateWorkspace(ctx, req))
+	return fromRefusal1(s.chats.CreateWorkspace(ctx, req))
 }
 
 func (s *AgentWorkspacesService) UpdateWorkspace(ctx context.Context, req chats.WorkspaceEdit) (chats.WorkspaceView, error) {
-	return fromChats1(s.chats.UpdateWorkspace(ctx, req))
+	return fromRefusal1(s.chats.UpdateWorkspace(ctx, req))
 }
 
 func (s *AgentWorkspacesService) PutSchedule(ctx context.Context, dir string, patch chats.SchedulePatch) (chats.ScheduleView, error) {
-	return fromChats1(s.chats.PutSchedule(ctx, dir, patch))
+	return fromRefusal1(s.chats.PutSchedule(ctx, dir, patch))
 }
 
 func (s *AgentWorkspacesService) RemoveSchedule(ctx context.Context, dir, id string) error {
-	return fromChats(s.chats.RemoveSchedule(ctx, dir, id))
+	return fromRefusal(s.chats.RemoveSchedule(ctx, dir, id))
 }
 
 func (s *AgentWorkspacesService) MCPCatalogue(ctx context.Context) []chats.MCPCatalogueItem {
@@ -428,11 +430,11 @@ func (s *AgentWorkspacesService) SkillPackages(ctx context.Context) ([]chats.Ski
 }
 
 func (s *AgentWorkspacesService) ImportMCPServers(ctx context.Context, raw string) ([]string, error) {
-	return fromChats1(s.chats.ImportMCPServers(ctx, raw))
+	return fromRefusal1(s.chats.ImportMCPServers(ctx, raw))
 }
 
 func (s *AgentWorkspacesService) RemoveMCPServer(ctx context.Context, id string) error {
-	return fromChats(s.chats.RemoveMCPServer(ctx, id))
+	return fromRefusal(s.chats.RemoveMCPServer(ctx, id))
 }
 
 // RevealSkillPackages opens skills.yml in the OS default handler, seeding it
@@ -470,7 +472,7 @@ func (s *AgentWorkspacesService) Editor(ctx context.Context) (command, title str
 func (s *AgentWorkspacesService) OpenWorkspaceInEditor(ctx context.Context, dir string) error {
 	workspaceDir, err := s.chats.WorkspaceDir(dir)
 	if err != nil {
-		return fromChats(err)
+		return fromRefusal(err)
 	}
 	command, _ := s.Editor(ctx)
 	return launchEditor(ctx, s.execEnv, command, workspaceDir)
@@ -479,7 +481,7 @@ func (s *AgentWorkspacesService) OpenWorkspaceInEditor(ctx context.Context, dir 
 func (s *AgentWorkspacesService) RevealWorkspace(_ context.Context, dir string) error {
 	workspaceDir, err := s.chats.WorkspaceDir(dir)
 	if err != nil {
-		return fromChats(err)
+		return fromRefusal(err)
 	}
 	return Wrap(osopen.Open(workspaceDir), KindInternal, "opening %s", workspaceDir)
 }
@@ -488,7 +490,7 @@ func (s *AgentWorkspacesService) RevealWorkspace(_ context.Context, dir string) 
 func (s *AgentWorkspacesService) ResizeSession(ctx context.Context, id string, cols, rows int) error {
 	rec, err := s.chats.Get(ctx, id)
 	if err != nil {
-		return fromChats(err)
+		return fromRefusal(err)
 	}
 	client, ok := s.terminals.Client(chats.SessionName(rec))
 	if !ok {
@@ -511,7 +513,7 @@ type SessionActivityItem struct {
 func (s *AgentWorkspacesService) SessionActivity(ctx context.Context, dir string) ([]SessionActivityItem, error) {
 	records, err := s.chats.Records(ctx, dir)
 	if err != nil {
-		return nil, fromChats(err)
+		return nil, fromRefusal(err)
 	}
 	items := make([]SessionActivityItem, 0, len(records))
 	for _, rec := range records {
@@ -543,7 +545,7 @@ type RunningChat struct {
 func (s *AgentWorkspacesService) RunningChats(ctx context.Context) ([]RunningChat, error) {
 	records, err := s.chats.Records(ctx, "")
 	if err != nil {
-		return nil, fromChats(err)
+		return nil, fromRefusal(err)
 	}
 	names := make([]string, 0, len(records))
 	for _, rec := range records {

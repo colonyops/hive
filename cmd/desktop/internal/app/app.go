@@ -199,7 +199,9 @@ type App struct {
 	ownership *pipeline.Ownership
 	// pipeline runs the producer, the flow engine, the output worker and
 	// retention when this process owns the data directory.
-	pipeline *pipeline.Runner
+	pipeline   *pipeline.Runner
+	inbox      *pipeline.Inbox
+	actionRuns *pipeline.ActionRuns
 
 	webhook     *webhook.Listener
 	webhookHost string
@@ -473,7 +475,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.openWebhook(runCtx, cfg)
 	a.openAPIServer(cfg)
 
-	a.Sources = newSourcesService(a.pipeline.Producer(), a.fetchers, a.rssFetchers, a.pipelineRefusal)
+	a.Sources = newSourcesService(a.pipeline)
 	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.pipeline.Producer(), Fetchers: a.fetchers, LookPath: a.execEnv.LookPath})
 	a.TerminalImages = &TerminalImagesService{store: terminalimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "terminal-images"))}
 	profileImages := profileimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "profiles"))
@@ -557,8 +559,10 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		Logger:          cfg.Logger,
 	})
 	a.Jobs.setCommandCanceller(a.pipeline.Worker().Cancel)
-	a.ActionRuns = newActionRunsService(a.Stores.ActionRuns, dispatch.NewFlowActions(a.flowStore, a.actionStore))
-	a.Inbox = newInboxService(InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.pipeline.Worker(), Remotes: a.generatedRemote, Paused: a.pipelineRefusal})
+	a.actionRuns = pipeline.NewActionRuns(a.Stores.ActionRuns, dispatch.NewFlowActions(a.flowStore, a.actionStore))
+	a.ActionRuns = newActionRunsService(a.actionRuns)
+	a.inbox = pipeline.NewInbox(pipeline.InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.pipeline.Worker(), Remotes: a.generatedRemote, Paused: a.pipelineRefusal})
+	a.Inbox = newInboxService(a.inbox)
 	a.MenuBar = newMenuBarService(MenuBarDeps{
 		Settings: cfg.SettingsStore,
 		Flows:    a.flowStore,
