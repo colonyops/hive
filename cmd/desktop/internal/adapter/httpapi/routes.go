@@ -111,6 +111,16 @@ func (ctrl *Controller) agentOperations() []Op {
 			Errors: agentErrors(""),
 		},
 		{
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "servers", Summary: "List the workspaces and chats of every server under servers: in config.yaml, in config order, each with the state this read found (connected, offline or incompatible) and the error when it did not answer. A server's ids come back as \"<server>:<id>\" (a chat's id, slug and terminalId, a workspace's dir), and every other route takes that form to reach the server. A bare id is this machine's.",
+			Response: agentServerChatsResponse{}, Handler: ctrl.AgentServerChats,
+			Errors: agentErrors(""),
+		},
+		{
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/presets", Summary: "Answer the workspace presets and the workspace root's problem of one host: a server under servers:, or this machine when server is empty. The new-workspace form reads it for a server.",
+			Request: agentHostRequest{}, Response: agentHostPresetsResponse{}, Handler: ctrl.AgentHostPresets,
+			Errors: agentErrors("no server of that name"),
+		},
+		{
 			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/open", Summary: "Regenerate a workspace's disposable artifacts (CLAUDE.md, .mcp.json, .codex/config.toml, .claude/, .agents/, an empty docs/) from its manifest and return its sessions. This is the only call that writes into a workspace; missingMcps names declared MCP ids the catalogue does not resolve, missingPackages skill packages skills.yml does not define.",
 			Request: agentWorkspaceDirRequest{}, Response: agentWorkspaceOpenResponse{}, Handler: ctrl.AgentWorkspaceOpen,
 			Errors: agentErrors("no such workspace, or its manifest is invalid"),
@@ -141,33 +151,33 @@ func (ctrl *Controller) agentOperations() []Op {
 			Errors: agentErrors("no such workspace"),
 		},
 		{
-			Method: "POST", Path: AgentWorkspacesPathPrefix + "mcps", Summary: "List the merged MCP catalogue: shipped entries plus the user's mcps.yaml, sorted by id, each with its stability, resolved command line, and any problem (a command that does not resolve on PATH). A user id shadowing a shipped one wins and says so.",
-			Response: agentMCPCatalogueResponse{}, Handler: ctrl.AgentMCPCatalogue,
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "mcps", Summary: "List the merged MCP catalogue: shipped entries plus the user's mcps.yaml, sorted by id, each with its stability, resolved command line, and any problem (a command that does not resolve on PATH). A user id shadowing a shipped one wins and says so. server names a server under servers:, and empty means this machine.",
+			Request: agentHostRequest{}, Response: agentMCPCatalogueResponse{}, Handler: ctrl.AgentMCPCatalogue,
 			Errors: agentErrors(""),
 		},
 		{
-			Method: "POST", Path: AgentWorkspacesPathPrefix + "mcps/import", Summary: "Parse pasted MCP JSON — claude's {\"mcpServers\": {...}} wrapper or a bare id-to-server map — into mcps.yaml and return the refreshed catalogue. An id already declared in mcps.yaml is a conflict; edit the file to change an existing entry.",
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "mcps/import", Summary: "Parse pasted MCP JSON — claude's {\"mcpServers\": {...}} wrapper or a bare id-to-server map — into mcps.yaml and return the refreshed catalogue. An id already declared in mcps.yaml is a conflict; edit the file to change an existing entry. server names a server under servers:, and empty means this machine.",
 			Request: agentMCPImportRequest{}, Response: agentMCPImportResponse{}, Handler: ctrl.AgentMCPImport,
 			Errors: agentErrors("", ErrResp{Status: 409, When: "a pasted id is already declared in mcps.yaml"}),
 		},
 		{
-			Method: "POST", Path: AgentWorkspacesPathPrefix + "mcps/remove", Summary: "Delete a user-declared server from mcps.yaml and return the refreshed catalogue. Shipped entries are refused — a workspace disables one by dropping the id from its own mcps list.",
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "mcps/remove", Summary: "Delete a user-declared server from mcps.yaml and return the refreshed catalogue. Shipped entries are refused — a workspace disables one by dropping the id from its own mcps list. server is as on mcps/import.",
 			Request: agentMCPRemoveRequest{}, Response: agentMCPCatalogueResponse{}, Handler: ctrl.AgentMCPRemove,
 			Errors: agentErrors("no user-declared server of that id", ErrResp{Status: 400, When: "the id names a shipped entry"}),
 		},
 		{
-			Method: "POST", Path: AgentWorkspacesPathPrefix + "skills", Summary: "List the skill packages defined in skills.yml, each with the skills its glob patterns currently select. Names come from the skills this build ships (hive-*) and the ones authored under .shared/skills. A workspace carries a package's skills only by naming the package in its own skills list.",
-			Response: agentSkillPackagesResponse{}, Handler: ctrl.AgentSkillPackages,
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "skills", Summary: "List the skill packages defined in skills.yml, each with the skills its glob patterns currently select. Names come from the skills this build ships (hive-*) and the ones authored under .shared/skills. A workspace carries a package's skills only by naming the package in its own skills list. server names a server under servers:, and empty means this machine.",
+			Request: agentHostRequest{}, Response: agentSkillPackagesResponse{}, Handler: ctrl.AgentSkillPackages,
 			Errors: agentErrors(""),
 		},
 		{
-			Method: "POST", Path: AgentWorkspacesPathPrefix + "skills/reveal", Summary: "Open skills.yml, where packages are defined, seeding it first if it is missing.",
-			Status: http.StatusNoContent, Handler: ctrl.AgentSkillPackagesReveal,
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "skills/reveal", Summary: "Open skills.yml, where packages are defined, seeding it first if it is missing. server names a server under servers:, and empty means this machine. On a server, reveal opens the path in the configured editor over SSH.",
+			Request: agentHostRequest{}, Status: http.StatusNoContent, Handler: ctrl.AgentSkillPackagesReveal,
 			Errors: agentErrors(""),
 		},
 		{
-			Method: "POST", Path: AgentWorkspacesPathPrefix + "skills/shared", Summary: "Open the shared skills directory (.shared/skills) in the OS file manager, creating it if missing. A skill there is a SKILL.md in a directory named for it, and a package selects it by name.",
-			Status: http.StatusNoContent, Handler: ctrl.AgentSharedSkillsReveal,
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "skills/shared", Summary: "Open the shared skills directory (.shared/skills) in the OS file manager, creating it if missing. A skill there is a SKILL.md in a directory named for it, and a package selects it by name. server names a server under servers:, and empty means this machine. On a server, reveal opens the path in the configured editor over SSH.",
+			Request: agentHostRequest{}, Status: http.StatusNoContent, Handler: ctrl.AgentSharedSkillsReveal,
 			Errors: agentErrors(""),
 		},
 		{
