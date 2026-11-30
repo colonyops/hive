@@ -104,7 +104,7 @@ Hive.app.
   items are readable.
 - Subscriptions use `events.Coalesce()`. A consumer needing every event in order
   uses `events.Buffer(n)` — the delta is in the payload.
-- **A source connector is declared in Go.** `cmd/desktop/internal/app/sources/registry.go`
+- **A source connector is declared in Go.** `internal/hive/pipeline/sources/registry.go`
   is the whole map; the flow node registry, the runtime behaviour registry, and
   Settings ▸ Integrations all derive from a `connector.Descriptor`. A new
   connector needs a `nodes/<type>/` editor entry here and nothing else.
@@ -115,7 +115,7 @@ Hive.app.
   `flow/docs/<type>.md`, and a bijection test enforces that a new type
   documents itself.
 - **Node docs cross the language boundary.** The frontend imports
-  `cmd/desktop/internal/app/flow/docs/*.md` via the `@nodedocs` alias, declared in **both**
+  `internal/hive/pipeline/flow/docs/*.md` via the `@nodedocs` alias, declared in **both**
   `vite.config.ts` and `vitest.config.ts`. An LLM reads them too, so keep them
   free of UI-only references like "the row below".
 

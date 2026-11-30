@@ -3,7 +3,7 @@ package app
 import (
 	"context"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/gitea"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/gitea"
 )
 
 // giteaForge looks a branch's pull request up on a connected Gitea or Forgejo

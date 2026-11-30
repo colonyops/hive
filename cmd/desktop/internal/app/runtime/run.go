@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 

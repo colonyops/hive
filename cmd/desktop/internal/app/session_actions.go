@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
 	"github.com/colonyops/hive/internal/domain/session"
+	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/activity"
 )
 

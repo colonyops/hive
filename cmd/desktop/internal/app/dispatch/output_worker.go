@@ -14,8 +14,8 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
 	"github.com/colonyops/hive/internal/domain/session"
+	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/activity"
 	"github.com/colonyops/hive/internal/hive/pipeline/jobs"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"

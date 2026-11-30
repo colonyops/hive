@@ -11,7 +11,7 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
+	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/platform/observe"
 	"github.com/colonyops/hive/pkg/executil"
 	"github.com/colonyops/hive/pkg/tmpl"

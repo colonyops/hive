@@ -7,9 +7,9 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
 	"github.com/colonyops/hive/internal/hive/pipeline/activity"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )

@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/ptyterm"
+	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/pkg/pathutil"
 )
 

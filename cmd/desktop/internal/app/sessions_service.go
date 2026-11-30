@@ -12,7 +12,6 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
 	"github.com/colonyops/hive/internal/domain/drive"
 	"github.com/colonyops/hive/internal/domain/multiplexer"
@@ -21,6 +20,7 @@ import (
 	"github.com/colonyops/hive/internal/hive"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	"github.com/colonyops/hive/internal/hive/gitstatus"
+	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/activity"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"

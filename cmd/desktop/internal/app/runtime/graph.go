@@ -5,7 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 )
 
 // Graph is the execution-order index derived once from a flow: which nodes

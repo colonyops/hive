@@ -9,10 +9,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/connector"
-	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
-	whsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/webhook"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/connector"
+	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
+	whsource "github.com/colonyops/hive/internal/hive/pipeline/sources/webhook"
 )
 
 type fakeFlows []flow.Flow

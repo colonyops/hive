@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/connector"
-	execsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/exec"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/connector"
+	execsource "github.com/colonyops/hive/internal/hive/pipeline/sources/exec"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"

@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/actions"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 

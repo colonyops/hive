@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/gitea"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/gitea"
 	"github.com/colonyops/hive/internal/platform/credentials"
 )
 

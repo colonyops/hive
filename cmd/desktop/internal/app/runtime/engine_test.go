@@ -10,11 +10,11 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
-	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
 	"github.com/colonyops/hive/internal/hive/pipeline/activity"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
+	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"

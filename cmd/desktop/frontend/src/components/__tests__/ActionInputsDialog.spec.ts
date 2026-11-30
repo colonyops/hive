@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ActionInputsDialog from '../ActionInputsDialog.vue'
-import type { InputSpec } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/actions/models'
+import type { InputSpec } from '../../../bindings/github.com/colonyops/hive/internal/hive/pipeline/actions/models'
 
 function spec(overrides: Partial<InputSpec> = {}): InputSpec {
   return {

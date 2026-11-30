@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
+	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 )
 
 // ActionsService is the explicit editor API for the global actions catalog.

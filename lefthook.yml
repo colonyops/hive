@@ -53,7 +53,7 @@ pre-commit:
         - "internal/hive/pipeline/activity/activity.go"
         - "internal/hive/pipeline/jobs/jobs.go"
         - "internal/hive/pipeline/store/models/classify.go"
-        - "cmd/desktop/internal/app/flow/flow.go"
+        - "internal/hive/pipeline/flow/flow.go"
         - "cmd/desktop/internal/app/mcpcatalog/mcpcatalog.go"
         - "cmd/desktop/internal/app/agentws/workspace.go"
         - "cmd/desktop/internal/app/schedule/spec.go"

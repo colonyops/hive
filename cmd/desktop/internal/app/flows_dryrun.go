@@ -3,9 +3,9 @@ package app
 import (
 	"context"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 

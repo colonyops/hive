@@ -1,7 +1,7 @@
 // The UX half of an action's declared inputs. Go owns the contract — it
 // validates every invocation against the catalog — so this exists to fill the
 // form and to say what is wrong before a round trip, never as the gate.
-import type { InputSpec } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/actions/models'
+import type { InputSpec } from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/actions/models'
 
 export type ActionInputValues = Record<string, string>
 

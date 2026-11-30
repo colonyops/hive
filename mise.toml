@@ -61,7 +61,7 @@ sources = [
   "internal/hive/pipeline/activity/activity.go",
   "internal/hive/pipeline/jobs/jobs.go",
   "internal/hive/pipeline/store/models/classify.go",
-  "cmd/desktop/internal/app/flow/flow.go",
+  "internal/hive/pipeline/flow/flow.go",
   "cmd/desktop/internal/app/mcpcatalog/mcpcatalog.go",
   "cmd/desktop/internal/app/agentws/workspace.go",
   "cmd/desktop/internal/app/schedule/spec.go",
@@ -77,7 +77,7 @@ sources = [
   "internal/hive/session/caller.go",
 ]
 outputs = { auto = true }
-run = "go-enum --nocase --names --marshal -f internal/platform/tmux/exec/launch.go -f cmd/hive/internal/action/type.go -f internal/domain/hc/item.go -f internal/domain/notify/store.go -f internal/domain/todo/todo.go -f cmd/hive/internal/sources/backend.go -f internal/hive/pipeline/activity/activity.go -f internal/hive/pipeline/jobs/jobs.go -f internal/hive/pipeline/store/models/classify.go -f cmd/desktop/internal/app/flow/flow.go -f cmd/desktop/internal/app/mcpcatalog/mcpcatalog.go -f cmd/desktop/internal/app/agentws/workspace.go -f cmd/desktop/internal/app/schedule/spec.go -f internal/domain/deeplink/deeplink.go -f internal/domain/drive/space.go -f internal/domain/drive/kind.go -f internal/domain/session/clone_protocol.go -f internal/domain/server/state.go -f cmd/drive-server/internal/core/scope.go -f internal/platform/git/changes.go -f internal/hive/gitstatus/changes.go -f internal/ops/caller.go -f internal/hive/session/caller.go"
+run = "go-enum --nocase --names --marshal -f internal/platform/tmux/exec/launch.go -f cmd/hive/internal/action/type.go -f internal/domain/hc/item.go -f internal/domain/notify/store.go -f internal/domain/todo/todo.go -f cmd/hive/internal/sources/backend.go -f internal/hive/pipeline/activity/activity.go -f internal/hive/pipeline/jobs/jobs.go -f internal/hive/pipeline/store/models/classify.go -f internal/hive/pipeline/flow/flow.go -f cmd/desktop/internal/app/mcpcatalog/mcpcatalog.go -f cmd/desktop/internal/app/agentws/workspace.go -f cmd/desktop/internal/app/schedule/spec.go -f internal/domain/deeplink/deeplink.go -f internal/domain/drive/space.go -f internal/domain/drive/kind.go -f internal/domain/session/clone_protocol.go -f internal/domain/server/state.go -f cmd/drive-server/internal/core/scope.go -f internal/platform/git/changes.go -f internal/hive/gitstatus/changes.go -f internal/ops/caller.go -f internal/hive/session/caller.go"
 
 [tasks."generate:sqlc"]
 description = "Generate every store layer (hive.db, the desktop pipeline, and the drive server) from sqlc.yaml"

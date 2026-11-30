@@ -106,7 +106,7 @@ goroutine), `log:appended` carries the pipeline event log's new tail offset,
 `flows:updated` fires after a flows/*.yaml reload, and `actions:updated` fires
 after an actions.yml reload so the detail pane can re-read configured actions.
 
-The GitHub fetch layer lives in `cmd/desktop/internal/app/sources/github/feed`: mock fixtures in
+The GitHub fetch layer lives in `internal/hive/pipeline/sources/github/feed`: mock fixtures in
 `HIVE_DESKTOP_DEVELOPMENT_MOCKS_MODE` modes, or the GitHub-backed `LiveProvider`. Live data is
 acquired per embedded flow **source** (a search query or the notifications
 inbox) and cached by what is requested — kind + query + limit — so any number
@@ -437,7 +437,7 @@ fallback, with tokens stored in the OS keychain (`HIVE_GITHUB_TOKEN` is a
 read-only headless override). The device flow uses the registered Hive Desktop
 OAuth app's public client ID by default; `HIVE_GITHUB_CLIENT_ID` overrides it,
 e.g. to test another registration. The GitHub REST client is desktop-owned:
-`cmd/desktop/internal/app/sources/github/ghclient`.
+`internal/hive/pipeline/sources/github/ghclient`.
 
 `HIVE_DESKTOP_DEVELOPMENT_MOCKS_MODE` selects deterministic offline backends:
 `feed` starts authenticated, while `onboarding` starts signed out with a fake

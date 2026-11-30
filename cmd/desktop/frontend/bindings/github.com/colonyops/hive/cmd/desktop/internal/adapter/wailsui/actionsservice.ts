@@ -12,7 +12,7 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as actions$0 from "../../app/actions/models.js";
+import * as actions$0 from "../../../../../internal/hive/pipeline/actions/models.js";
 
 export function CreateAction(a: actions$0.EditableAction): $CancellablePromise<actions$0.EditableAction> {
     return $Call.ByID(3533353826, a);

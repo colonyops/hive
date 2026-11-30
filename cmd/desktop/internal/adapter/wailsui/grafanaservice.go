@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/grafana"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/grafana"
 )
 
 // GrafanaService exposes the Grafana stack auth to the frontend. It is one

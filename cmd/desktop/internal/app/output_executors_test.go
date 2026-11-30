@@ -6,7 +6,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
+	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 )
 
 // TestOutputExecutorsCoverEveryActionType is the dispatch side of the

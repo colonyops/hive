@@ -4,7 +4,7 @@ import vue from '@vitejs/plugin-vue'
 import icons from 'unplugin-icons/vite'
 
 // Mirrors vite.config.ts — see the note there on why node docs live in the Go tree.
-const nodeDocs = fileURLToPath(new URL('../internal/app/flow/docs', import.meta.url))
+const nodeDocs = fileURLToPath(new URL('../../../internal/hive/pipeline/flow/docs', import.meta.url))
 
 export default defineConfig({
   resolve: { alias: { '@nodedocs': nodeDocs } },

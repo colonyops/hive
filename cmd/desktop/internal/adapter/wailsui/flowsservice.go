@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 )
 
 // FlowSummary is one flow file's listing row: identity plus load status, so a

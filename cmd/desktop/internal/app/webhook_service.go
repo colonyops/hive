@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/webhook"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/webhook"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
 

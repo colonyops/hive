@@ -91,7 +91,7 @@ jobs:
               - '.github/workflows/ci.yml'
             desktop-frontend:
               - 'cmd/desktop/frontend/**'
-              - 'cmd/desktop/internal/app/flow/docs/**'
+              - 'internal/hive/pipeline/flow/docs/**'
               - 'web/**'
               - 'package.json'
               - 'package-lock.json'

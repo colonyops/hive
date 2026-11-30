@@ -3,8 +3,8 @@ package app
 import (
 	"context"
 
-	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/github/ghclient"
+	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/github/ghclient"
 	"github.com/colonyops/hive/internal/platform/credentials"
 )
 

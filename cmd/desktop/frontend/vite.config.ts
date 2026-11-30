@@ -6,11 +6,11 @@ import tailwindcss from '@tailwindcss/vite'
 import icons from 'unplugin-icons/vite'
 
 // Per-node-type documentation lives with the Go schema that validates it
-// (cmd/desktop/internal/app/flow/docs/<type>.md) because the prompts service
+// (internal/hive/pipeline/flow/docs/<type>.md) because the prompts service
 // renders the same markdown into the flows authoring prompt. The node drawer
 // and palette import those files directly through this alias rather than
 // keeping a second copy under nodes/*/help.md — one file, two readers.
-const nodeDocs = fileURLToPath(new URL('../internal/app/flow/docs', import.meta.url))
+const nodeDocs = fileURLToPath(new URL('../../../internal/hive/pipeline/flow/docs', import.meta.url))
 const hiveUi = fileURLToPath(new URL('../../../web/packages/ui', import.meta.url))
 
 // https://vitejs.dev/config/

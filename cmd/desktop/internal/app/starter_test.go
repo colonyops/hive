@@ -3,8 +3,8 @@ package app
 import (
 	"testing"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
-	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
+	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

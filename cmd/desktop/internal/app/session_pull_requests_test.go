@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/github/ghclient"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/github/ghclient"
 	"github.com/colonyops/hive/internal/platform/credentials"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
