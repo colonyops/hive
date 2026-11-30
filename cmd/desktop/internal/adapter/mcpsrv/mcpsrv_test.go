@@ -1063,3 +1063,32 @@ func TestDiagnosticsToolReadsJobsAndReportsMissingEvidence(t *testing.T) {
 	require.True(t, res.IsError)
 	require.Contains(t, textOf(res), "not_found")
 }
+
+// inbox_item.update sets state rather than toggling it, checks the revision
+// once, and refuses a stale one without writing.
+func TestUpdateInboxItemSetsStateAgainstItsRevision(t *testing.T) {
+	t.Parallel()
+	core, session := testSession(t)
+	id := seedItem(t, core, "default", "ext-1", `{}`)
+
+	var listed struct {
+		Items []stores.InboxItem `json:"items"`
+	}
+	call(t, session, "inbox_list", map[string]any{"profileId": "default"}, &listed)
+	require.Len(t, listed.Items, 1)
+	rev := listed.Items[0].Revision
+
+	var updated stores.InboxItem
+	call(t, session, "inbox_item_update", map[string]any{"itemId": id, "revision": rev, "unread": false, "archived": true}, &updated)
+	assert.False(t, updated.Unread)
+	assert.NotNil(t, updated.ArchivedAt)
+	assert.Greater(t, updated.Revision, rev)
+
+	var again stores.InboxItem
+	call(t, session, "inbox_item_update", map[string]any{"itemId": id, "revision": updated.Revision, "archived": true}, &again)
+	assert.Equal(t, updated.Revision, again.Revision, "a field already at the value sent is not written")
+
+	assert.Contains(t, callErr(t, session, "inbox_item_update", map[string]any{"itemId": id, "revision": rev, "ignored": true}), "conflict:")
+	assert.Contains(t, callErr(t, session, "inbox_item_update", map[string]any{"itemId": 9999, "revision": 1, "unread": true}), "not_found:")
+	assert.Contains(t, callErr(t, session, "inbox_item_update", map[string]any{"itemId": id, "revision": again.Revision}), "invalid:")
+}

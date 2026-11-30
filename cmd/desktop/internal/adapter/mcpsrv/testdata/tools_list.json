@@ -873,6 +873,54 @@
   {
     "annotations": {
       "idempotentHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Mark an inbox item read, archived or ignored. Set an inbox item's unread, archived and ignored state and return the item with its new revision. A field you omit keeps its value, and a field already at the value you send is left as it is. revision guards against a change you have not seen: a stale one is a conflict and changes nothing. An item id that does not exist is not_found.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "archived": {
+          "description": "true archives the item, false restores it. Omit to keep it.",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "ignored": {
+          "description": "true ignores the item, false stops ignoring it. Omit to keep it.",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        },
+        "itemId": {
+          "description": "Inbox item id, from inbox_list.",
+          "type": "integer"
+        },
+        "revision": {
+          "description": "The item's revision as inbox_list reported it. A stale revision is a conflict: read the item again and retry.",
+          "type": "integer"
+        },
+        "unread": {
+          "description": "true marks the item unread, false marks it read. Omit to keep it.",
+          "type": [
+            "null",
+            "boolean"
+          ]
+        }
+      },
+      "required": [
+        "itemId",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "name": "inbox_item_update",
+    "title": "Mark an inbox item read, archived or ignored"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
       "readOnlyHint": true
     },
     "description": "List inbox items. List a profile's inbox items, optionally scoped to one feed or resolved by the source's own external id. Each item carries the id of the feed claiming it, empty when unrouted. detail defaults to summary, which omits each item's raw source payload — a payload is as large as the source made it (a PR body is kilobytes) and a listing repeats it per item, so a whole feed at full is megabytes. Ask for full once you have narrowed to the items you need, by feed, by externalId or with limit.",
@@ -4273,9 +4321,80 @@
   {
     "annotations": {
       "idempotentHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Create an agent workspace from a preset. Create a workspace directory with a manifest whose command is the preset's, and an AGENTS.md scaffold, and return the workspace. It starts nothing. A preset marked danger carries a permission bypass, and every chat started in the workspace runs with it. A directory that already exists is a conflict, and a preset id that matches none is not_found. Edit the manifest file to add MCP servers, skills or schedules, or use schedule_put.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "description": "The new workspace's directory name under the workspace root: lowercase letters, digits and dashes.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The name shown in the Chats sidebar.",
+          "type": "string"
+        },
+        "preset": {
+          "description": "The id of a command preset, as workspace_list reports it in presets.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dir",
+        "name",
+        "preset"
+      ],
+      "type": "object"
+    },
+    "name": "workspace_create",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "danger": {
+          "type": "boolean"
+        },
+        "dir": {
+          "description": "The directory name every schedule tool's workspace argument takes.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        },
+        "schedules": {
+          "description": "The ids of the workspace's schedules.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "dir",
+        "name",
+        "command",
+        "danger",
+        "schedules"
+      ],
+      "type": "object"
+    },
+    "title": "Create an agent workspace from a preset"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
       "readOnlyHint": true
     },
-    "description": "List agent workspaces. List every agent workspace with its command template, whether that command carries a permission bypass (danger), and its schedule ids. dir is what every schedule tool's workspace argument takes. A workspace whose manifest does not parse still lists, with problem set; it refuses schedule writes until the file is fixed.",
+    "description": "List agent workspaces. List every agent workspace with its command template, whether that command carries a permission bypass (danger), and its schedule ids. presets lists the command presets workspace_create takes. dir is what every schedule tool's workspace argument takes. A workspace whose manifest does not parse still lists, with problem set; it refuses schedule writes until the file is fixed.",
     "inputSchema": {
       "additionalProperties": false,
       "type": "object"
@@ -4284,6 +4403,41 @@
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "presets": {
+          "description": "The command presets workspace_create takes.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "agent": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              },
+              "danger": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "agent",
+              "label",
+              "command",
+              "danger"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
         "workspaces": {
           "items": {
             "additionalProperties": false,
@@ -4331,7 +4485,8 @@
         }
       },
       "required": [
-        "workspaces"
+        "workspaces",
+        "presets"
       ],
       "type": "object"
     },

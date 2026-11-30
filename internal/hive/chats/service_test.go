@@ -160,11 +160,11 @@ func TestEndOwnSessionDeletesTheChatAfterTheDelay(t *testing.T) {
 	assert.Equal(t, 0, liveChats(t, svc))
 }
 
-// The end URL comes from the host. A chat gets it beside its token only when
-// the host serves one.
-func TestLaunchHandsTheChatItsTokenAndTheHostsEndURL(t *testing.T) {
+// A chat gets its end token, and the directory of the host's hive comes
+// first in its PATH, so `hive chat end` runs the host's own binary.
+func TestLaunchHandsTheChatItsTokenAndPutsTheHostsHiveFirst(t *testing.T) {
 	t.Parallel()
-	for name, endURL := range map[string]string{"served": "http://127.0.0.1:4321/api/sessions/end", "not served": ""} {
+	for name, hive := range map[string]string{"known": "/opt/hive bin/hive", "unknown": ""} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			root := t.TempDir()
@@ -172,7 +172,7 @@ func TestLaunchHandsTheChatItsTokenAndTheHostsEndURL(t *testing.T) {
 			agent := fakeAgentBinary(t, "claude", `sh -c 'env > "$0"; exec cat' `+envFile)
 			writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", agent, ""))
 			svc := newTestService(t, root, func(d *Deps) {
-				d.EndURL = func(context.Context) string { return endURL }
+				d.HiveBin = func(context.Context) string { return hive }
 			})
 
 			started, err := svc.StartSession(t.Context(), StartSession{Workspace: "demo", Name: "s1", Detached: true})
@@ -188,10 +188,11 @@ func TestLaunchHandsTheChatItsTokenAndTheHostsEndURL(t *testing.T) {
 			}, 10*time.Second, 10*time.Millisecond)
 			assert.Contains(t, env, "HIVE_AGENT_SESSION="+rec.ID+"\n")
 			assert.Contains(t, env, "HIVE_AGENT_SESSION_TOKEN="+rec.EndToken+"\n")
-			if endURL == "" {
-				assert.NotContains(t, env, "HIVE_AGENT_SESSION_END_URL=")
+			assert.NotContains(t, env, "HIVE_AGENT_SESSION_END_URL=")
+			if hive == "" {
+				assert.NotRegexp(t, `(?m)^PATH=/opt/hive bin:`, env)
 			} else {
-				assert.Contains(t, env, "HIVE_AGENT_SESSION_END_URL="+endURL+"\n")
+				assert.Regexp(t, `(?m)^PATH=/opt/hive bin:`, env)
 			}
 		})
 	}

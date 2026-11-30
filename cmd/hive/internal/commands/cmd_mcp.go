@@ -95,7 +95,8 @@ func (cmd *MCPCmd) runServe(ctx context.Context, c *cli.Command) error {
 	}
 	client := NewDesktopClient(cmd.app.Config.DataDir, c.String(desktopURLFlag), cmd.app.Build.Version)
 	log := logutils.Component(cmd.app.Logger, "cli.mcp")
-	engine := newLocalEngine(ctx, cmd.openEngine, cmd.app.Build.Version, log)
+	open := func(ctx context.Context) (*openedEngine, error) { return cmd.openEngine(ctx, client) }
+	engine := newLocalEngine(ctx, open, cmd.app.Build.Version, log)
 	srv, err := newMCPServer(client, engine, caller, splitToolsets(c.StringSlice(toolsetFlag)), cmd.app.Build.Version, log)
 	if err != nil {
 		return err
@@ -108,8 +109,9 @@ func (cmd *MCPCmd) runServe(ctx context.Context, c *cli.Command) error {
 
 // openEngine composes the engine handlers as the CLI's session commands do:
 // session reads go through the daemon when experimental.daemon is on, and
-// through every server under servers:.
-func (cmd *MCPCmd) openEngine(ctx context.Context) (*openedEngine, error) {
+// through every server under servers:. The inbox and chat operations reach
+// the desktop through client.
+func (cmd *MCPCmd) openEngine(ctx context.Context, client *DesktopClient) (*openedEngine, error) {
 	if cmd.app.OpenEngine == nil {
 		return nil, errors.New("this hive has no engine to open")
 	}
@@ -123,7 +125,8 @@ func (cmd *MCPCmd) openEngine(ctx context.Context) (*openedEngine, error) {
 	}
 	fleet := servers.New(cmd.app.Logger, local, cmd.app.Config.Servers, cmd.app.Build.Version)
 	return &openedEngine{
-		handlers: engineops.New(cmd.app.Logger, rt.Engine(), engineops.WithFleet(func() *servers.Fleet { return fleet })),
+		handlers: engineops.New(cmd.app.Logger, rt.Engine(),
+			engineops.WithFleet(func() *servers.Fleet { return fleet }), engineops.WithHosts(desktopHosts(client))),
 		resolve: func(ctx context.Context, caller string) (sessionsvc.Caller, error) {
 			return rt.Engine().Sessions().ResolveCaller(ctx, caller, "", "")
 		},
@@ -260,6 +263,7 @@ func engineHandler(engine *localEngine, client *DesktopClient, caller string, in
 				return forward(ctx, req)
 			}
 		}
+		fillChatToken(info, args)
 		res, err := engine.Call(ctx, info.ToolName, args)
 		if refused, ok := errors.AsType[*ops.Error](err); ok {
 			return refusal(refused.Kind, refused.Msg), nil

@@ -16,6 +16,7 @@ import (
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/apptest"
 	"github.com/colonyops/hive/internal/hive/chats/agentws"
+	"github.com/colonyops/hive/internal/ops/chats"
 )
 
 const chatsToken = "test-token"
@@ -148,7 +149,7 @@ func TestChatsHandlerRequiresTheToken(t *testing.T) {
 	t.Cleanup(func() { _ = session.Close() })
 	tools, err := session.ListTools(t.Context(), nil)
 	require.NoError(t, err)
-	assert.Len(t, tools.Tools, 4)
+	assert.Len(t, tools.Tools, len(chats.All()))
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

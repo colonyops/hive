@@ -1,6 +1,6 @@
 # A scheduled chat ends itself through a capability token its launch handed it
 
-- **Status:** accepted
+- **Status:** accepted; the end URL and its route superseded by [a-scheduled-chat-ends-itself-with-hive-chat-end](2026-11-30-a-scheduled-chat-ends-itself-with-hive-chat-end.md)
 - **Date:** 2026-09-05
 
 ## Context

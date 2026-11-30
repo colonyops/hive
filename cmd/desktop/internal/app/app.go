@@ -27,6 +27,7 @@ import (
 	"github.com/colonyops/hive/internal/domain/multiplexer"
 	"github.com/colonyops/hive/internal/domain/review"
 	"github.com/colonyops/hive/internal/hive"
+	"github.com/colonyops/hive/internal/hive/chatapi"
 	"github.com/colonyops/hive/internal/hive/chats/agentws"
 	"github.com/colonyops/hive/internal/hive/chats/schedule"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
@@ -239,6 +240,7 @@ type App struct {
 	// scheduler launches a workspace's scheduled chats when they come due, and
 	// catches up the ones that fell due while the app was closed.
 	scheduler *schedule.Scheduler
+	chatsAPI  chatapi.API
 
 	// terminals owns one tmux control-mode client per attached session slug.
 	// Its context is the app's lifetime, not a request's (ADR terminal-transport).
@@ -620,7 +622,9 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		a.Activity.Record(a.ctx, activity.ScheduleRun(
 			run.ScheduleName, run.Workspace, string(run.Status), scheduleRunDetail(run)))
 	})
-	a.Schedules = &SchedulesService{schedules: a.AgentWorkspaces.Chats().Schedules(a.scheduler)}
+	schedules := a.AgentWorkspaces.Chats().Schedules(a.scheduler)
+	a.Schedules = &SchedulesService{schedules: schedules}
+	a.chatsAPI = chatapi.NewLocal(a.AgentWorkspaces.Chats(), schedules)
 	// Schedules are saved with the manifest, so the write that reaches the
 	// running loop is the workspace editor's, not a route of its own.
 	a.AgentWorkspaces.Chats().OnSchedulesChanged = func(string) { a.scheduler.Reload() }

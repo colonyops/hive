@@ -11,7 +11,7 @@ func All() []ops.Op {
 }
 
 var ActionList = ops.Spec[ops.NoInput]{
-	Name: "action.list", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "action.list", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "List the action catalog",
 	Guidance: "List the action catalog with the actions.yml it was loaded from and whether that file currently parses. " +
 		"An invalid edit leaves the previous catalog in effect and reports its error here, so this is how to confirm an edit actually loaded.",
@@ -34,7 +34,7 @@ type ActionRunListIn struct {
 }
 
 var ActionRunList = ops.Spec[ActionRunListIn]{
-	Name: "action_run.list", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "action_run.list", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "List action runs",
 	Guidance: "List action runs newest first: every durable execution of an actions.yml action, whether run from an item's detail pane or by a flow action node, " +
 		"with its status, attempts, lane (manual or automatic), timestamps, last error and the inbox item it ran against. " +
@@ -51,7 +51,7 @@ type ActionRunGetIn struct {
 }
 
 var ActionRunGet = ops.Spec[ActionRunGetIn]{
-	Name: "action_run.get", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "action_run.get", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "Read an action run and its log",
 	Guidance: "Return one action run, its result, and its log: the stdout and stderr of any process it ran, interleaved in order, " +
 		"plus system lines describing each step (the command line, a session created, a message published, exit codes, retries, cancellation). " +

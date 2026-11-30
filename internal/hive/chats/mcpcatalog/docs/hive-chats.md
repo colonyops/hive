@@ -9,11 +9,16 @@ Chats, or in the Code sidebar when it is pinned.
 | --- | --- |
 | `chat_list` | Every chat, or one workspace's, with `running` and `pinnedAt`. |
 | `chat_create` | Start a chat: `workspace`, `name`, optional `prompt` and `pinToCode`. |
+| `chat_start` | Run a chat that stopped again, resuming its conversation when the agent can. |
+| `chat_close` | Stop a chat's terminal and keep the chat. |
+| `chat_delete` | Stop a chat's terminal and delete the chat. |
+| `chat_end` | End the calling chat with its own end token. |
 | `chat_pin_put` | Pin a chat to the Code sidebar. |
 | `chat_pin_delete` | Unpin a chat. |
 
-The same operations are `hive dt chat list`, `hive dt chat create`, and
-`hive dt chat pin put|delete`.
+The same operations are `hive chat list`, `hive chat create`, `hive chat start`,
+`hive chat close`, `hive chat delete`, `hive chat end`, and
+`hive chat pin put|delete`.
 
 ## Authority
 

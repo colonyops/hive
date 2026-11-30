@@ -33,6 +33,7 @@ func registerCommands(root *cli.Command, a *app.App) *cli.Command {
 		NewDetectCmd(flags, a).Register,
 		NewHoneycombCmd(flags, a).Register,
 		NewWorkspaceCmd(flags, a).Register,
+		NewInboxChatCmd().Register,
 		NewInitCmd(flags, a).Register,
 		NewDesktopCmd(flags, a).Register,
 		NewMCPCmd(flags, a).Register,
