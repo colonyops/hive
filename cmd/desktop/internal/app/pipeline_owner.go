@@ -50,8 +50,6 @@ func (a *App) noteDaemon(info daemonclient.Info) {
 	a.daemonPipelinePID.Store(0)
 }
 
-func (a *App) daemonHostsPipeline() bool { return a.daemonPipelinePID.Load() != 0 }
-
 // PipelineMode is what endpoint.json says about this app and the pipeline.
 func (a *App) PipelineMode() string {
 	if a.PipelineClient() {
@@ -113,5 +111,18 @@ func (a *App) pipelineStatus(ctx context.Context) PipelineStatus {
 		return status
 	default:
 		return PipelineStatus{Runner: PipelineRunnerOther, PID: a.PipelineOwnerPID()}
+	}
+}
+
+// OnPipelineModeChange sets fn to run when this app takes the pipeline over
+// after Start, so endpoint.json can follow. Call it before Start.
+func (a *App) OnPipelineModeChange(fn func()) { a.pipelineModeChanged = fn }
+
+// tookOverPipeline runs when the lock comes free and this app starts the
+// pipeline: a client skipped the webhook listener, so it starts now.
+func (a *App) tookOverPipeline(ctx context.Context) {
+	a.startWebhook(ctx, true)
+	if a.pipelineModeChanged != nil {
+		a.pipelineModeChanged()
 	}
 }

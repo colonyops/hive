@@ -58,10 +58,12 @@ func (a *App) startPipelineRelay() {
 func (a *App) relayDaemonPipeline(ctx context.Context) {
 	backoff := relayMinBackoff
 	for ctx.Err() == nil && !a.OwnsPipeline() {
-		if !a.daemonHostsPipeline() {
+		if !a.PipelineClient() {
 			a.refreshDaemonPipeline(ctx)
 		}
-		if a.daemonHostsPipeline() {
+		// PipelineClient checks the lock holder too: a daemon that hosts
+		// another state dir's pipeline has nothing this app should show.
+		if a.PipelineClient() {
 			a.resyncPipelineViews(ctx)
 			began := time.Now()
 			err := a.watchDaemonPipeline(ctx)
@@ -75,8 +77,10 @@ func (a *App) relayDaemonPipeline(ctx context.Context) {
 			case errors.Is(err, daemonclient.ErrNotHostingPipeline):
 				a.daemonPipelinePID.Store(0)
 			case err != nil:
+				// A transport blip says nothing about who holds the lock, so
+				// the routes stay on the daemon until a Hello says otherwise.
 				a.logger.Debug().Err(err).Msg("the pipeline watch ended")
-				a.daemonPipelinePID.Store(0)
+				a.refreshDaemonPipeline(ctx)
 			}
 		}
 		select {

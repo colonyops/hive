@@ -132,3 +132,24 @@ func TestDaemonStopsHostingWhenTheFlagTurnsOff(t *testing.T) {
 	require.NoError(t, client.Reload(t.Context(), wire.ReloadConfig))
 	require.Eventually(t, func() bool { return !hosting(t, client) }, 10*time.Second, 50*time.Millisecond)
 }
+
+// A desktop that quits and starts again asks the daemon before it claims the
+// lock. That Hello must find the daemon holding the lock the desktop let go
+// of, without waiting for the next tick.
+func TestHelloTakesTheLockTheOwnerJustLetGo(t *testing.T) {
+	t.Parallel()
+	hostPipeline := daemontest.HostPipeline(t)
+	var lock *pipeline.Lock
+	socket := daemontest.Socket(t, hivetest.Mux{}, func(o *daemon.Options) {
+		hostPipeline(o)
+		o.OwnershipCheckInterval = time.Hour
+		var err error
+		lock, err = pipeline.AcquireLock(t.Context(), filepath.Join(o.Config.DataDir, "desktop"))
+		require.NoError(t, err)
+	})
+	client := daemonclient.New(daemonclient.Options{Dialer: daemonclient.UnixDialer(socket), Logger: zerolog.Nop()})
+	require.False(t, hosting(t, client))
+
+	require.NoError(t, lock.Release())
+	assert.True(t, hosting(t, client))
+}

@@ -67,6 +67,9 @@ type pipelineHost struct {
 	// tryMu serializes try and close.
 	tryMu      sync.Mutex
 	warnedPath bool
+	// closed is set by close, so a try that a late Hello asks for opens
+	// nothing after shutdown.
+	closed bool
 	// tried closes after the first try, so a Hello right after a spawn
 	// answers what this daemon hosts.
 	tried chan struct{}
@@ -109,7 +112,7 @@ func (h *pipelineHost) run(ctx context.Context, interval time.Duration) {
 func (h *pipelineHost) try(ctx context.Context) {
 	h.tryMu.Lock()
 	defer h.tryMu.Unlock()
-	if ctx.Err() != nil {
+	if ctx.Err() != nil || h.closed {
 		return
 	}
 	if !h.engine.Config().Experimental.Daemon {
@@ -208,6 +211,7 @@ func (h *pipelineHost) tryNow() {
 func (h *pipelineHost) close() {
 	h.tryMu.Lock()
 	defer h.tryMu.Unlock()
+	h.closed = true
 	if live := h.live.Swap(nil); live != nil {
 		live.close()
 	}
@@ -221,8 +225,10 @@ func (h *pipelineHost) current() *hostedPipeline {
 }
 
 // capabilities are what Hello lists: the pipeline and the chats while this
-// daemon hosts them, nothing otherwise. It waits for the first try, or for
-// ctx.
+// daemon hosts them, nothing otherwise. A Hello while this daemon hosts
+// nothing tries the lock first, so a desktop that asks before it claims finds
+// the daemon holding a lock it just let go of. It waits for the first try, or
+// for ctx.
 func (h *pipelineHost) capabilities(ctx context.Context) []string {
 	if h == nil {
 		return nil
@@ -230,6 +236,9 @@ func (h *pipelineHost) capabilities(ctx context.Context) []string {
 	select {
 	case <-h.tried:
 	case <-ctx.Done():
+	}
+	if h.current() == nil {
+		h.try(ctx)
 	}
 	if h.current() == nil {
 		return nil
@@ -655,17 +664,24 @@ func (p *hostedPipeline) watch(ctx context.Context, topics []string, send func(*
 // watchQueue an event is dropped, and its seq is still spent.
 func (p *hostedPipeline) subscribeWatch(ctx context.Context, topics []string) (<-chan *daemonv1.WatchResponse, func()) {
 	out := make(chan *daemonv1.WatchResponse, watchQueue)
-	// Each event type is its own subscription goroutine, so seq is shared.
-	var seq atomic.Int64
+	// Each event type is its own subscription goroutine. One lock over the
+	// count and the send keeps the queue in seq order, so a gap the client
+	// sees is a drop and not two goroutines racing.
+	var (
+		mu  sync.Mutex
+		seq int64
+	)
 	cancel := events.SubscribeRelayed(ctx, p.bus, "daemon.watch", topics, func(_ context.Context, e events.Event) {
-		n := seq.Add(1)
 		payload, err := json.Marshal(e)
 		if err != nil {
 			p.logger.Warn().Err(err).Str("topic", events.Name(e)).Msg("encode a watch event")
 			return
 		}
+		mu.Lock()
+		defer mu.Unlock()
+		seq++
 		select {
-		case out <- &daemonv1.WatchResponse{Topic: events.Name(e), Seq: n, Payload: payload}:
+		case out <- &daemonv1.WatchResponse{Topic: events.Name(e), Seq: seq, Payload: payload}:
 		default:
 			p.logger.Debug().Str("topic", events.Name(e)).Msg("watch client is slow; dropped an event")
 		}

@@ -165,6 +165,8 @@ func TestReaderTakesOverWhenTheOwnerReleases(t *testing.T) {
 	reader := newNode(t, stateDir, true)
 	component := &fakeComponent{}
 	reader.runner.Own(component)
+	var tookOver atomic.Bool
+	reader.runner.OnTakeover(func(context.Context) { tookOver.Store(reader.runner.OwnsPipeline()) })
 	require.NoError(t, reader.runner.Start(t.Context()))
 	assert.Zero(t, component.started.Load(), "a reader does not run owned components")
 	queuedJob(t, reader.db)
@@ -179,6 +181,7 @@ func TestReaderTakesOverWhenTheOwnerReleases(t *testing.T) {
 	assert.Empty(t, reader.own.Refusal())
 	assert.Equal(t, "failed", jobStatus(t, reader.db), "the new owner recovers what the old one left")
 	assert.Equal(t, int32(1), component.started.Load())
+	assert.Eventually(t, tookOver.Load, 5*time.Second, 20*time.Millisecond, "the takeover hook runs once this process owns the pipeline")
 
 	next := newNode(t, stateDir, true)
 	assert.False(t, next.runner.OwnsPipeline())

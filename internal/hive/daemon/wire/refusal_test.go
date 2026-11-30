@@ -28,3 +28,10 @@ func TestAnErrorThatIsNotARefusalIsInternal(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, connect.CodeInternal, connect.CodeOf(wire.RefusalToConnect(errors.New("boom"))))
 }
+
+func TestATransportFailureIsNotARefusal(t *testing.T) {
+	t.Parallel()
+	err := wire.RefusalFromConnect(connect.NewError(connect.CodeUnavailable, errors.New("dial unix: connection refused")))
+	_, isRefusal := errors.AsType[*refusal.Error](err)
+	assert.False(t, isRefusal)
+}

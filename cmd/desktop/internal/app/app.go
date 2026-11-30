@@ -177,7 +177,10 @@ type App struct {
 	inbox      *pipeline.Inbox
 	actionRuns *pipeline.ActionRuns
 
-	webhook     *webhook.Listener
+	webhook *webhook.Listener
+	// webhookMu serializes the listener's start: a takeover can start it
+	// while Start runs.
+	webhookMu   sync.Mutex
 	webhookHost string
 	webhookPort int
 
@@ -198,6 +201,8 @@ type App struct {
 	// renders, while this app is its client.
 	notifier   dispatch.SystemNotifier
 	notifyGate dispatch.NotificationGate
+	// pipelineModeChanged runs after a takeover (OnPipelineModeChange).
+	pipelineModeChanged func()
 	// background joins the goroutines Start runs until Close.
 	background sync.WaitGroup
 	// A config reload swaps in a new fleet, so load it on each use.
@@ -402,6 +407,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	})
 	a.openWebhook(runCtx, cfg)
 	a.openAPIServer(cfg)
+	a.pipeline.OnTakeover(a.tookOverPipeline)
 
 	a.Sources = newSourcesService(routedSources{a})
 	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.pipeline.Producer(), Fetchers: a.connectors.GitHub, LookPath: a.execEnv.LookPath})
@@ -597,22 +603,10 @@ func (a *App) Start(ctx context.Context) error {
 		return err
 	}
 	a.startPipelineRelay()
-	if a.webhook != nil {
-		a.webhook.PauseIngest(a.pipelineRefusal)
-		// Only the owner persists a port it was allocated: a reader writing its
-		// own would point every push source at the process that refuses them.
-		if err := a.webhook.Start(ctx); err != nil {
-			a.logger.Warn().Err(err).Int("port", a.webhookPort).Msg("webhook listener unavailable")
-		} else if owner && a.webhookPort == 0 && !a.settings.EnvironmentOverridden(settings.EnvHTTPPort) {
-			_, err := a.settingsStore.Update(func(persisted *settings.Settings) error {
-				persisted.HTTP.Port = a.webhook.Port()
-				return nil
-			})
-			if err != nil {
-				a.Webhooks.setStartError(fmt.Errorf("persist allocated webhook port: %w", err))
-				a.logger.Warn().Err(err).Msg("persist allocated webhook port")
-			}
-		}
+	// A client leaves the webhook port to the daemon; the takeover hook starts
+	// the listener if this app takes the pipeline over.
+	if !a.PipelineClient() {
+		a.startWebhook(ctx, owner)
 	}
 	// After the webhook listener: with api_port 0 the OS could otherwise hand
 	// the API server the saved webhook port, which is still unbound until then.
@@ -987,7 +981,7 @@ func environmentAgentOverride(value string, profiles []string) string {
 func (a *App) openWebhook(_ context.Context, cfg Config) {
 	a.webhookHost = cfg.Settings.HTTP.Host
 	a.webhookPort = cfg.Settings.HTTP.Port
-	if !cfg.Settings.HTTP.Enabled || a.PipelineClient() {
+	if !cfg.Settings.HTTP.Enabled {
 		return
 	}
 	if cfg.MockMode != "" && !cfg.Settings.EnvironmentOverridden(settings.EnvHTTPPort) {
@@ -996,6 +990,32 @@ func (a *App) openWebhook(_ context.Context, cfg Config) {
 
 	a.webhook = webhook.NewListener(a.Stores.InboxItems, a.Stores.EventLog, a.Stores.WebhookCaptures, a.Stores.InboxItems, a.pipeline.Sources().PushInstances, a.webhookHost, a.webhookPort, a.pipeline, cfg.Logger)
 	a.webhook.SetRecorder(a.Activity)
+	a.webhook.PauseIngest(a.pipelineRefusal)
+}
+
+// startWebhook starts the listener once. Only the owner persists a port it
+// was allocated: a reader writing its own would point every push source at
+// the process that refuses them.
+func (a *App) startWebhook(ctx context.Context, owner bool) {
+	a.webhookMu.Lock()
+	defer a.webhookMu.Unlock()
+	if a.webhook == nil || a.webhook.Running() {
+		return
+	}
+	if err := a.webhook.Start(ctx); err != nil {
+		a.logger.Warn().Err(err).Int("port", a.webhookPort).Msg("webhook listener unavailable")
+		return
+	}
+	if !owner || a.webhookPort != 0 || a.settings.EnvironmentOverridden(settings.EnvHTTPPort) {
+		return
+	}
+	if _, err := a.settingsStore.Update(func(persisted *settings.Settings) error {
+		persisted.HTTP.Port = a.webhook.Port()
+		return nil
+	}); err != nil {
+		a.Webhooks.setStartError(fmt.Errorf("persist allocated webhook port: %w", err))
+		a.logger.Warn().Err(err).Msg("persist allocated webhook port")
+	}
 }
 
 // openAPIServer builds the loopback API server under the same gates as the

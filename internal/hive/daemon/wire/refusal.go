@@ -18,24 +18,30 @@ var kindCodes = map[ops.Kind]connect.Code{
 	ops.KindInternal:        connect.CodeInternal,
 }
 
-// RefusalToConnect carries a refusal's kind as the Connect code and its text
-// as the message, so RefusalFromConnect rebuilds the same kind on the client.
-// Any other error is internal.
+// refusalKindKey marks a Connect error a server built from a refusal, so the
+// client never mistakes a transport failure with the same code for one.
+const refusalKindKey = "Hive-Refusal-Kind"
+
+// RefusalToConnect carries a refusal's kind as the Connect code and as error
+// metadata, and its text as the message, so RefusalFromConnect rebuilds the
+// same kind on the client. Any other error is internal.
 func RefusalToConnect(err error) error {
 	if err == nil {
 		return nil
 	}
 	if r, ok := errors.AsType[*refusal.Error](err); ok {
 		if code, known := kindCodes[r.Kind]; known {
-			return connect.NewError(code, errors.New(r.Error()))
+			out := connect.NewError(code, errors.New(r.Error()))
+			out.Meta().Set(refusalKindKey, string(r.Kind))
+			return out
 		}
 	}
 	return connect.NewError(connect.CodeInternal, err)
 }
 
-// RefusalFromConnect turns a Connect error from a call that answers with
-// RefusalToConnect back into a refusal. A transport failure, a code with no
-// kind, and a non-Connect error pass through FromConnectError.
+// RefusalFromConnect turns a refusal that RefusalToConnect sent back into a
+// refusal. Everything else, a transport failure included, goes through
+// FromConnectError.
 func RefusalFromConnect(err error) error {
 	if err == nil {
 		return nil
@@ -44,10 +50,9 @@ func RefusalFromConnect(err error) error {
 	if !ok {
 		return FromConnectError(err)
 	}
-	for kind, code := range kindCodes {
-		if code == connectErr.Code() {
-			return &refusal.Error{Kind: kind, Msg: connectErr.Message()}
-		}
+	kind := ops.Kind(connectErr.Meta().Get(refusalKindKey))
+	if _, known := kindCodes[kind]; !known {
+		return FromConnectError(err)
 	}
-	return FromConnectError(err)
+	return &refusal.Error{Kind: kind, Msg: connectErr.Message()}
 }

@@ -145,9 +145,10 @@ desktop-only RPC with no MCP or CLI operation. `DaemonService.Watch` streams
 the hosted pipeline's bus events (the set in
 `internal/hive/pipeline/events/relay.go`); the client's relay
 (`pipeline_relay.go`) publishes them on its own bus and delivers each
-`NotificationRequested` through its own gate. A client opens no webhook
-listener, and it still waits for the lock, so when the daemon stops the
-desktop takes over.
+`NotificationRequested` through its own gate. A client leaves the webhook
+port to the daemon. It still waits for the lock, so when the daemon stops the
+desktop takes over, starts its webhook listener and rewrites `endpoint.json`
+(`Runner.OnTakeover`).
 
 `hive` (the CLI/TUI in `cmd/hive`) is the other program in the same
 repository. Both run on the hive engine under `internal/`. The CLI does
