@@ -47,16 +47,12 @@ import (
 	"github.com/colonyops/hive/pkg/logutils"
 )
 
-// EnvPipeline set to 1 lets the daemon host the inbox pipeline and the chats
-// of its data dir. It exists until the desktop can run as the daemon's
-// client; until then a daemon that owns the pipeline leaves the desktop a
-// reader with ingest paused.
-const EnvPipeline = "HIVE_DAEMON_PIPELINE"
-
 // pipelineHost runs the inbox pipeline and the chats while this daemon holds
-// the pipeline lock (ADR the-pipeline-has-one-owner-per-data-directory). It
-// tries for the lock at start and on every tick, and hosts nothing while
-// another process holds it.
+// the pipeline lock (ADR the-pipeline-has-one-owner-per-data-directory) and
+// config.yaml has experimental.daemon on. It tries for the lock at start and
+// on every tick, and hosts nothing while another process holds it. The flag
+// matters because a desktop with it off never becomes the daemon's client:
+// a daemon that hosted anyway would leave that desktop a paused reader.
 type pipelineHost struct {
 	logger   zerolog.Logger
 	dataDir  string
@@ -71,6 +67,11 @@ type pipelineHost struct {
 	// tryMu serializes try and close.
 	tryMu      sync.Mutex
 	warnedPath bool
+	// tried closes after the first try, so a Hello right after a spawn
+	// answers what this daemon hosts.
+	tried chan struct{}
+	// retry asks run for a try before the next tick.
+	retry chan struct{}
 }
 
 func newPipelineHost(logger zerolog.Logger, dataDir string, engine *hive.Engine, sessions sessionapi.API) *pipelineHost {
@@ -80,6 +81,8 @@ func newPipelineHost(logger zerolog.Logger, dataDir string, engine *hive.Engine,
 		engine:   engine,
 		sessions: sessions,
 		env:      os.Getenv,
+		tried:    make(chan struct{}),
+		retry:    make(chan struct{}, 1),
 	}
 }
 
@@ -88,13 +91,17 @@ func newPipelineHost(logger zerolog.Logger, dataDir string, engine *hive.Engine,
 func (h *pipelineHost) run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	h.try(ctx)
+	close(h.tried)
 	for {
-		h.try(ctx)
 		select {
 		case <-ctx.Done():
 			h.close()
 			return
 		case <-ticker.C:
+			h.try(ctx)
+		case <-h.retry:
+			h.try(ctx)
 		}
 	}
 }
@@ -102,7 +109,17 @@ func (h *pipelineHost) run(ctx context.Context, interval time.Duration) {
 func (h *pipelineHost) try(ctx context.Context) {
 	h.tryMu.Lock()
 	defer h.tryMu.Unlock()
-	if h.live.Load() != nil || ctx.Err() != nil {
+	if ctx.Err() != nil {
+		return
+	}
+	if !h.engine.Config().Experimental.Daemon {
+		if live := h.live.Swap(nil); live != nil {
+			h.logger.Info().Msg("experimental.daemon is off; the pipeline stops so Hive Desktop can own it")
+			live.close()
+		}
+		return
+	}
+	if h.live.Load() != nil {
 		return
 	}
 	paths, store, cfg, err := h.resolve()
@@ -176,6 +193,18 @@ func samePath(a, b string) bool {
 	return errA == nil && errB == nil && filepath.Clean(ca) == filepath.Clean(cb)
 }
 
+// tryNow asks for a try without waiting for the tick, after a config reload
+// that may have turned experimental.daemon on or off.
+func (h *pipelineHost) tryNow() {
+	if h == nil {
+		return
+	}
+	select {
+	case h.retry <- struct{}{}:
+	default:
+	}
+}
+
 func (h *pipelineHost) close() {
 	h.tryMu.Lock()
 	defer h.tryMu.Unlock()
@@ -192,8 +221,16 @@ func (h *pipelineHost) current() *hostedPipeline {
 }
 
 // capabilities are what Hello lists: the pipeline and the chats while this
-// daemon hosts them, nothing otherwise.
-func (h *pipelineHost) capabilities() []string {
+// daemon hosts them, nothing otherwise. It waits for the first try, or for
+// ctx.
+func (h *pipelineHost) capabilities(ctx context.Context) []string {
+	if h == nil {
+		return nil
+	}
+	select {
+	case <-h.tried:
+	case <-ctx.Done():
+	}
 	if h.current() == nil {
 		return nil
 	}

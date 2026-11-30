@@ -158,26 +158,28 @@ func TestWatchDropsForASlowClientAndLeavesAGap(t *testing.T) {
 	out, cancel := live.subscribeWatch(t.Context(), []string{events.Name(events.NotificationRequested{})})
 	defer cancel()
 
-	offered := watchQueue + 50
-	for range offered {
+	for range watchQueue + 50 {
 		live.bus.Publish(t.Context(), events.NotificationRequested{Title: "flood"})
 	}
-	live.bus.Publish(t.Context(), events.NotificationRequested{Title: "last"})
 
+	// The queue is full, so the marker may be dropped too: send it until it
+	// arrives.
 	received := 0
 	deadline := time.After(5 * time.Second)
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
 	for {
 		select {
 		case ev := <-out:
 			received++
 			e, err := events.Decode(ev.GetTopic(), ev.GetPayload())
 			require.NoError(t, err)
-			if e.(events.NotificationRequested).Title != "last" {
-				continue
+			if e.(events.NotificationRequested).Title == "last" {
+				assert.Greater(t, ev.GetSeq(), int64(received), "dropped events spend their seq, which leaves a gap")
+				return
 			}
-			assert.Equal(t, int64(offered+1), ev.GetSeq(), "a dropped event still spends its seq")
-			assert.Less(t, received, offered+1, "the queue drops past its bound")
-			return
+		case <-tick.C:
+			live.bus.Publish(t.Context(), events.NotificationRequested{Title: "last"})
 		case <-deadline:
 			t.Fatal("the last event never arrived")
 		}

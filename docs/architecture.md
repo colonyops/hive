@@ -122,16 +122,19 @@ same directory only reads; running them twice would double-poll sources and
 re-execute actions. Adapters are in-process callers of the same `App`, not
 clients over a wire.
 
-The hive daemon can own the pipeline too. With `HIVE_DAEMON_PIPELINE=1` it
-tries the lock at start and on each claims tick, and while it holds the lock
+The hive daemon can own the pipeline too. With `experimental.daemon` on in
+`config.yaml` it tries the lock before its socket answers Hello, on each claims
+tick and after a config reload, and while it holds the lock
 it builds what `App` builds, through the same code (`pipeline.Connectors`,
 `pipeline.OpenActions` and `OpenFlows`, `chats.OpenWorkspaces`, the Runner,
 the webhook listener on the saved `http.port`, `chats.Service` on its own tmux
 control manager), and lists `pipeline` and `chats` in Hello. It never takes
 the lock while a live desktop from before the lock runs, which it reads from
 `endpoint.json`: a desktop that takes the lock writes `"pipeline": "owner"`
-there. The variable goes away once the desktop can run as the daemon's
-client.
+there. With the flag off it hosts nothing and closes what it hosts, because a
+desktop with the flag off never becomes its client. `DaemonService.Watch`
+streams the hosted pipeline's bus events (the set in
+`internal/hive/pipeline/events/relay.go`) to its clients.
 
 `hive` (the CLI/TUI in `cmd/hive`) is the other program in the same
 repository. Both run on the hive engine under `internal/`. The CLI does

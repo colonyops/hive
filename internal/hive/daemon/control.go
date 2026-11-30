@@ -43,7 +43,7 @@ type controlServer struct {
 
 var _ daemonv1connect.DaemonServiceHandler = (*controlServer)(nil)
 
-func (c *controlServer) Hello(context.Context, *connect.Request[daemonv1.HelloRequest]) (*connect.Response[daemonv1.HelloResponse], error) {
+func (c *controlServer) Hello(ctx context.Context, _ *connect.Request[daemonv1.HelloRequest]) (*connect.Response[daemonv1.HelloResponse], error) {
 	return connect.NewResponse(&daemonv1.HelloResponse{
 		Version:         c.version,
 		Pid:             int32(os.Getpid()), //nolint:gosec // a pid fits in int32
@@ -52,7 +52,7 @@ func (c *controlServer) Hello(context.Context, *connect.Request[daemonv1.HelloRe
 		StatusAvailable: c.api.StatusAvailable(),
 		ProtocolVersion: wire.ProtocolVersion,
 		CatalogVersion:  wire.CatalogVersion,
-		Capabilities:    c.pipeline.capabilities(),
+		Capabilities:    c.pipeline.capabilities(ctx),
 	}), nil
 }
 
@@ -145,5 +145,6 @@ func (c *controlServer) Reload(ctx context.Context, req *connect.Request[daemonv
 	if err := c.runtime.Engine().Reload(cfg); err != nil {
 		return nil, wire.ToConnectError(err)
 	}
+	c.pipeline.tryNow()
 	return connect.NewResponse(&daemonv1.ReloadResponse{}), nil
 }

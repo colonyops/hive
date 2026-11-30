@@ -139,9 +139,8 @@ func (cmd *DaemonCmd) run(ctx context.Context, _ *cli.Command) error {
 				os.Getenv(credentials.EnvKeyringService),
 			),
 		},
-		Version:      cmd.app.Build.Version,
-		WaitLock:     cmd.waitLock,
-		HostPipeline: os.Getenv(daemon.EnvPipeline) == "1",
+		Version:  cmd.app.Build.Version,
+		WaitLock: cmd.waitLock,
 		Reload: func(context.Context) (*engineconfig.Config, error) {
 			cfg, err := config.Load(cmd.flags.ConfigPath, cmd.flags.DataDir)
 			if err != nil {
