@@ -24,89 +24,79 @@ afterEach(() => {
 })
 
 describe('useTaskViews', () => {
-  it('hydrates a saved view, its search included, and keeps the restored view', async () => {
-    localStorage.setItem('hive.tasks.active-view', 'orch')
-    mocks.TaskViews.mockResolvedValue([
-      {
-        id: 'orch',
-        name: 'Orchestrator',
-        filter: { match: 'all', search: 'auth', conditions: [{ field: 'tag', op: 'any' }] },
-      },
-    ])
+  it('starts on All tasks with an empty query', async () => {
     const views = useTaskViews()
     await flushPromises()
-    expect(views.activeViewId.value).toBe('orch')
-    expect(views.draft.value).toEqual({
-      match: 'all',
-      search: 'auth',
-      conditions: [{ field: 'tag', op: 'any', values: [] }],
-    })
-    expect(views.dirty.value).toBe(false)
+    expect(views.activeView.value?.id).toBe(ALL_TASKS_VIEW_ID)
+    expect(views.edited.value).toBe(false)
   })
 
-  it('starts on All tasks, and a search alone makes the view dirty', async () => {
+  it('names a view active only while the query is exactly its query', async () => {
+    mocks.TaskViews.mockResolvedValue([{ id: 'orch', name: 'Orchestrator', query: 'tag:orchestrator' }])
     const views = useTaskViews()
     await flushPromises()
-    expect(views.activeViewId.value).toBe(ALL_TASKS_VIEW_ID)
-    expect(views.dirty.value).toBe(false)
-    views.setSearch('parser')
-    expect(views.dirty.value).toBe(true)
+
+    views.select('orch')
+    expect(views.query.value).toBe('tag:orchestrator')
+    expect(views.activeView.value?.id).toBe('orch')
+
+    views.setQuery('tag:orchestrator  is:assigned')
+    expect(views.activeView.value).toBeNull()
+    expect(views.edited.value).toBe(true)
+    expect(views.basisView.value?.id).toBe('orch')
+
+    views.setQuery(' tag:orchestrator ')
+    expect(views.activeView.value?.id).toBe('orch')
   })
 
-  it('saves a search with its conditions and writes it to settings', async () => {
+  it('does not call an edited All tasks query All tasks', async () => {
     const views = useTaskViews()
     await flushPromises()
-    views.applyQuery('tag:orchestrator is:assigned parser')
-    expect(views.draft.value.search).toBe('parser')
+    views.toggle('tag', 'orchestrator')
+    expect(views.query.value).toBe('tag:orchestrator')
+    expect(views.activeView.value).toBeNull()
+    views.revert()
+    expect(views.query.value).toBe('')
+  })
 
+  it('saves a query as a new view, and saves edits back to it', async () => {
+    const views = useTaskViews()
+    await flushPromises()
+    views.setQuery('tag:orchestrator is:assigned  parser')
     views.saveAs('Orchestrator')
     await flushPromises()
-    expect(views.activeView.value?.name).toBe('Orchestrator')
-    expect(views.dirty.value).toBe(false)
     expect(mocks.SetTaskViews).toHaveBeenLastCalledWith([
-      expect.objectContaining({
-        name: 'Orchestrator',
-        filter: {
-          match: 'all',
-          search: 'parser',
-          conditions: [
-            { field: 'tag', op: 'any', values: ['orchestrator'] },
-            { field: 'assignee', op: 'is', value: 'assigned' },
-          ],
-        },
-      }),
+      expect.objectContaining({ name: 'Orchestrator', query: 'tag:orchestrator is:assigned parser' }),
     ])
-  })
+    expect(views.activeView.value?.name).toBe('Orchestrator')
 
-  it('adds typed qualifiers to the chips already there', async () => {
-    const views = useTaskViews()
-    await flushPromises()
-    views.addCondition({ field: 'type', op: 'is', value: 'task' })
-    views.applyQuery('-is:blocked')
-    expect(views.draft.value.conditions).toEqual([
-      { field: 'type', op: 'is', value: 'task' },
-      { field: 'blocked', op: 'is', value: 'no' },
-    ])
-  })
-
-  it('resets, saves in place, and falls back to All when the active view is deleted', async () => {
-    const views = useTaskViews()
-    await flushPromises()
-    views.setSearch('a')
-    views.saveAs('A')
-    const id = views.activeViewId.value
-
-    views.setSearch('b')
-    views.reset()
-    expect(views.draft.value.search).toBe('a')
-
-    views.setSearch('b')
+    views.toggle('blocked', 'yes')
     views.save()
-    expect(views.activeView.value?.filter.search).toBe('b')
+    expect(views.activeView.value?.query).toBe('tag:orchestrator is:assigned is:blocked parser')
+  })
 
-    views.remove(id)
+  it('falls back to All tasks as the basis when the basis view is deleted', async () => {
+    mocks.TaskViews.mockResolvedValue([{ id: 'a', name: 'A', query: 'is:blocked' }])
+    const views = useTaskViews()
     await flushPromises()
-    expect(views.activeViewId.value).toBe(ALL_TASKS_VIEW_ID)
-    expect(views.draft.value.search).toBe('')
+    views.select('a')
+    views.replace([])
+    await flushPromises()
+    expect(views.basisView.value?.id).toBe(ALL_TASKS_VIEW_ID)
+  })
+})
+
+describe('useTaskViews.replace', () => {
+  it('writes renames, order, and deletes in one save', async () => {
+    mocks.TaskViews.mockResolvedValue([
+      { id: 'a', name: 'A', query: 'is:blocked' },
+      { id: 'b', name: 'B', query: 'tag:x' },
+    ])
+    const views = useTaskViews()
+    await flushPromises()
+    views.replace([{ id: 'b', name: 'Bee', query: 'tag:x' }])
+    await flushPromises()
+    expect(mocks.SetTaskViews).toHaveBeenLastCalledWith([{ id: 'b', name: 'Bee', query: 'tag:x' }])
+    expect(views.views.value.map((view) => view.name)).toEqual(['Bee'])
   })
 })

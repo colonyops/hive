@@ -248,30 +248,22 @@ type SessionView struct {
 
 type SessionFilter struct {
 	// Match is "all" or "any"; empty reads as "all".
-	Match      string          `yaml:"match,omitempty"`
-	Conditions []ViewCondition `yaml:"conditions,omitempty"`
+	Match      string             `yaml:"match,omitempty"`
+	Conditions []SessionCondition `yaml:"conditions,omitempty"`
 }
 
-// TaskView is a named filter over the Tasks view, a saved search included.
-// Like SessionView, the frontend owns the fields and operators.
+// TaskView is a saved search over the Tasks view. Query is the text of the
+// search box, qualifiers included (`tag:orchestrator is:assigned parser`);
+// the frontend owns its syntax.
 type TaskView struct {
-	ID     string     `yaml:"id"`
-	Name   string     `yaml:"name"`
-	Filter TaskFilter `yaml:"filter"`
+	ID    string `yaml:"id"`
+	Name  string `yaml:"name"`
+	Query string `yaml:"query,omitempty"`
 }
 
-type TaskFilter struct {
-	// Match is "all" or "any"; empty reads as "all".
-	Match string `yaml:"match,omitempty"`
-	// Search is the free text matched against a task's title and ID. It
-	// narrows the conditions whatever Match is.
-	Search     string          `yaml:"search,omitempty"`
-	Conditions []ViewCondition `yaml:"conditions,omitempty"`
-}
-
-// ViewCondition is one filter chip. Which of Values, Value, and Days is set
-// depends on Field.
-type ViewCondition struct {
+// SessionCondition is one filter chip. Which of Values, Value, and Days is
+// set depends on Field.
+type SessionCondition struct {
 	Field  string   `yaml:"field"`
 	Op     string   `yaml:"op"`
 	Values []string `yaml:"values,omitempty"`
@@ -292,14 +284,14 @@ type viewHeader struct{ id, name, match string }
 func (v ViewsSettings) Validate() error {
 	code := make([]viewHeader, 0, len(v.Code))
 	for _, view := range v.Code {
-		code = append(code, viewHeader{view.ID, view.Name, view.Filter.Match})
+		code = append(code, viewHeader{id: view.ID, name: view.Name, match: view.Filter.Match})
 	}
 	if err := validateViews("views.code", builtInCodeViewIDs, code); err != nil {
 		return err
 	}
 	tasks := make([]viewHeader, 0, len(v.Tasks))
 	for _, view := range v.Tasks {
-		tasks = append(tasks, viewHeader{view.ID, view.Name, view.Filter.Match})
+		tasks = append(tasks, viewHeader{id: view.ID, name: view.Name})
 	}
 	return validateViews("views.tasks", builtInTaskViewIDs, tasks)
 }

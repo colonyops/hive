@@ -739,7 +739,7 @@ describe('TasksView', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-testid="tasks-empty"]').text()).toContain('No tasks in acme/empty')
-    expect(wrapper.get('[data-testid="tasks-view-repo-chip"]').text()).toBe('repo:acme/empty')
+    expect((wrapper.get('[data-testid="tasks-search"]').element as HTMLInputElement).value).toBe('repo:acme/empty')
     await wrapper.get('[data-testid="tasks-add-filter"]').trigger('click')
     await wrapper.get('[data-testid="tasks-filter-repo"]').trigger('click')
     expect(menuButton(wrapper, 'acme/empty')).toBeDefined()
@@ -1171,14 +1171,14 @@ describe('TasksView', () => {
     expect(wrapper.get('[data-testid="task-detail-parent"]').text()).toBe('Task e1')
   })
 
-  it('scopes the list to a repository from the filter menu and back from its chip', async () => {
+  it('scopes the list to a repository from the filter menu, and follows the query back', async () => {
     mocks.TaskRepoKeys.mockResolvedValue(['acme/site', 'acme/api'])
     mocks.ListTasks.mockImplementation((key: string) =>
       Promise.resolve(key === 'acme/api' ? [task('a1', { repoKey: 'acme/api' })] : [task('t1'), task('a1')]),
     )
     const wrapper = mount(TasksView)
     await flushPromises()
-    expect(wrapper.find('[data-testid="tasks-view-bar"]').exists()).toBe(false)
+    const input = wrapper.get('[data-testid="tasks-search"]')
 
     await wrapper.get('[data-testid="tasks-add-filter"]').trigger('click')
     await wrapper.get('[data-testid="tasks-filter-repo"]').trigger('click')
@@ -1186,19 +1186,25 @@ describe('TasksView', () => {
     await menuButton(wrapper, 'acme/api')!.trigger('click')
     await flushPromises()
     expect(useTasks().repoKey.value).toBe('acme/api')
-    expect(wrapper.get('[data-testid="tasks-view-repo-chip"]').text()).toBe('repo:acme/api')
+    expect((input.element as HTMLInputElement).value).toBe('repo:acme/api')
     expect(wrapper.get('[data-testid="tasks-filter-count"]').text()).toBe('1')
     expect(wrapper.findAll('[data-testid="task-row"]')).toHaveLength(1)
 
-    await wrapper.get('[data-testid="tasks-view-repo-chip-remove"]').trigger('click')
+    await wrapper.get('[data-testid="tasks-add-filter"]').trigger('click')
+    await wrapper.get('[data-testid="tasks-filter-repo"]').trigger('click')
+    expect(menuButton(wrapper, 'acme/api')!.attributes('aria-checked')).toBe('true')
+    expect(menuButton(wrapper, 'All repositories')!.attributes('aria-checked')).toBe('false')
+    await wrapper.get('[data-testid="tasks-add-filter"]').trigger('click')
+
+    await input.setValue('')
     await flushPromises()
     expect(useTasks().repoKey.value).toBe('')
-    expect(wrapper.find('[data-testid="tasks-view-bar"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="task-row"]')).toHaveLength(2)
 
     wrapper.unmount()
   })
 
-  it('turns typed qualifiers into chips and filters by them', async () => {
+  it('filters by the qualifiers typed into the search box, highlighted', async () => {
     mocks.ListTasks.mockResolvedValue([
       task('t1', { tags: ['orchestrator'], sessionId: 's1' }),
       task('t2', { tags: ['orchestrator'] }),
@@ -1207,17 +1213,19 @@ describe('TasksView', () => {
     const wrapper = mount(TasksView)
     await flushPromises()
 
-    const input = wrapper.get('[data-testid="tasks-search"] input, input[aria-label="Search tasks"]')
-    await input.setValue('tag:orchestrator is:assigned')
-    await input.trigger('keydown', { key: 'Enter' })
+    await wrapper.get('[data-testid="tasks-search"]').setValue('tag:orchestrator is:assigned')
     await flushPromises()
 
-    expect(wrapper.findAll('[data-testid="tasks-view-chip"]').map((chip) => chip.text())).toEqual([
-      'tag:orchestrator',
-      'is:assigned',
-    ])
     expect(wrapper.findAll('[data-testid="task-row"]').map((row) => row.attributes('data-id'))).toEqual(['t1'])
-    expect(wrapper.find('[data-testid="tasks-view-unsaved"]').exists()).toBe(true)
+    expect(
+      wrapper.findAll('[data-testid="tasks-search-highlight"] [data-kind="key"]').map((key) => key.text()),
+    ).toEqual(['tag:', 'is:'])
+    expect(wrapper.find('[data-testid="tasks-view-switcher-label"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="tasks-add-filter"]').trigger('click')
+    await wrapper.get('[data-testid="tasks-filter-tag"]').trigger('click')
+    await menuButton(wrapper, 'orchestrator')!.trigger('click')
+    expect((wrapper.get('[data-testid="tasks-search"]').element as HTMLInputElement).value).toBe('is:assigned')
 
     wrapper.unmount()
   })

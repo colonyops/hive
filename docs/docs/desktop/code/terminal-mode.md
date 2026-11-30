@@ -166,9 +166,7 @@ Use <kbd>J</kbd> and <kbd>K</kbd> (or the arrow keys) to move the selection. On 
 
 ### Task views
 
-A task view is a saved filter and search over the task list and the board. Pick one from the view switcher at the left of the filter row. **All tasks** is built in.
-
-**Filter**, after the search box, adds a condition on a tag, the status, the assignee (assigned to an agent session or not), the type (epic or task), or whether the task is blocked. Its **Repository** entry limits the list to one repository and shows it as a `repo:` chip. The repository is not saved with a view. You can also type a condition into the search box and press <kbd>Enter</kbd> to turn it into a chip:
+The search box holds the whole filter, GitHub style. Plain words match a task's title or ID, and qualifiers narrow by field. Every word and qualifier must match:
 
 | Qualifier | Matches |
 | --- | --- |
@@ -177,12 +175,15 @@ A task view is a saved filter and search over the task list and the board. Pick 
 | `status:open,in_progress` | tasks with one of those statuses |
 | `type:epic`, `type:task` | epics or tasks |
 | `is:blocked` | blocked tasks |
+| `repo:owner/name` | tasks in one repository |
 
-A leading `-` means "not", as in `-tag:wip` or `-is:blocked`. Words that are not qualifiers stay in the search box. In the list, an epic stays visible when one of its subtasks matches. The status tabs still apply on top of the view.
+A leading `-` means "not", as in `-tag:wip` or `-is:blocked`. A qualifier's name is colored; a word shaped like a qualifier that Hive does not read is underlined and searched as plain text. In the list, an epic stays visible when one of its subtasks matches, and the status tabs still apply on top of the search.
 
-Chips work like the ones in the Code sidebar's [views](#views): click a chip to change it, click its × to remove it, and click **and** between chips to switch to **or**. When you change the chips or the search, a dot appears on the switcher, and its menu offers **Save changes**, **Save as new view…**, and **Reset**. The search is saved with the view. **Manage views…** renames, reorders, and deletes the views you made.
+**Filter**, after the search box, writes qualifiers for you. It checks the values already in the search, and picking a checked value takes it out. Its number counts the qualifiers in use. **Repository** in that menu, like `repo:`, scopes the list to one repository; opening Tasks from a Code session puts that session's repository there.
 
-Saved task views live in `settings.yaml` under `views.tasks`. Which view is showing stays per machine.
+A view is a saved search. The views button at the left of the row opens the list. It shows a view's name only while the search is exactly that view's search. When the search matches no view, the menu offers **Save as new view…**, **Save to** the view you started from, and **Revert**. **Manage views…** renames, reorders, and deletes your views.
+
+Saved views live in `settings.yaml` under `views.tasks`. The search on screen stays per machine.
 
 ## Changes
 

@@ -702,6 +702,14 @@ export interface SessionCommit {
     "unix": number;
 }
 
+export interface SessionCondition {
+    "field": string;
+    "op": string;
+    "values"?: string[] | null;
+    "value"?: string;
+    "days"?: number;
+}
+
 /**
  * SessionDetail is one session read in full, for a detail view.
  */
@@ -746,7 +754,7 @@ export interface SessionFileImage {
 
 export interface SessionFilter {
     "match": string;
-    "conditions": ViewCondition[] | null;
+    "conditions": SessionCondition[] | null;
 }
 
 /**
@@ -889,12 +897,6 @@ export interface TaskDetail {
     "comments": app$0.TaskComment[] | null;
 }
 
-export interface TaskFilter {
-    "match": string;
-    "search": string;
-    "conditions": ViewCondition[] | null;
-}
-
 /**
  * TaskItem omits Desc: the list never needs it, and TaskDetail reads it on
  * demand.
@@ -916,13 +918,13 @@ export interface TaskItem {
 }
 
 /**
- * TaskView is a saved Tasks view. Like SessionView, Field and Op values pass
- * through unchecked.
+ * TaskView is a saved Tasks search. The query passes through unchecked; the
+ * frontend owns its syntax.
  */
 export interface TaskView {
     "id": string;
     "name": string;
-    "filter": TaskFilter;
+    "query": string;
 }
 
 /**
@@ -975,14 +977,6 @@ export interface UpdateInfo {
      * anything.
      */
     "checkedAt": string;
-}
-
-export interface ViewCondition {
-    "field": string;
-    "op": string;
-    "values"?: string[] | null;
-    "value"?: string;
-    "days"?: number;
 }
 
 /**

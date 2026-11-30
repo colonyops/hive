@@ -318,7 +318,7 @@ func TestSettingsServiceSetCodeViews(t *testing.T) {
 	views := []settings.SessionView{{
 		ID:   "bugs",
 		Name: "Bugs",
-		Filter: settings.SessionFilter{Match: "all", Conditions: []settings.ViewCondition{
+		Filter: settings.SessionFilter{Match: "all", Conditions: []settings.SessionCondition{
 			{Field: "tag", Op: "any", Values: []string{"bug"}},
 			{Field: "future-field", Op: "whatever", Value: "kept"},
 		}},
@@ -345,19 +345,12 @@ func TestSettingsServiceSetTaskViews(t *testing.T) {
 	service := NewSettingsService(settings.NewStore(settings.SettingsPath()))
 	ctx := t.Context()
 
-	views := []settings.TaskView{{
-		ID:   "orch",
-		Name: "Orchestrator",
-		Filter: settings.TaskFilter{Match: "all", Search: "auth", Conditions: []settings.ViewCondition{
-			{Field: "tag", Op: "any", Values: []string{"orchestrator"}},
-			{Field: "assignee", Op: "is", Value: "assigned"},
-		}},
-	}}
+	views := []settings.TaskView{{ID: "orch", Name: "Orchestrator", Query: "tag:orchestrator is:assigned auth"}}
 	require.NoError(t, service.SetTaskViews(ctx, views))
 	reopened := NewSettingsService(settings.NewStore(settings.SettingsPath()))
 	got, err := reopened.TaskViews(ctx)
 	require.NoError(t, err)
-	require.Equal(t, views, got, "the search and conditions round-trip")
+	require.Equal(t, views, got, "the query round-trips")
 
 	err = service.SetTaskViews(ctx, []settings.TaskView{{ID: "all", Name: "Mine"}})
 	require.Equal(t, KindInvalid, KindOf(err))
@@ -374,7 +367,7 @@ func TestSettingsServiceViewSurfacesKeepEachOther(t *testing.T) {
 	ctx := t.Context()
 
 	code := []settings.SessionView{{ID: "c", Name: "Code", Filter: settings.SessionFilter{Match: "all"}}}
-	tasks := []settings.TaskView{{ID: "t", Name: "Tasks", Filter: settings.TaskFilter{Match: "all"}}}
+	tasks := []settings.TaskView{{ID: "t", Name: "Tasks", Query: "is:blocked"}}
 	require.NoError(t, service.SetCodeViews(ctx, code))
 	require.NoError(t, service.SetTaskViews(ctx, tasks))
 	require.NoError(t, service.SetCodeViews(ctx, code))

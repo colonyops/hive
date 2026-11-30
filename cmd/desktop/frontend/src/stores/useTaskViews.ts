@@ -1,5 +1,5 @@
 import { useStorage } from '@vueuse/core'
-import { computed, readonly, ref, watch } from 'vue'
+import { computed, readonly, watch } from 'vue'
 import {
   SetTaskViews as PersistTaskViews,
   TaskViews as GetTaskViews,
@@ -8,183 +8,121 @@ import type { TaskView as WireTaskView } from '../../bindings/github.com/colonyo
 import {
   ALL_TASKS_VIEW_ID,
   BUILT_IN_TASK_VIEWS,
-  cloneTaskViewFilter,
-  emptyTaskViewFilter,
   isBuiltInTaskView,
+  normalizeTaskQuery,
   parseTaskQuery,
-  sameTaskViewFilter,
+  setQueryRepo,
+  toggleQueryValue,
   type SavedTaskView,
-  type TaskCondition,
-  type TaskViewFilter,
+  type TaskFilterField,
 } from '../lib/taskViews'
 import { defineStore } from './defineStore'
 import { usePersistedSetting } from './usePersistedSetting'
 
-type WireTaskCondition = NonNullable<WireTaskView['filter']['conditions']>[number]
-
-// Go omits empty values, and settings.yaml can be edited by hand, so a
-// condition can arrive without the keys its field needs. A field this build
-// does not know passes through; the predicate lets it through too.
-function conditionFromWire(condition: WireTaskCondition): TaskCondition {
-  switch (condition.field) {
-    case 'tag':
-    case 'status':
-      return { ...condition, values: condition.values ?? [] } as TaskCondition
-    default:
-      return condition as unknown as TaskCondition
-  }
-}
-
 function fromWire(views: WireTaskView[] | null): SavedTaskView[] {
-  return (views ?? []).map((view) => ({
-    id: view.id,
-    name: view.name,
-    filter: {
-      match: view.filter.match === 'any' ? 'any' : 'all',
-      search: view.filter.search ?? '',
-      conditions: (view.filter.conditions ?? []).map(conditionFromWire),
-    },
-  }))
-}
-
-function toWire(views: readonly SavedTaskView[]): WireTaskView[] {
-  return views.map((view) => ({
-    id: view.id,
-    name: view.name,
-    filter: cloneTaskViewFilter(view.filter) as unknown as WireTaskView['filter'],
-  }))
+  return (views ?? []).map((view) => ({ id: view.id, name: view.name, query: view.query ?? '' }))
 }
 
 /**
- * The Tasks view's saved views and the filter on screen, search text included.
- * The filter is a draft over the active view: editing it does not touch the
- * saved view until `save`, the same contract as useCodeViews.
+ * The Tasks search box and its saved views. The query is the state; a view is
+ * a name for one query, and it is the active view only while the query is
+ * exactly its query. `basis` is the view the query last came from, which is
+ * what Save and Revert act on once the query moves away from it.
  */
 export const useTaskViews = defineStore('taskViews', () => {
   const setting = usePersistedSetting<SavedTaskView[]>({
     initial: [],
     read: async () => fromWire(await GetTaskViews()),
-    write: (next) => PersistTaskViews(toWire(next)),
+    write: (next) => PersistTaskViews(next.map((view) => ({ ...view }))),
     label: 'the task views',
   })
   const views = setting.value
-  const activeViewId = useStorage('hive.tasks.active-view', ALL_TASKS_VIEW_ID)
+  // Device-local, unlike the views: what a window is searching is a fact about this machine.
+  const query = useStorage('hive.tasks.query', '')
+  const basisId = useStorage('hive.tasks.active-view', ALL_TASKS_VIEW_ID)
 
   const allViews = computed<readonly SavedTaskView[]>(() => [...BUILT_IN_TASK_VIEWS, ...views.value])
-  const activeView = computed<SavedTaskView | null>(
-    () => allViews.value.find((view) => view.id === activeViewId.value) ?? null,
+  const parsed = computed(() => parseTaskQuery(query.value))
+  const activeView = computed<SavedTaskView | null>(() => {
+    const current = normalizeTaskQuery(query.value)
+    return allViews.value.find((view) => normalizeTaskQuery(view.query) === current) ?? null
+  })
+  const basisView = computed<SavedTaskView | null>(
+    () => allViews.value.find((view) => view.id === basisId.value) ?? null,
   )
-  const activeIsBuiltIn = computed(() => isBuiltInTaskView(activeViewId.value))
-  const savedFilter = computed<TaskViewFilter>(() => activeView.value?.filter ?? emptyTaskViewFilter())
+  /** The query no saved view holds: what the switcher offers to save. */
+  const edited = computed(() => activeView.value === null)
 
-  const draft = ref<TaskViewFilter>(emptyTaskViewFilter())
-  // Sync, so an edit made right after a switch is not overwritten by a reset
-  // that lands a tick later.
-  watch(
-    [activeViewId, setting.hydrated],
-    () => {
-      draft.value = cloneTaskViewFilter(savedFilter.value)
-    },
-    { immediate: true, flush: 'sync' },
-  )
+  watch(activeView, (view) => {
+    if (view) basisId.value = view.id
+  })
   // Only once hydrated: before then every stored id looks dangling.
   watch(
     [views, setting.hydrated],
     () => {
-      if (!setting.hydrated.value) return
-      if (!activeView.value) activeViewId.value = ALL_TASKS_VIEW_ID
+      if (setting.hydrated.value && !basisView.value) basisId.value = ALL_TASKS_VIEW_ID
     },
     { immediate: true },
   )
 
-  const dirty = computed(() => !sameTaskViewFilter(draft.value, savedFilter.value))
-
   function select(id: string): void {
-    activeViewId.value = id
-    draft.value = cloneTaskViewFilter(savedFilter.value)
+    const view = allViews.value.find((candidate) => candidate.id === id)
+    if (!view) return
+    basisId.value = view.id
+    query.value = view.query
   }
 
-  function setSearch(search: string): void {
-    draft.value = { ...draft.value, search }
+  function setQuery(text: string): void {
+    query.value = text
   }
 
-  /** Moves the qualifiers in `text` into conditions and keeps the other words as the search. */
-  function applyQuery(text: string): void {
-    const { conditions, search } = parseTaskQuery(text)
-    draft.value = { ...draft.value, search, conditions: [...draft.value.conditions, ...conditions] }
+  function toggle(field: TaskFilterField, value: string): void {
+    query.value = toggleQueryValue(query.value, field, value)
   }
 
-  function addCondition(condition: TaskCondition): void {
-    draft.value = { ...draft.value, conditions: [...draft.value.conditions, condition] }
+  function setRepo(repo: string): void {
+    query.value = setQueryRepo(query.value, repo)
   }
 
-  function updateCondition(index: number, condition: TaskCondition): void {
-    const conditions = draft.value.conditions.slice()
-    conditions[index] = condition
-    draft.value = { ...draft.value, conditions }
+  function revert(): void {
+    query.value = basisView.value?.query ?? ''
   }
 
-  function removeCondition(index: number): void {
-    draft.value = { ...draft.value, conditions: draft.value.conditions.filter((_, i) => i !== index) }
-  }
-
-  function setMatch(match: TaskViewFilter['match']): void {
-    draft.value = { ...draft.value, match }
-  }
-
-  function reset(): void {
-    draft.value = cloneTaskViewFilter(savedFilter.value)
-  }
-
+  /** Writes the query into the basis view; a built-in basis cannot change. */
   function save(): void {
-    const view = activeView.value
-    if (!view || activeIsBuiltIn.value) return
-    setting.set(views.value.map((v) => (v.id === view.id ? { ...v, filter: cloneTaskViewFilter(draft.value) } : v)))
+    const basis = basisView.value
+    if (!basis || isBuiltInTaskView(basis.id)) return
+    const next = normalizeTaskQuery(query.value)
+    setting.set(views.value.map((view) => (view.id === basis.id ? { ...view, query: next } : view)))
   }
 
   function saveAs(name: string): void {
-    const view: SavedTaskView = { id: crypto.randomUUID(), name, filter: cloneTaskViewFilter(draft.value) }
+    const view: SavedTaskView = { id: crypto.randomUUID(), name, query: normalizeTaskQuery(query.value) }
     setting.set([...views.value, view])
-    activeViewId.value = view.id
+    basisId.value = view.id
   }
 
-  function rename(id: string, name: string): void {
-    setting.set(views.value.map((v) => (v.id === id ? { ...v, name } : v)))
-  }
-
-  /** Puts the saved views in the order of `ids`; an id it does not know is skipped. */
-  function reorder(ids: readonly string[]): void {
-    const byId = new Map(views.value.map((v) => [v.id, v]))
-    const ordered = ids.flatMap((id) => byId.get(id) ?? [])
-    if (ordered.length !== views.value.length) return
-    setting.set(ordered)
-  }
-
-  function remove(id: string): void {
-    setting.set(views.value.filter((v) => v.id !== id))
+  /** Replaces the saved views, as the manage drawer's Save does. */
+  function replace(next: readonly SavedTaskView[]): void {
+    setting.set(next.map((view) => ({ ...view })))
   }
 
   return {
     views,
     allViews,
     hydrated: setting.hydrated,
-    activeIsBuiltIn,
-    activeViewId: readonly(activeViewId),
+    query: readonly(query),
+    parsed,
     activeView,
-    draft: readonly(draft),
-    dirty,
+    basisView,
+    edited,
     select,
-    setSearch,
-    applyQuery,
-    addCondition,
-    updateCondition,
-    removeCondition,
-    setMatch,
-    reset,
+    setQuery,
+    toggle,
+    setRepo,
+    revert,
     save,
     saveAs,
-    rename,
-    reorder,
-    remove,
+    replace,
   }
 })

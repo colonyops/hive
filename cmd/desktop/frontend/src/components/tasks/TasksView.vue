@@ -17,7 +17,6 @@ import RenameDialog from '@hive/ui/components/ui/RenameDialog.vue'
 import ConfirmationHost from '@hive/ui/components/ui/ConfirmationHost.vue'
 import DrawerSheet from '@hive/ui/components/ui/DrawerSheet.vue'
 import ViewHeader from '@hive/ui/components/ui/ViewHeader.vue'
-import SearchField from '@hive/ui/components/ui/SearchField.vue'
 import SegmentedControl from '@hive/ui/components/ui/SegmentedControl.vue'
 import { useClipboard } from '@hive/ui/composables/useClipboard'
 import { useConfirmation } from '@hive/ui/composables/useConfirmation'
@@ -27,7 +26,7 @@ import type { TaskItem } from '../../../bindings/github.com/colonyops/hive/cmd/d
 import { useToasts } from '../../composables/useToasts'
 import { useTasks } from '../../stores/useTasks'
 import { useTaskViews } from '../../stores/useTaskViews'
-import { matchesTaskView } from '../../lib/taskViews'
+import { matchesTaskQuery } from '../../lib/taskViews'
 import { useTerminalSessions } from '../../stores/useTerminalSessions'
 import { useSessionStatuses } from '../../composables/useSessionStatuses'
 import { taskAgent, type TaskAgent } from '../../lib/taskAgent'
@@ -51,7 +50,7 @@ import TaskBoard from './TaskBoard.vue'
 import TaskDetail from './TaskDetail.vue'
 import TaskDetailPane from './TaskDetailPane.vue'
 import TaskRow from './TaskRow.vue'
-import TaskViewBar from './TaskViewBar.vue'
+import TaskQueryInput from './TaskQueryInput.vue'
 import TaskFilterButton from './TaskFilterButton.vue'
 import TaskViewSwitcher from './TaskViewSwitcher.vue'
 import TaskViewsDrawer from './TaskViewsDrawer.vue'
@@ -100,18 +99,28 @@ const viewOptions: { value: TaskViewMode; label: string }[] = [
 ]
 const taskViews = useTaskViews()
 const viewMenus = useTaskViewMenus(items)
-const search = computed({
-  get: () => taskViews.draft.value.search,
-  set: (text: string) => taskViews.setSearch(text),
+const query = computed({
+  get: () => taskViews.query.value,
+  set: (text: string) => taskViews.setQuery(text),
 })
-// The search rides in matchesTaskView, so the tree and board get no separate query.
-const matchesView = (item: TaskItem) => matchesTaskView(item, taskViews.draft.value)
+const matchesView = (item: TaskItem) => matchesTaskQuery(item, taskViews.parsed.value)
 
-// Enter turns the qualifiers typed into the search box (tag:x, is:assigned)
-// into chips and leaves the other words as the search.
-function applySearchQuery(): void {
-  taskViews.applyQuery(search.value)
-}
+// The repository is the list's scope (useTasks reads one repository from the
+// backend) and also a qualifier in the query, so the two follow each other.
+// The scope wins on mount: opening Tasks from a Code session sets it.
+watch(
+  repoKey,
+  (key) => {
+    if ((taskViews.parsed.value.repo ?? '') !== key) taskViews.setRepo(key)
+  },
+  { immediate: true },
+)
+watch(
+  () => taskViews.parsed.value.repo ?? '',
+  (repo) => {
+    if (repo !== repoKey.value) setRepoKey(repo)
+  },
+)
 
 // TerminalMode keeps the session list loaded (it mounts once at app start),
 // so this reads the singleton rather than fetching. An id with no loaded row
@@ -467,13 +476,12 @@ onUnmounted(() => {
       data-testid="tasks-filters"
     >
       <TaskViewSwitcher :menus="viewMenus" />
-      <SearchField
-        v-model="search"
+      <TaskQueryInput
+        v-model="query"
         placeholder="Search, or tag:name is:assigned…"
         aria-label="Search tasks"
         testid="tasks-search"
         class="h-7.75 min-w-40 max-w-xl flex-1"
-        @keydown.enter.prevent="applySearchQuery"
       />
       <TaskFilterButton :menus="viewMenus" />
       <div class="flex-1" />
@@ -493,8 +501,6 @@ onUnmounted(() => {
         </template>
       </SegmentedControl>
     </div>
-
-    <TaskViewBar :menus="viewMenus" />
 
     <!-- A transient load failure keeps the last-seen items on screen (see
          useTasks.ts) rather than blanking the list, so this is a banner, not
@@ -558,7 +564,7 @@ onUnmounted(() => {
           class="flex h-full items-center justify-center font-mono text-xs text-text-4"
           data-testid="tasks-empty-filter"
         >
-          {{ search.trim() ? 'No tasks match this search.' : 'No tasks match this filter.' }}
+          No tasks match this search.
         </div>
 
         <TaskBoard

@@ -2,16 +2,14 @@
 import { computed, proxyRefs, ref, shallowRef } from 'vue'
 import IconListFilter from '~icons/lucide/list-filter'
 import AppMenu from '@hive/ui/components/ui/AppMenu.vue'
-import { useTasks } from '../../stores/useTasks'
+import { activeFilterCount } from '../../lib/taskViews'
 import { useTaskViews } from '../../stores/useTaskViews'
 import { TASK_CONTROL_CLASS } from './taskControlClass'
 import type { TaskViewMenus } from './useTaskViewMenus'
 
 const props = defineProps<{ menus: TaskViewMenus }>()
 const views = proxyRefs(useTaskViews())
-const { repoKey } = useTasks()
-
-const active = computed(() => views.draft.conditions.length + (repoKey.value ? 1 : 0))
+const active = computed(() => activeFilterCount(views.parsed))
 
 const open = ref(false)
 const wrap = shallowRef<HTMLElement | null>(null)
@@ -35,7 +33,12 @@ function onSelect(id: string): void {
     >
       <IconListFilter class="size-3.5 shrink-0 text-text-3" aria-hidden="true" />
       Filter
-      <span v-if="active" class="font-mono text-text-4" data-testid="tasks-filter-count">{{ active }}</span>
+      <span
+        v-if="active"
+        class="rounded-sm bg-accent px-1 font-mono text-micro leading-4 text-accent-contrast"
+        data-testid="tasks-filter-count"
+        >{{ active }}</span
+      >
     </button>
     <AppMenu
       v-if="open"

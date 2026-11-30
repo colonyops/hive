@@ -128,17 +128,16 @@ func TestCodeViewsValidation(t *testing.T) {
 func TestTaskViewsValidation(t *testing.T) {
 	cfg := DefaultSettings()
 	for name, views := range map[string][]TaskView{
-		"needs an id":     {{Name: "A"}},
-		"is reserved":     {{ID: "all", Name: "Mine"}},
-		"is used twice":   {{ID: "a", Name: "A"}, {ID: "a", Name: "B"}},
-		"needs a name":    {{ID: "a", Name: " "}},
-		"match all | any": {{ID: "a", Name: "A", Filter: TaskFilter{Match: "none"}}},
+		"needs an id":   {{Name: "A"}},
+		"is reserved":   {{ID: "all", Name: "Mine"}},
+		"is used twice": {{ID: "a", Name: "A"}, {ID: "a", Name: "B"}},
+		"needs a name":  {{ID: "a", Name: " "}},
 	} {
 		cfg.Views.Tasks = views
 		require.ErrorContains(t, cfg.Validate(), "views.tasks", name)
 	}
 
-	cfg.Views.Tasks = []TaskView{{ID: "running", Name: "Running", Filter: TaskFilter{Search: "auth"}}}
+	cfg.Views.Tasks = []TaskView{{ID: "running", Name: "Running", Query: "tag:wip auth"}}
 	require.NoError(t, cfg.Validate(), "only the tasks built-ins are reserved")
 }
 
