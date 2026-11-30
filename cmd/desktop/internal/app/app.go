@@ -28,7 +28,6 @@ import (
 	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/hivewatch"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/ingest"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/pipelinelock"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/profileimg"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/ptyterm"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/report"
@@ -194,10 +193,7 @@ type App struct {
 	// There is no auth beside it: the connector reads public feeds.
 	rssFetchers *rss.Fetchers
 
-	// pipelineLock is held while this process owns the pipeline. A process
-	// that found it held has pipelineHeld set instead and only reads.
-	pipelineLock *pipelinelock.Lock
-	pipelineHeld *pipelinelock.HeldError
+	pipeline pipelineOwner
 
 	// sources resolves the current flow set into live connector instances.
 	// Both ingress paths go through it — the poll producer takes its
@@ -356,13 +352,19 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		cancel()
 		return nil, err
 	}
+	built := false
+	defer func() {
+		if !built {
+			_ = a.pipeline.lock.Release()
+		}
+	}()
 	dbOptions := queries.DefaultOpenOptions()
 	dbOptions.PauseCommit = cfg.Settings.Development.Debug.PauseCommit
 	dbOptions.Logger = cfg.Logger
 	db, err := queries.Open(ctx, cfg.Paths.StateDir, dbOptions)
 	if err != nil {
 		cancel()
-		return nil, errors.Join(fmt.Errorf("open desktop store: %w", err), a.pipelineLock.Release())
+		return nil, fmt.Errorf("open desktop store: %w", err)
 	}
 	if a.OwnsPipeline() {
 		// Both rewrite rows another process may be using, so only the owner
@@ -370,7 +372,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		compactPipelineStoreAtStartup(ctx, db, queries.DatabasePath(cfg.Paths.StateDir), cfg.Logger)
 		if err := db.RecoverInterruptedOutputCommands(ctx); err != nil {
 			cancel()
-			return nil, errors.Join(fmt.Errorf("recover interrupted commands: %w", err), db.Close(), a.pipelineLock.Release())
+			return nil, errors.Join(fmt.Errorf("recover interrupted commands: %w", err), db.Close())
 		}
 	}
 	a.db = db
@@ -465,7 +467,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.producer = a.buildProducer(cfg.Logger)
 	a.openWebhook(runCtx, cfg)
 
-	a.Sources = newSourcesService(a.producer, a.fetchers, a.rssFetchers, a.pipelinePausedReason())
+	a.Sources = newSourcesService(a.producer, a.fetchers, a.rssFetchers, a.pipelineRefusal)
 	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.producer, Fetchers: a.fetchers, LookPath: a.execEnv.LookPath})
 	a.TerminalImages = &TerminalImagesService{store: terminalimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "terminal-images"))}
 	profileImages := profileimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "profiles"))
@@ -550,7 +552,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.outputs = a.buildOutputWorker(cfg)
 	a.Jobs.setCommandCanceller(a.outputs.Cancel)
 	a.ActionRuns = newActionRunsService(a.Stores.ActionRuns, dispatch.NewFlowActions(a.flowStore, a.actionStore))
-	a.Inbox = newInboxService(InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.outputs, Remotes: a.generatedRemote, PausedReason: a.pipelinePausedReason()})
+	a.Inbox = newInboxService(InboxDeps{Items: a.Stores.InboxItems, Commands: a.Stores.OutputCommands, NodeRuns: a.Stores.NodeRuns, Catalog: a.actionStore, Worker: a.outputs, Remotes: a.generatedRemote, Paused: a.pipelineRefusal})
 	a.MenuBar = newMenuBarService(MenuBarDeps{
 		Settings: cfg.SettingsStore,
 		Flows:    a.flowStore,
@@ -620,6 +622,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	// running loop is the workspace editor's, not a route of its own.
 	a.AgentWorkspaces.OnSchedulesChanged = func(string) { a.scheduler.Reload() }
 
+	built = true
 	return a, nil
 }
 
@@ -706,21 +709,23 @@ func (a *App) Start(ctx context.Context) error {
 			a.logger.Warn().Err(err).Msg("drive watcher unavailable; documents written outside the app will not refresh")
 		}
 	}
-	// After the watcher, so the first pass evaluates the workspace set the
-	// watcher is already keeping current. That pass is the catch-up for
-	// everything that came due while the app was closed, so it runs in mock
-	// modes too -- a fixture root simply declares no schedules.
-	if a.OwnsPipeline() {
+	// After the watcher, so the scheduler's first pass evaluates the workspace
+	// set the watcher is already keeping current.
+	owner := a.OwnsPipeline()
+	if owner {
 		if err := a.startPipeline(ctx); err != nil {
 			return err
 		}
-	} else if a.webhook != nil {
-		a.webhook.PauseIngest(a.pipelinePausedReason())
+	} else {
+		a.awaitPipeline()
 	}
 	if a.webhook != nil {
+		a.webhook.PauseIngest(a.pipelineRefusal)
+		// Only the owner persists a port it was allocated: a reader writing its
+		// own would point every push source at the process that refuses them.
 		if err := a.webhook.Start(ctx); err != nil {
 			a.logger.Warn().Err(err).Int("port", a.webhookPort).Msg("webhook listener unavailable")
-		} else if a.webhookPort == 0 && !a.settings.EnvironmentOverridden(settings.EnvHTTPPort) {
+		} else if owner && a.webhookPort == 0 && !a.settings.EnvironmentOverridden(settings.EnvHTTPPort) {
 			_, err := a.settingsStore.Update(func(persisted *settings.Settings) error {
 				persisted.HTTP.Port = a.webhook.Port()
 				return nil
@@ -744,63 +749,6 @@ func (a *App) Start(ctx context.Context) error {
 		}()
 	}
 	return nil
-}
-
-// startPipeline starts the subsystems only the pipeline owner runs.
-func (a *App) startPipeline(ctx context.Context) error {
-	a.scheduler.Start(ctx)
-	if a.mock == "" {
-		a.outputs.Start(ctx)
-	}
-	a.retention.Start(ctx)
-	// The engine starts before anything that can append to the log. Its flow
-	// installation is synchronous, so by the time a producer tick, a webhook
-	// delivery or a test harness can append, there is a runner ready to route
-	// it — no window in which a wake-up has nothing to wake.
-	if err := a.engine.Start(ctx); err != nil {
-		return fmt.Errorf("start flow engine: %w", err)
-	}
-	if a.producer != nil {
-		a.producer.Start(ctx)
-	}
-	return nil
-}
-
-// claimPipeline takes the pipeline lock for stateDir. Finding it held is not
-// an error: this process then runs as a reader, which is how a dev build
-// beside the installed app on one data directory stays safe.
-func (a *App) claimPipeline(ctx context.Context, stateDir string) error {
-	lock, err := pipelinelock.Acquire(ctx, stateDir)
-	if held, ok := errors.AsType[*pipelinelock.HeldError](err); ok {
-		a.pipelineHeld = held
-		a.logger.Warn().Int("owner_pid", held.PID).Msg("another process owns the pipeline on this data directory; ingest is paused here")
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	a.pipelineLock = lock
-	return nil
-}
-
-// OwnsPipeline reports whether this process polls sources, runs flows and
-// dispatches actions.
-func (a *App) OwnsPipeline() bool { return a.pipelineHeld == nil }
-
-// PipelineOwnerPID returns the pid of the process that owns the pipeline, or 0
-// when another process owns it and its pid is unknown.
-func (a *App) PipelineOwnerPID() int {
-	if a.pipelineHeld == nil {
-		return os.Getpid()
-	}
-	return a.pipelineHeld.PID
-}
-
-func (a *App) pipelinePausedReason() string {
-	if a.pipelineHeld == nil {
-		return ""
-	}
-	return "ingest is paused: " + a.pipelineHeld.Error()
 }
 
 // RuntimePaths returns the immutable location snapshot used by this process.
@@ -862,6 +810,7 @@ func (a *App) HiveConn() *sql.DB {
 // tolerates it or a plugs release makes signal registration optional.
 func (a *App) Close() error {
 	a.cancel()
+	a.stopAwaitingPipeline()
 
 	if a.Applets != nil {
 		a.Applets.Stop()
@@ -965,7 +914,7 @@ func (a *App) Close() error {
 	if closeErr := a.db.Close(); closeErr != nil && err == nil {
 		err = fmt.Errorf("close desktop store: %w", closeErr)
 	}
-	if releaseErr := a.pipelineLock.Release(); releaseErr != nil && err == nil {
+	if releaseErr := a.pipeline.lock.Release(); releaseErr != nil && err == nil {
 		err = fmt.Errorf("release pipeline lock: %w", releaseErr)
 	}
 	return err
@@ -1271,10 +1220,9 @@ func (a *App) lastTicker() LastTicker {
 
 // buildProducer starts nothing; it wires the event-log producer over every
 // enabled pull-mode source node across all flows. Mock modes have no fetcher
-// and therefore no producer, and neither does a process that does not own the
-// pipeline.
+// and therefore no producer.
 func (a *App) buildProducer(logger zerolog.Logger) *ingest.Producer {
-	if a.fetchers == nil || !a.OwnsPipeline() {
+	if a.fetchers == nil {
 		return nil
 	}
 	producer := ingest.NewProducer(ingest.ProducerDeps{

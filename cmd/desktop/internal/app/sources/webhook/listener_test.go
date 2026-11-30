@@ -111,7 +111,7 @@ func TestPausedListenerRefusesDeliveriesButServesMounts(t *testing.T) {
 	listener.MountAPI("/api/", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTeapot)
 	}))
-	listener.PauseIngest("ingest is paused: pipeline is owned by pid 42")
+	listener.PauseIngest(func() string { return "pipeline is owned by pid 42" })
 	handler := listener.Handler()
 
 	rec := postHook(t, handler, "/hooks/ci", `{"id":"x"}`, nil)

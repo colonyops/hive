@@ -46,18 +46,29 @@ func Path(dir string) string {
 // *HeldError when another process holds it. The lock ends with Release or when
 // the process exits, so a crashed owner never strands it.
 func Acquire(ctx context.Context, dir string) (*Lock, error) {
+	return take(ctx, dir, false)
+}
+
+// Wait blocks until the pipeline lock for dir is free and takes it, or returns
+// ctx's error.
+func Wait(ctx context.Context, dir string) (*Lock, error) {
+	return take(ctx, dir, true)
+}
+
+func take(ctx context.Context, dir string, wait bool) (*Lock, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create pipeline lock directory: %w", err)
 	}
 	path := Path(dir)
-	unlock, err := flock.Lock(ctx, path, false)
+	unlock, err := flock.Lock(ctx, path, wait)
 	if errors.Is(err, flock.ErrLocked) {
 		return nil, &HeldError{PID: readPID(path)}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("take pipeline lock: %w", err)
 	}
-	// The pid is advisory, for the non-owner's message only; flock is the lock.
+	// The pid only feeds a non-owner's message, and flock is the lock. A reader
+	// that reads between the lock and this write sees the previous owner's pid.
 	if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
 		return nil, errors.Join(fmt.Errorf("record pipeline owner pid: %w", err), unlock())
 	}

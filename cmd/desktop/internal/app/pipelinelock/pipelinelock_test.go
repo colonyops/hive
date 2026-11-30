@@ -1,6 +1,7 @@
 package pipelinelock_test
 
 import (
+	"context"
 	"os"
 	"testing"
 
@@ -45,4 +46,33 @@ func TestAcquireCreatesTheStateDirectory(t *testing.T) {
 func TestNilLockReleaseIsANoOp(t *testing.T) {
 	var lock *pipelinelock.Lock
 	assert.NoError(t, lock.Release())
+}
+
+func TestWaitTakesTheLockWhenTheOwnerReleases(t *testing.T) {
+	dir := t.TempDir()
+	owner, err := pipelinelock.Acquire(t.Context(), dir)
+	require.NoError(t, err)
+
+	got := make(chan *pipelinelock.Lock, 1)
+	go func() {
+		lock, err := pipelinelock.Wait(t.Context(), dir)
+		assert.NoError(t, err)
+		got <- lock
+	}()
+	require.NoError(t, owner.Release())
+	lock := <-got
+	require.NotNil(t, lock)
+	require.NoError(t, lock.Release())
+}
+
+func TestWaitStopsWithTheContext(t *testing.T) {
+	dir := t.TempDir()
+	owner, err := pipelinelock.Acquire(t.Context(), dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = owner.Release() })
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = pipelinelock.Wait(ctx, dir)
+	assert.ErrorIs(t, err, context.Canceled)
 }

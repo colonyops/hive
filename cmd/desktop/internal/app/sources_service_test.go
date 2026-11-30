@@ -11,7 +11,7 @@ import (
 // rather than panicking on the nil the mode leaves behind.
 func TestSourcesServiceWithoutAProducerIsUnavailable(t *testing.T) {
 	t.Parallel()
-	svc := newSourcesService(nil, nil, nil, "")
+	svc := newSourcesService(nil, nil, nil, func() string { return "" })
 
 	_, err := svc.Refresh(t.Context())
 	require.Error(t, err)
@@ -24,7 +24,7 @@ func TestSourcesServiceWithoutAProducerIsUnavailable(t *testing.T) {
 
 func TestSourcesServiceNamesTheOwnerWhenPaused(t *testing.T) {
 	t.Parallel()
-	svc := newSourcesService(nil, nil, nil, "ingest is paused: pipeline is owned by pid 42")
+	svc := newSourcesService(nil, nil, nil, func() string { return "pipeline is owned by pid 42" })
 
 	_, err := svc.Run(t.Context())
 	require.Error(t, err)

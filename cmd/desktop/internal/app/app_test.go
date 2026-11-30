@@ -129,7 +129,7 @@ func TestAppLifecycle(t *testing.T) {
 
 // TestSecondAppOnADataDirOnlyReads covers a dev build beside the installed app:
 // the second process must not poll, route or run actions against the first
-// one's pipeline, and the next process takes over once the owner closes.
+// one's pipeline, and it takes the pipeline over once the owner closes.
 func TestSecondAppOnADataDirOnlyReads(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(settings.EnvDataDir, filepath.Join(root, "data"))
@@ -157,12 +157,14 @@ func TestSecondAppOnADataDirOnlyReads(t *testing.T) {
 	_, err = reader.Inbox.InvokeAction(t.Context(), InvokeActionRequest{ActionID: "any", ItemID: 1})
 	assert.Equal(t, KindUnavailable, KindOf(err))
 
-	require.NoError(t, reader.Close())
 	require.NoError(t, owner.Close())
+	assert.Eventually(t, reader.OwnsPipeline, 5*time.Second, 20*time.Millisecond, "a reader takes over when the owner closes")
 
 	next := newApp()
-	assert.True(t, next.OwnsPipeline(), "the lock frees when its owner closes")
-	require.NoError(t, next.Close())
+	assert.False(t, next.OwnsPipeline())
+	require.NoError(t, next.Start(t.Context()))
+	require.NoError(t, next.Close(), "Close ends a reader's wait for the lock")
+	require.NoError(t, reader.Close())
 }
 
 // settle waits for goroutines left over from earlier tests in this package to
