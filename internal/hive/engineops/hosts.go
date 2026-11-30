@@ -99,3 +99,15 @@ func hosted[In, Out any](s ops.Spec[In], h func(context.Context, In) (Out, error
 	}
 	return op
 }
+
+var hostedNames = func() map[string]bool {
+	names := map[string]bool{}
+	for _, op := range (&Handlers{}).hostedOps() {
+		names[op.Spec.Info().Name] = true
+	}
+	return names
+}()
+
+// IsHosted reports whether the named operation runs on a host rather than on
+// the engine, so a surface can serve it without opening one.
+func IsHosted(name string) bool { return hostedNames[name] }

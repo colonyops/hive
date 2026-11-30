@@ -85,7 +85,10 @@ func noEngine(t *testing.T) engineOpener {
 
 func connectServeWith(t *testing.T, dataDir string, engine *localEngine, caller string, toolsets ...string) *mcp.ClientSession {
 	t.Helper()
-	srv, err := newMCPServer(NewDesktopClient(dataDir, "", "test"), engine, caller, toolsets, "test", zerolog.Nop())
+	client := NewDesktopClient(dataDir, "", "test")
+	hosted := newLocalEngine(t.Context(), openHosted(zerolog.Nop(), client), "test", zerolog.Nop())
+	t.Cleanup(func() { _ = hosted.Close() })
+	srv, err := newMCPServer(client, engines{engine: engine, hosted: hosted}, caller, toolsets, "test", zerolog.Nop())
 	require.NoError(t, err)
 	ct, st := mcp.NewInMemoryTransports()
 	_, err = srv.Connect(t.Context(), st, nil)
@@ -194,6 +197,20 @@ func TestMCPServeDesktopNotRunning(t *testing.T) {
 	assert.Equal(t, "unavailable: Hive Desktop is not running", res.Content[0].(*mcp.TextContent).Text)
 }
 
+// The inbox and chat tools only reach the desktop, so they answer without
+// opening hive.db.
+func TestMCPServeHostedToolsDoNotOpenTheEngine(t *testing.T) {
+	cs := connectServe(t, t.TempDir(), "chats", "inbox")
+
+	for _, tool := range []string{"chat_list", "inbox_list"} {
+		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: tool, Arguments: map[string]any{}})
+		require.NoError(t, err)
+		require.True(t, res.IsError, tool)
+		require.Len(t, res.Content, 1)
+		assert.Equal(t, "unavailable: Hive Desktop is not running", res.Content[0].(*mcp.TextContent).Text, tool)
+	}
+}
+
 func TestMCPServeRefusedConnectionIsUnavailable(t *testing.T) {
 	closed := httptest.NewServer(http.NotFoundHandler())
 	url := closed.URL
@@ -209,7 +226,7 @@ func TestMCPServeRefusedConnectionIsUnavailable(t *testing.T) {
 }
 
 func TestMCPServeUnknownToolset(t *testing.T) {
-	_, err := newMCPServer(NewDesktopClient(t.TempDir(), "", "test"), nil, "c", []string{"layout", "nope"}, "test", zerolog.Nop())
+	_, err := newMCPServer(NewDesktopClient(t.TempDir(), "", "test"), engines{}, "c", []string{"layout", "nope"}, "test", zerolog.Nop())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `unknown toolset "nope"`)
 	for _, name := range []string{"inbox", "sessions", "actions", "diagnostics", "flows", "workspaces", "drive", "layout"} {

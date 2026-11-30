@@ -251,7 +251,9 @@ func (cmd *EngineCmd) run(ctx context.Context, c *cli.Command, info ops.Info, ar
 	if info.Name == sessions.SessionCreate.Name {
 		return cmd.createSession(ctx, c, args)
 	}
-	fillChatToken(info, args)
+	if !remote {
+		fillChatToken(info, args)
+	}
 	return callEngineOn(ctx, cmd.app, info.Name, server, args, c.Root().ErrWriter)
 }
 
@@ -398,7 +400,8 @@ func callEngine(ctx context.Context, a *app.App, name string, args map[string]an
 // qualified caller when server is empty.
 func callEngineOn(ctx context.Context, a *app.App, name, server string, args map[string]any, progress io.Writer) (any, error) {
 	fleet := engineops.WithFleet(func() *servers.Fleet { return a.Servers })
-	hosts := engineops.WithHosts(desktopHosts(NewDesktopClient(a.Config.DataDir, "", a.Build.Version)))
+	desktop := NewDesktopClient(a.Config.DataDir, os.Getenv(desktopURLEnv), a.Build.Version)
+	hosts := engineops.WithHosts(desktopHosts(desktop))
 	handlers := engineops.New(a.Logger, a.Engine, fleet, hosts, engineops.WithProgress(progress))
 	for _, op := range handlers.Ops() {
 		if op.Spec.Info().Name == name {

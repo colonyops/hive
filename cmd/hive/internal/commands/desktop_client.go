@@ -30,6 +30,9 @@ const (
 	callerFlag      = "caller"
 	desktopURLFlag  = "desktop-url"
 	desktopTokenEnv = "HIVE_DESKTOP_TOKEN"
+	// desktopURLEnv is what --desktop-url reads, and what the generated
+	// inbox and chat commands, which have no such flag, read alone.
+	desktopURLEnv = "HIVE_DESKTOP_URL"
 )
 
 // desktopNotRunningError is a type, not errors.New, because the message starts

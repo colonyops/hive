@@ -105,6 +105,7 @@ func newAgentWorkspacesService(d AgentWorkspacesDeps) *AgentWorkspacesService {
 		RootProblem:     d.RootProblem,
 		LookPath:        lookPath,
 		HiveBin:         host.hiveBin,
+		HiveDataDir:     d.HiveDataDir,
 		EndDelay:        d.EndDelay,
 		EarlyExitWindow: d.EarlyExitWindow,
 		Events:          d.Events,
@@ -188,9 +189,10 @@ func (h chatHost) Resolve(ctx context.Context, entries []agentws.CatalogueEntry)
 	return entries
 }
 
-// hiveBin is the hive a chat runs `hive chat end` with.
+// hiveBin is the hive a chat runs `hive chat end` with. That command reaches
+// this app on its loopback server, so with the server off there is none.
 func (h chatHost) hiveBin(ctx context.Context) string {
-	if h.hiveCLI == nil {
+	if h.hiveCLI == nil || h.mcpBase.MCPBaseURL(ctx) == "" {
 		return ""
 	}
 	path, ok := h.hiveCLI.Usable(ctx)

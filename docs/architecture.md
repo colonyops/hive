@@ -2952,7 +2952,8 @@ runs the `chat.end` operation with that token, which deletes that chat and no
 other after the `agent_workspaces.session_end_delay` grace and answers with
 when. It needs no MCP server in the workspace, and the launch puts the
 directory of the host's hive first in the chat's `PATH`, inside the command
-line so that the login shell's profile cannot reorder it. `prompts.ScheduledRun`
+line so that the login shell's profile cannot reorder it (POSIX login shells
+only), and sets `HIVE_DATA_DIR` to the host's data dir. `prompts.ScheduledRun`
 frames the prompt with what started it and tells the agent to run
 `hive chat end` when done; a host with no usable hive leaves that out
 (ADR a-scheduled-chat-ends-itself-through-a-capability-token-its-launch-handed-it,

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -104,8 +105,13 @@ type Deps struct {
 	// process's PATH.
 	LookPath func(context.Context, string) (string, error)
 	// HiveBin answers the absolute path of the hive binary a chat runs `hive
-	// chat end` with, or "" when there is none. Nil means "".
+	// chat end` with, or "" when there is none or it cannot reach this host.
+	// Nil means "".
 	HiveBin func(context.Context) string
+	// HiveDataDir is the hive data dir this host's engine runs on, handed to
+	// a chat as HIVE_DATA_DIR so its hive commands, `hive chat end` among
+	// them, reach this host. Nil or "" leaves the chat's hive on its default.
+	HiveDataDir func() string
 	// EndDelay nil means the shipped defaultEndDelay.
 	EndDelay SessionEndDelayReader
 	// EarlyExitWindow zero means the shipped window.
@@ -135,6 +141,7 @@ type Service struct {
 	rootProblem     string
 	lookPath        func(context.Context, string) (string, error)
 	hiveBin         func(context.Context) string
+	hiveDataDir     func() string
 	endDelay        SessionEndDelayReader
 	events          *events.Bus
 	// OnSchedulesChanged is a field rather than a dependency because the
@@ -172,6 +179,7 @@ func New(d Deps) *Service {
 		rootProblem:     d.RootProblem,
 		lookPath:        d.LookPath,
 		hiveBin:         d.HiveBin,
+		hiveDataDir:     d.HiveDataDir,
 		endDelay:        d.EndDelay,
 		events:          d.Events,
 		logger:          logutils.Component(d.Logger, "chats"),
@@ -1387,7 +1395,13 @@ func (s *Service) launchTerminal(ctx context.Context, rec stores.AgentSession, o
 	if rec.EndToken != "" {
 		env = append(env, chatops.TokenEnv+"="+rec.EndToken)
 	}
-	if err := s.terminals.NewSession(ctx, name, opts.dir, hiveFirst(s.hiveBin(ctx), opts.line), env); err != nil {
+	if s.hiveDataDir != nil {
+		if dir := s.hiveDataDir(); dir != "" {
+			env = append(env, hiveDataDirEnv+"="+dir)
+		}
+	}
+	line := hiveFirst(os.Getenv("SHELL"), s.hiveBin(ctx), opts.line)
+	if err := s.terminals.NewSession(ctx, name, opts.dir, line, env); err != nil {
 		return SessionView{}, s.discardDetached(ctx, rec, opts, terminalError(err, "launching session %q", rec.Name))
 	}
 

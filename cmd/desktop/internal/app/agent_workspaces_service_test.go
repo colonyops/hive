@@ -1008,7 +1008,7 @@ func TestStartScheduledSessionFramesThePromptAndHandsOutTheToken(t *testing.T) {
 	captured := filepath.Join(t.TempDir(), "launch")
 	agentCmd := fakeAgentBinary(t, "claude", `sh -c 'printf "%s\n" "$@" > "$0.args"; env > "$0.env"; exec cat' `+captured+` "$@"`)
 	writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", agentCmd+agentws.PromptTail, ""))
-	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": agentCmd}, withHiveCLI("/opt/hive/bin/hive"))
+	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": agentCmd}, withHiveCLI("/opt/hive/bin/hive"), withMCPBase("http://127.0.0.1:4321"))
 
 	started, err := svc.Chats().StartScheduledSession(t.Context(), chats.StartScheduledSession{
 		Workspace: "demo", ScheduleID: "weekly", ScheduleName: "Weekly summary",
@@ -1035,6 +1035,7 @@ func TestStartScheduledSessionFramesThePromptAndHandsOutTheToken(t *testing.T) {
 	assert.Contains(t, env, "HIVE_AGENT_SESSION_TOKEN="+rec.EndToken+"\n")
 	assert.Contains(t, args, "hive chat end")
 	assert.Regexp(t, `(?m)^PATH=/opt/hive/bin:`, env)
+	assert.Contains(t, env, "HIVE_DATA_DIR=/data/hive\n")
 }
 
 // PutSchedule and RemoveSchedule are the MCP tools' writes: one entry at a

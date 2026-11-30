@@ -34,5 +34,10 @@ stand as the earlier ADR records them.
   itself, as a desktop with the loopback server off did before.
 - `hive chat end` reads the token from `HIVE_AGENT_SESSION_TOKEN`, so the
   prompt names a command with no arguments.
-- The command line assumes a POSIX shell, as the command templates' `shq`
-  already does.
+- The export is POSIX syntax. A login shell that is not POSIX (fish,
+  nushell, csh) gets no prefix, and its chat runs the `hive` its login PATH
+  finds.
+- A chat also gets `HIVE_DATA_DIR`, so its hive commands reach the data dir
+  of the host that launched it, a development instance included.
+- `hive chat end` reaches the desktop on its loopback server. With that
+  server off, a scheduled chat is not told to end itself, as before.

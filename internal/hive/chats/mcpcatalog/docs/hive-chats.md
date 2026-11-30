@@ -24,8 +24,10 @@ The same operations are `hive chat list`, `hive chat create`, `hive chat start`,
 
 `chat_create` runs the target workspace's command, with that workspace's MCP
 servers and permission settings. A workspace whose command bypasses
-permissions starts an agent that acts without asking. Grant `hive-chats` only
-to a workspace you trust to start others.
+permissions starts an agent that acts without asking. `chat_start` runs a
+chat's workspace command again the same way. `chat_close` and `chat_delete`
+stop or delete any chat, the ones you work in included. Grant `hive-chats` only
+to a workspace you trust to start and stop others.
 
 A started chat is not a scheduled chat: Hive passes the prompt as written and
 does not tell the agent to end the session.
