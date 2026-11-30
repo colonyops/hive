@@ -31,6 +31,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/chats"
 	"github.com/colonyops/hive/internal/hive/chats/agentws"
 	"github.com/colonyops/hive/internal/hive/chats/schedule"
+	"github.com/colonyops/hive/internal/hive/daemon/wire"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	hiveevents "github.com/colonyops/hive/internal/hive/events"
 	"github.com/colonyops/hive/internal/hive/pipeline"
@@ -1202,7 +1203,7 @@ func (a *App) ReloadHiveRuntime(ctx context.Context) error {
 	}
 	// A change to experimental.daemon itself applies on the next launch.
 	if a.hiveDaemon != nil {
-		if err := a.hiveDaemon.Reload(ctx); err != nil {
+		if err := a.hiveDaemon.Reload(ctx, wire.ReloadConfig); err != nil {
 			return Wrap(err, KindInternal, "reloading the Hive config in the hive daemon")
 		}
 	}

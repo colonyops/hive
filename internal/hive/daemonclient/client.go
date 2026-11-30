@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -252,7 +253,13 @@ type Info struct {
 	// CatalogVersion is the catalog the daemon serves at wire.EnginePath; 0
 	// serves none.
 	CatalogVersion int
+	// Capabilities are what the daemon hosts beside sessions, such as
+	// wire.CapabilityPipeline.
+	Capabilities []string
 }
+
+// Has reports whether the daemon listed capability in Hello.
+func (i Info) Has(capability string) bool { return slices.Contains(i.Capabilities, capability) }
 
 // AgentCheck is where the daemon finds an agent profile's command. Path is
 // empty when the command is not on the daemon's PATH.
@@ -304,6 +311,7 @@ func (c *Client) helloOnce(ctx context.Context) (Info, error) {
 		StatusAvailable: msg.GetStatusAvailable(),
 		ProtocolVersion: int(msg.GetProtocolVersion()),
 		CatalogVersion:  int(msg.GetCatalogVersion()),
+		Capabilities:    msg.GetCapabilities(),
 	}, nil
 }
 
@@ -368,8 +376,9 @@ func (c *Client) Metrics(ctx context.Context) ([]byte, error) {
 	return body, nil
 }
 
-func (c *Client) Reload(ctx context.Context) error {
-	_, err := c.control.Reload(ctx, connect.NewRequest(&daemonv1.ReloadRequest{}))
+// Reload asks the daemon to reload scope, one of the wire.Reload* scopes.
+func (c *Client) Reload(ctx context.Context, scope string) error {
+	_, err := c.control.Reload(ctx, connect.NewRequest(&daemonv1.ReloadRequest{Scope: scope}))
 	return wire.FromConnectError(err)
 }
 

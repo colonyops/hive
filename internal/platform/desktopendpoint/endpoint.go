@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/colonyops/hive/pkg/atomicfile"
@@ -29,6 +30,21 @@ type Endpoint struct {
 	// processes can read it: a web page can reach the loopback port, but it
 	// cannot read this file.
 	Token string `json:"token,omitempty"`
+	// Pipeline is how this desktop runs the inbox pipeline. PipelineOwner
+	// takes the pipeline lock whenever it is free. A desktop from before the
+	// lock writes no value, and a daemon then never takes the pipeline while
+	// that desktop runs.
+	Pipeline string `json:"pipeline,omitempty"`
+}
+
+// PipelineOwner is a desktop that runs the pipeline when it holds the lock.
+const PipelineOwner = "owner"
+
+// HoldsPipelineWithoutLock reports a live desktop that runs the pipeline
+// without the pipeline lock: one from before the lock, which wrote no
+// Pipeline field.
+func (e Endpoint) HoldsPipelineWithoutLock() bool {
+	return e.Pipeline == "" && e.PID > 0 && processAlive(e.PID)
 }
 
 // Path returns the endpoint file path under the hive data directory.
@@ -80,4 +96,9 @@ func Read(dataDir string) (Endpoint, error) {
 		return Endpoint{}, fmt.Errorf("parse %s: url is empty", Path(dataDir))
 	}
 	return e, nil
+}
+
+func processAlive(pid int) bool {
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
 }

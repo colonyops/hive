@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -113,7 +114,10 @@ func (c *controlServer) Stop(context.Context, *connect.Request[daemonv1.StopRequ
 	return connect.NewResponse(&daemonv1.StopResponse{}), nil
 }
 
-func (c *controlServer) Reload(ctx context.Context, _ *connect.Request[daemonv1.ReloadRequest]) (*connect.Response[daemonv1.ReloadResponse], error) {
+func (c *controlServer) Reload(ctx context.Context, req *connect.Request[daemonv1.ReloadRequest]) (*connect.Response[daemonv1.ReloadResponse], error) {
+	if scope := req.Msg.GetScope(); scope != wire.ReloadConfig {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("this daemon does not host the %s reload scope", scope))
+	}
 	if c.reload == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon cannot reload its config"))
 	}

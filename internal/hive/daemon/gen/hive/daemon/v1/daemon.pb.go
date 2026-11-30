@@ -72,8 +72,12 @@ type HelloResponse struct {
 	// catalog_version is the revision of the operation catalog the daemon
 	// serves at /mcp. Daemons that serve no engine operations send 0.
 	CatalogVersion int32 `protobuf:"varint,7,opt,name=catalog_version,json=catalogVersion,proto3" json:"catalog_version,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// capabilities names what the daemon hosts beside sessions: "pipeline" and
+	// "chats" while it owns the data dir's inbox pipeline. Empty on an older
+	// daemon or while another process owns the pipeline.
+	Capabilities  []string `protobuf:"bytes,8,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HelloResponse) Reset() {
@@ -153,6 +157,13 @@ func (x *HelloResponse) GetCatalogVersion() int32 {
 		return x.CatalogVersion
 	}
 	return 0
+}
+
+func (x *HelloResponse) GetCapabilities() []string {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
 }
 
 type HealthRequest struct {
@@ -496,7 +507,12 @@ func (*StopResponse) Descriptor() ([]byte, []int) {
 }
 
 type ReloadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// scope is what to reload: "" is config.yaml, "credentials" drops the
+	// connectors' caches after a login elsewhere, and "pipeline" reloads the
+	// flows, actions.yml and settings.yaml. A daemon that does not host the
+	// pipeline refuses the last two with failed_precondition.
+	Scope         string `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -529,6 +545,13 @@ func (x *ReloadRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ReloadRequest.ProtoReflect.Descriptor instead.
 func (*ReloadRequest) Descriptor() ([]byte, []int) {
 	return file_hive_daemon_v1_daemon_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ReloadRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
 }
 
 type ReloadResponse struct {
@@ -4911,7 +4934,7 @@ var File_hive_daemon_v1_daemon_proto protoreflect.FileDescriptor
 const file_hive_daemon_v1_daemon_proto_rawDesc = "" +
 	"\n" +
 	"\x1bhive/daemon/v1/daemon.proto\x12\x0ehive.daemon.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x0e\n" +
-	"\fHelloRequest\"\x90\x02\n" +
+	"\fHelloRequest\"\xb4\x02\n" +
 	"\rHelloResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x10\n" +
 	"\x03pid\x18\x02 \x01(\x05R\x03pid\x12\x19\n" +
@@ -4920,7 +4943,8 @@ const file_hive_daemon_v1_daemon_proto_rawDesc = "" +
 	"started_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12)\n" +
 	"\x10status_available\x18\x05 \x01(\bR\x0fstatusAvailable\x12)\n" +
 	"\x10protocol_version\x18\x06 \x01(\x05R\x0fprotocolVersion\x12'\n" +
-	"\x0fcatalog_version\x18\a \x01(\x05R\x0ecatalogVersion\"\x0f\n" +
+	"\x0fcatalog_version\x18\a \x01(\x05R\x0ecatalogVersion\x12\"\n" +
+	"\fcapabilities\x18\b \x03(\tR\fcapabilities\"\x0f\n" +
 	"\rHealthRequest\"\xc8\x03\n" +
 	"\x0eHealthResponse\x12\x13\n" +
 	"\x05db_ok\x18\x01 \x01(\bR\x04dbOk\x12\x19\n" +
@@ -4948,8 +4972,9 @@ const file_hive_daemon_v1_daemon_proto_rawDesc = "" +
 	"\x06errors\x18\x03 \x01(\x03R\x06errors\x12\x16\n" +
 	"\x06paused\x18\x04 \x01(\bR\x06paused\"\r\n" +
 	"\vStopRequest\"\x0e\n" +
-	"\fStopResponse\"\x0f\n" +
-	"\rReloadRequest\"\x10\n" +
+	"\fStopResponse\"%\n" +
+	"\rReloadRequest\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\"\x10\n" +
 	"\x0eReloadResponse\"\xb4\x03\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +

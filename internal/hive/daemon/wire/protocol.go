@@ -100,3 +100,19 @@ func orUnknown(version string) string {
 	}
 	return version
 }
+
+// Capabilities a daemon lists in Hello. A client calls the daemon for the
+// inbox and chat operations only when Hello lists them; an older daemon lists
+// none, and a client then calls the desktop as before.
+const (
+	CapabilityPipeline = "pipeline"
+	CapabilityChats    = "chats"
+)
+
+// Reload scopes. ReloadConfig reloads config.yaml, as a Reload with no scope
+// always did.
+const (
+	ReloadConfig      = ""
+	ReloadCredentials = "credentials"
+	ReloadPipeline    = "pipeline"
+)

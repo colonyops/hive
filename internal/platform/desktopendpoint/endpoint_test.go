@@ -71,3 +71,11 @@ func TestRemove(t *testing.T) {
 	_, err := Read(dir)
 	require.ErrorIs(t, err, ErrNotRunning)
 }
+
+func TestHoldsPipelineWithoutLock(t *testing.T) {
+	t.Parallel()
+	live := os.Getpid()
+	assert.True(t, Endpoint{PID: live}.HoldsPipelineWithoutLock(), "a live desktop from before the lock")
+	assert.False(t, Endpoint{PID: live, Pipeline: PipelineOwner}.HoldsPipelineWithoutLock(), "a desktop that takes the lock")
+	assert.False(t, Endpoint{}.HoldsPipelineWithoutLock(), "no pid")
+}
