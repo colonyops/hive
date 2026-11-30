@@ -173,3 +173,25 @@ func TestDaemonNotificationsFollowThisAppsPolicy(t *testing.T) {
 		t.Fatal("no NotificationRaised")
 	}
 }
+
+func TestClientRefreshesSourcesInTheDaemon(t *testing.T) {
+	t.Parallel()
+	a := claimBeside(t, true)
+	sources := newSourcesService(routedSources{a})
+
+	// The daemon runs in a mock mode with no producer, so its own refusal
+	// proves the call went there and not to this app's reader.
+	_, err := sources.Refresh(t.Context())
+	var appErr *Error
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, KindUnavailable, appErr.Kind)
+	assert.Contains(t, appErr.Msg, "unavailable in this mode")
+
+	summary, err := sources.Run(t.Context())
+	require.NoError(t, err)
+	assert.Zero(t, summary)
+
+	catalog, err := a.InboxAPI().ActionList(t.Context())
+	require.NoError(t, err)
+	assert.True(t, catalog.Valid)
+}

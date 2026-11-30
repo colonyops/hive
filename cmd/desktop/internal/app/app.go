@@ -404,7 +404,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.openWebhook(runCtx, cfg)
 	a.openAPIServer(cfg)
 
-	a.Sources = newSourcesService(a.pipeline)
+	a.Sources = newSourcesService(routedSources{a})
 	a.Settings = newSettingsService(SettingsDeps{Store: cfg.SettingsStore, Producer: a.pipeline.Producer(), Fetchers: a.connectors.GitHub, LookPath: a.execEnv.LookPath})
 	a.TerminalImages = &TerminalImagesService{store: terminalimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "terminal-images"))}
 	profileImages := profileimg.NewStore(filepath.Join(cfg.Paths.StateDir, "assets", "profiles"))
