@@ -9,9 +9,11 @@ import (
 
 	"github.com/colonyops/hive/internal/domain/hc"
 	"github.com/colonyops/hive/internal/domain/session"
+	"github.com/colonyops/hive/internal/hive/chatapi"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	sessionsvc "github.com/colonyops/hive/internal/hive/session"
 	"github.com/colonyops/hive/internal/ops"
+	"github.com/colonyops/hive/internal/ops/chats"
 	"github.com/colonyops/hive/internal/ops/mcpops"
 	"github.com/colonyops/hive/internal/ops/messages"
 	"github.com/colonyops/hive/internal/ops/sessions"
@@ -29,6 +31,10 @@ func (h *Handlers) CallOn(ctx context.Context, op Op, server string, args map[st
 		return op.Call(ctx, args)
 	}
 	caller, _ := args[ops.CallerField].(string)
+	server, err := chatServer(info, server, args)
+	if err != nil {
+		return nil, err
+	}
 	target, err := routeServer(server, caller)
 	if err != nil {
 		return nil, err
@@ -59,14 +65,43 @@ func (h *Handlers) CallOn(ctx context.Context, op Op, server string, args map[st
 	if err != nil {
 		return nil, err
 	}
-	return restoreHidden(out, call), nil
+	return restoreHidden(out, call, target), nil
+}
+
+// chatServer reads a "<server>:<chat id>" in a chat operation's id: the
+// server comes from it, and the id crosses bare. A --server that names
+// another server is invalid.
+func chatServer(info ops.Info, server string, args map[string]any) (string, error) {
+	id, _ := args["id"].(string)
+	if info.Toolset != chats.Toolset || id == "" {
+		return server, nil
+	}
+	ref, qualified := qualifiedCaller(id)
+	if !qualified {
+		return server, nil
+	}
+	if server != "" && server != ref.Server {
+		return "", ops.Errorf(ops.KindInvalid, "the chat %s is on server %s, and the call names server %s", id, ref.Server, server)
+	}
+	args["id"] = ref.ID
+	return ref.Server, nil
 }
 
 // restoreHidden sets the answer fields that do not cross as JSON. Blocked
 // follows from the listed items: a task's open blockers are in blocker_ids,
 // and its open children are in the same list.
-func restoreHidden(out any, call daemonclient.EngineCall) any {
+// A chat answer names the server it came from, so its id pastes into
+// "<server>:<id>".
+func restoreHidden(out any, call daemonclient.EngineCall, server string) any {
 	switch out := out.(type) {
+	case chatapi.Chat:
+		out.Server = server
+		return out
+	case chatapi.Chats:
+		for i := range out.Chats {
+			out.Chats[i].Server = server
+		}
+		return out
 	case tasks.TaskListOut:
 		markBlocked(out.Tasks)
 		return out

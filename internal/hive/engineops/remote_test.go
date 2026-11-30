@@ -9,6 +9,7 @@ import (
 	"github.com/colonyops/hive/internal/domain/hc"
 	"github.com/colonyops/hive/internal/hive/engineops"
 	"github.com/colonyops/hive/internal/ops"
+	"github.com/colonyops/hive/internal/ops/chats"
 	"github.com/colonyops/hive/internal/ops/messages"
 	"github.com/colonyops/hive/internal/ops/tasks"
 )
@@ -118,4 +119,21 @@ func TestCallOnRestoresTheFieldsThatDoNotCrossAsJSON(t *testing.T) {
 	waited := out.(messages.MessageListOut)
 	assert.True(t, waited.TimedOut)
 	assert.Equal(t, "1s", waited.JSONLines()[0].(messages.TimeoutLine).Duration)
+}
+
+func TestCallOnRoutesAQualifiedChatID(t *testing.T) {
+	f := newFleetFixture(t)
+	start := opNamed(t, f.h, chats.ChatStart.Name)
+
+	_, err := f.h.CallOn(t.Context(), start, "down", map[string]any{"id": "box:abc"})
+	assert.Equal(t, ops.KindInvalid, refusalKind(t, err), "the id and --server disagree")
+
+	_, err = f.h.CallOn(t.Context(), start, "", map[string]any{"id": "nowhere:abc"})
+	assert.Equal(t, ops.KindNotFound, refusalKind(t, err), "the id names an unknown server")
+
+	args := map[string]any{"id": "box:abc"}
+	_, err = f.h.CallOn(t.Context(), start, "", args)
+	assert.Equal(t, ops.KindUnavailable, refusalKind(t, err))
+	assert.Contains(t, err.Error(), "does not host the chats", "box answered")
+	assert.Equal(t, "abc", args["id"], "the id crosses bare")
 }
