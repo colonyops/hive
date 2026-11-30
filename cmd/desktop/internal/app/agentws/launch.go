@@ -115,7 +115,9 @@ func render(t *template.Template, data LaunchData) (string, error) {
 // launch. It renders both ways and compares rather than inspecting the parse
 // tree: what matters is whether the two launches differ, and a template
 // mentioning .Resume without changing its output would relaunch the identical
-// line — which for a pinned session id is an error, not a resume.
+// line — which for a pinned session id is an error, not a resume. The
+// exception is an agent in reopensBySessionID, whose identical line pinning
+// the session id is its resume.
 func SupportsResume(command string) bool {
 	t, err := parseCommand(command)
 	if err != nil {
@@ -130,7 +132,10 @@ func SupportsResume(command string) bool {
 	if err != nil {
 		return false
 	}
-	return fresh != resumed
+	if fresh == resumed {
+		return reopensBySessionID[AgentFor(command)] && strings.Contains(fresh, probeID)
+	}
+	return true
 }
 
 // SupportsPrompt reports whether command carries a shell-quoted prompt into

@@ -30,6 +30,10 @@ type MCPWiring struct {
 	// the UI says so — a tool set the user cannot see is not one they agreed
 	// to.
 	Bounded bool
+	// OwnsDir reports whether Hive owns File's whole parent directory and
+	// removes anything else in it. .pi/ also holds the user's own pi
+	// settings and extensions, so only the file is written there.
+	OwnsDir bool
 }
 
 // agentWirings maps an agent label to the MCP config format it reads. An
@@ -45,6 +49,14 @@ var agentWirings = map[string]MCPWiring{
 		File:    ".codex/config.toml",
 		Render:  renderCodexTOML,
 		Bounded: false,
+		OwnsDir: true,
+	},
+	// pi reads claude's format, but only from a trusted project, so its
+	// preset passes --approve. It also loads ~/.pi/agent/mcp.json.
+	"pi": {
+		File:    ".pi/mcp.json",
+		Render:  renderMCPJSON,
+		Bounded: false,
 	},
 }
 
@@ -53,6 +65,14 @@ var agentWirings = map[string]MCPWiring{
 // and reports its own state in the pane.
 var conversationProbes = map[string]func(id string) bool{
 	"claude": claudeConversationExists,
+}
+
+// reopensBySessionID names the agents whose session flag opens the
+// conversation under an id or creates it when none exists. Their command
+// passes the same flag for a fresh launch and a resume, so the line does not
+// change with LaunchData.Resume and still resumes.
+var reopensBySessionID = map[string]bool{
+	"pi": true,
 }
 
 // MCPBounded reports whether agent's MCP config confines it to exactly the

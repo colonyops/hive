@@ -473,3 +473,25 @@ func TestDocsIsSeededEmptyAndUntouched(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "written by the agent\n", string(data))
 }
+
+// .pi/ also holds the user's own pi settings, so the generator writes its MCP
+// config there and leaves the rest of the directory alone.
+func TestGenerateWritesPiMCPConfigAndLeavesTheRestOfDotPi(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	settings := filepath.Join(dir, ".pi", "settings.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(settings), 0o700))
+	require.NoError(t, os.WriteFile(settings, []byte("{}"), 0o600))
+
+	_, err := Generate(GenerateInput{Dir: dir, Workspace: Workspace{}, Servers: map[string]mcpcatalog.Server{
+		"hive": {Command: "hive", Args: []string{"mcp", "serve"}},
+	}})
+	require.NoError(t, err)
+
+	got, err := os.ReadFile(filepath.Join(dir, ".pi", "mcp.json"))
+	require.NoError(t, err)
+	want, err := os.ReadFile(filepath.Join(dir, ".mcp.json"))
+	require.NoError(t, err)
+	assert.Equal(t, string(want), string(got), "pi reads claude's format")
+	assert.FileExists(t, settings)
+}

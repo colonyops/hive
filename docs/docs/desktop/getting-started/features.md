@@ -129,7 +129,7 @@ The Chats area gives ongoing agent work a durable home outside a repository sess
 
     ---
 
-    Start from Claude Code or Codex presets, or provide a custom command for another CLI, wrapper, model, or permission setup.
+    Start from Claude Code, Codex, or Pi presets, or provide a custom command for another CLI, wrapper, model, or permission setup.
 
 -   :lucide-wrench:{ .lg .middle } __Skills and MCP servers__
 
