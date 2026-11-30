@@ -11,7 +11,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/report"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 )
 
 // ReportService exposes both halves of a bug report as separate actions, and

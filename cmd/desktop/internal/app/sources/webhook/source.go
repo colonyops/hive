@@ -10,8 +10,8 @@ package webhook
 import (
 	"fmt"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/canonical"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/connector"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/canonical"
 )
 
 // NewFactory builds the instance half of the declaration. A webhook instance

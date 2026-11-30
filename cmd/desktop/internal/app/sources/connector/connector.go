@@ -12,7 +12,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // Config is everything a connector needs from a node's `type:`-specific

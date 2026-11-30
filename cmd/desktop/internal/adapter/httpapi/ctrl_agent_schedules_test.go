@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/stores"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
 
 // seededWorkspace is the workspace openAgentWorkspaces creates the first time

@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/jobs"
+	"github.com/colonyops/hive/internal/hive/pipeline/jobs"
 )
 
 // JobService exposes live action-run jobs. The titlebar reads active and

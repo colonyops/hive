@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/gitea/giteaclient"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/itemtext"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/itemtext"
 )
 
 // branchPrefix identifies Gitea in a suggested branch name. Forgejo items use

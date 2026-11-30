@@ -7,7 +7,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/events"
 )
 
 // swapEmitNotificationToast replaces the package-level emitter with a spy

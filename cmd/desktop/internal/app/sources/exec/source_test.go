@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // hostEnvironment is the resolver's stand-in: tests exercise decoding and

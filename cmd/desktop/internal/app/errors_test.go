@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/queries"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/stores"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
 
 func TestKindOf_WalksAWrappedChain(t *testing.T) {

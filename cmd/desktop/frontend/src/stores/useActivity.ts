@@ -6,7 +6,7 @@ import {
 import type {
   Event as ActivityEvent,
   RecordInput,
-} from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/activity/models'
+} from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/activity/models'
 import { useWailsEvent } from '../composables/useWailsEvent'
 import { defineStore } from './defineStore'
 import { useResource } from './useResource'

@@ -9,7 +9,7 @@ import (
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 )
 
 // NotifyInput is the frontend-facing request for a native notification.

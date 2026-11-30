@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // filterableItem is the GitHub item shape a github-filter node inspects, read

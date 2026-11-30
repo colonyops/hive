@@ -19,7 +19,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/slug"
+	"github.com/colonyops/hive/internal/hive/pipeline/slug"
 )
 
 const (

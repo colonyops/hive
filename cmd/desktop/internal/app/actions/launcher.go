@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/icons"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/slug"
+	"github.com/colonyops/hive/internal/hive/pipeline/icons"
+	"github.com/colonyops/hive/internal/hive/pipeline/slug"
 )
 
 // Launcher is a named command that opens in the pop-up terminal (ADR ephemeral-popup-terminals),
@@ -35,7 +35,7 @@ type Launcher struct {
 	// while you are in one (ADR quick-terminal-launchers-are-session-scoped).
 	Cwd string `json:"cwd,omitempty" yaml:"cwd,omitempty"`
 	// Icon is the glyph the command palette shows, from the launcher set in
-	// cmd/desktop/internal/app/icons. Empty means the terminal glyph.
+	// internal/hive/pipeline/icons. Empty means the terminal glyph.
 	Icon string `json:"icon,omitempty" yaml:"icon,omitempty"`
 }
 

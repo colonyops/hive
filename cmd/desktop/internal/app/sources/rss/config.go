@@ -5,9 +5,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/icons"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sourcemark"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/connector"
+	"github.com/colonyops/hive/internal/hive/pipeline/icons"
+	"github.com/colonyops/hive/internal/hive/pipeline/sourcemark"
 	"github.com/colonyops/hive/pkg/duration"
 )
 
@@ -36,7 +36,7 @@ type Config struct {
 	// shared feed icon set. Purely cosmetic; empty means the default.
 	Icon string `json:"icon,omitempty" yaml:"icon,omitempty" jsonschema:"title=Item icon,description=The glyph feed rows render for this node's items. Empty uses the default feed glyph."`
 	// Image, when set, is the content hash of an uploaded image shown as this
-	// node's feed mark instead of Icon (see cmd/desktop/internal/app/sourcemark). Empty or
+	// node's feed mark instead of Icon (see internal/hive/pipeline/sourcemark). Empty or
 	// a missing file falls back to Icon.
 	Image string `json:"image,omitempty" yaml:"image,omitempty" jsonschema:"title=Image,description=Content hash of an uploaded image shown as this source's feed mark instead of the icon. Set through the node editor's image picker; empty falls back to the icon."`
 }

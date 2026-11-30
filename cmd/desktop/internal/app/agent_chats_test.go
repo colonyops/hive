@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/stores"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 )
 
 func TestCreateChatStartsDetachedWithTheUnframedPromptAndPins(t *testing.T) {

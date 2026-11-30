@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/slug"
+	"github.com/colonyops/hive/internal/hive/pipeline/slug"
 )
 
 // Seed is the graph a newly created flow starts with, plus the canvas

@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
 	"github.com/colonyops/hive/cmd/desktop/internal/devproxy"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/platform/credentials"
 	"github.com/rs/zerolog"
 )

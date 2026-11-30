@@ -1,7 +1,7 @@
 package grafana
 
 import (
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/bindingstore"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/bindingstore"
 )
 
 // StackStore persists each connected stack's non-secret base URL, keyed by

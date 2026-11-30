@@ -13,7 +13,7 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as jobs$0 from "../../app/jobs/models.js";
+import * as jobs$0 from "../../../../../internal/hive/pipeline/jobs/models.js";
 
 /**
  * Cancel stops a running action command. Its job update arrives through jobs:updated.

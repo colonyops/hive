@@ -7,7 +7,7 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/configmigrate"
+	"github.com/colonyops/hive/internal/hive/pipeline/configmigrate"
 )
 
 // MigrateRoot migrates mcps.yaml and every workspace's agent-workspace.yaml

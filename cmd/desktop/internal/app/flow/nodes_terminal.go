@@ -6,8 +6,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/icons"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/slug"
+	"github.com/colonyops/hive/internal/hive/pipeline/icons"
+	"github.com/colonyops/hive/internal/hive/pipeline/slug"
 )
 
 // feedDescriptionMaxLen caps a feed's hover description. It is generous enough

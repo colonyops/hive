@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Event as ActivityEvent } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/activity/models'
+import type { Event as ActivityEvent } from '../../../bindings/github.com/colonyops/hive/internal/hive/pipeline/activity/models'
 import {
   activityLinks,
   eventStyleKey,

@@ -156,7 +156,7 @@ export interface Launcher {
 
     /**
      * Icon is the glyph the command palette shows, from the launcher set in
-     * cmd/desktop/internal/app/icons. Empty means the terminal glyph.
+     * internal/hive/pipeline/icons. Empty means the terminal glyph.
      */
     "icon"?: string;
 }

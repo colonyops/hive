@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/sources"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // DryRunDocumentID is the flow id an inline document runs under when it names

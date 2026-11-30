@@ -8,9 +8,9 @@ import (
 
 	"github.com/colonyops/hive/pkg/osopen"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/queries"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
 	"github.com/colonyops/hive/internal/config"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 )
 
 // HiveConfigLocation is the Hive config path this process loaded and whether

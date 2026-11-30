@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/github/ghclient"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/sourcehttp"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/sourcehttp"
 	"github.com/colonyops/hive/internal/platform/credentials"
 )
 

@@ -27,12 +27,12 @@ sql:
               type: "ItemType"
   - engine: "sqlite"
     queries:
-      - "cmd/desktop/internal/app/data/queries/queries"
-    schema: "cmd/desktop/internal/app/data/queries/migrations/*.up.sql"
+      - "internal/hive/pipeline/store/queries/queries"
+    schema: "internal/hive/pipeline/store/queries/migrations/*.up.sql"
     gen:
       go:
         package: "queries"
-        out: "cmd/desktop/internal/app/data/queries"
+        out: "internal/hive/pipeline/store/queries"
         emit_json_tags: true
         emit_prepared_queries: false
         emit_interface: false

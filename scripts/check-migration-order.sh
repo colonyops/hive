@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 1 ]]; then
-  echo "usage: $0 <migration-dir>" >&2
+# released-dir names where the migrations were in the base release, for a
+# directory that moved since then. It applies only while the base release has
+# nothing at migration-dir.
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "usage: $0 <migration-dir> [<released-dir>]" >&2
   exit 2
 fi
 migration_dir=${1%/}
+released_dir=${2:-}
+released_dir=${released_dir%/}
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
@@ -42,6 +47,10 @@ fi
 
 base=$(git ls-tree -r --name-only "$base_ref" -- "$migration_dir" | grep '\.up\.sql$' | LC_ALL=C sort || true)
 base_dir=$migration_dir
+if [[ -z $base && -n $released_dir ]]; then
+  base=$(git ls-tree -r --name-only "$base_ref" -- "$released_dir" | grep '\.up\.sql$' | LC_ALL=C sort || true)
+  base_dir=$released_dir
+fi
 
 if [[ -z $base ]]; then
   echo "migration order valid against $base_ref; it has no migrations there"

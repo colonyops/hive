@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/activity"
+	"github.com/colonyops/hive/internal/hive/pipeline/activity"
 )
 
 // ActivityService exposes the desktop's activity log to the frontend: the

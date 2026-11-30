@@ -12,7 +12,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/gitea/giteaclient"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/sourcehttp"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/sourcehttp"
 	"github.com/colonyops/hive/internal/platform/credentials"
 )
 

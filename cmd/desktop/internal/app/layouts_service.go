@@ -6,7 +6,7 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/pkg/logutils"
 )
 

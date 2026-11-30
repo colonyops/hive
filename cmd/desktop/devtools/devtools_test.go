@@ -14,8 +14,8 @@ import (
 
 	"github.com/colonyops/hive/internal/config"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
 	"github.com/colonyops/hive/cmd/desktop/internal/devproxy"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/platform/credentials"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
@@ -391,7 +391,7 @@ func TestLockRejectsDifferentOwner(t *testing.T) {
 	assert.ErrorContains(t, lock.acquire(), "belongs to")
 }
 
-// devproxy duplicates the env name rather than importing cmd/desktop/internal/app/settings,
+// devproxy duplicates the env name rather than importing internal/hive/pipeline/settings,
 // which keeps cmd/desktop/devserver free of any dependency on app packages. devtools
 // imports both, so it is the one place the two spellings can be compared.
 func TestDevproxyEnvNameMatchesSettings(t *testing.T) {

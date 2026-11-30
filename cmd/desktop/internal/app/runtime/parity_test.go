@@ -8,10 +8,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/data/models"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime/js"
+	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // The parity fixtures in testdata/parity are the engine's own regression

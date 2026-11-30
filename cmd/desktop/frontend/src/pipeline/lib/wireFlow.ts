@@ -17,7 +17,7 @@ import type {
   NodePosition,
 } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/flow/models'
 import type { FlowSummary } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
-import type { NodeRunRecord } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/data/stores/models'
+import type { NodeRunRecord } from '../../../bindings/github.com/colonyops/hive/internal/hive/pipeline/store/stores/models'
 import type { Flow, FlowNode, Wire } from '../types'
 
 export type { FlowSummary, NodeRunRecord, NodePosition }

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/events"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	wailsnotify "github.com/wailsapp/wails/v3/pkg/services/notifications"

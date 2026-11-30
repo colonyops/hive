@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, readonly } from 'vue'
 import { ListActive } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/jobservice'
-import type { Job } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/jobs/models'
+import type { Job } from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/jobs/models'
 import { useWailsEvent } from '../composables/useWailsEvent'
 import { defineStore } from './defineStore'
 import { useResource } from './useResource'

@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 )
 
 // ShortCommit trims a git revision to its conventional 7-character short form,
