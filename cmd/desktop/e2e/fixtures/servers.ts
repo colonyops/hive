@@ -4,7 +4,7 @@
 // runs on one worker at a time, so those need no copy per worker.
 export const GROUP_PORT_STEP = 100
 
-export type ServerName = 'feed' | 'onboarding' | 'pipeline' | 'action-smoke' | 'action-seed' | 'remote'
+export type ServerName = 'feed' | 'onboarding' | 'pipeline' | 'action-smoke' | 'action-seed' | 'remote' | 'daemon'
 
 type BrowserName = 'chromium' | 'webkit'
 
@@ -16,6 +16,8 @@ const ports: Record<ServerName, Partial<Record<BrowserName, number>>> = {
   'action-seed': { chromium: 8937 },
   // Started only in the remote lane (scripts/run-remote.sh).
   remote: { chromium: 8938 },
+  // experimental.daemon on: the app runs as the hive daemon's pipeline client.
+  daemon: { chromium: 8939 },
 }
 
 /** Throws when the harness starts no such server for that browser. */
