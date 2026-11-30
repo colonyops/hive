@@ -73,7 +73,8 @@ type AgentWorkspacesDeps struct {
 	EditorCommand EditorCommandReader
 	// MCPBase nil means NopMCPBaseReader.
 	MCPBase MCPBaseReader
-	// HiveCLI nil means the hive MCP entries stay on HTTP.
+	// HiveCLI nil means the hive MCP entries stay on HTTP, and a scheduled
+	// chat is not told to end itself with `hive chat end`.
 	HiveCLI     HiveCLI
 	HiveDataDir func() string
 	// EndDelay nil means the shipped delay.
@@ -103,7 +104,8 @@ func newAgentWorkspacesService(d AgentWorkspacesDeps) *AgentWorkspacesService {
 		ProfileCommands: d.ProfileCommands,
 		RootProblem:     d.RootProblem,
 		LookPath:        lookPath,
-		EndURL:          host.endURL,
+		HiveBin:         host.hiveBin,
+		HiveDataDir:     d.HiveDataDir,
 		EndDelay:        d.EndDelay,
 		EarlyExitWindow: d.EarlyExitWindow,
 		Events:          d.Events,
@@ -148,8 +150,8 @@ func fromChats(err error) error {
 func fromChats1[T any](v T, err error) (T, error) { return v, fromChats(err) }
 
 // chatHost is what the chat backend needs from this run: the loopback base
-// the app-hosted MCP entries and the end URL hang off, and the hive CLI that
-// serves the entries over stdio when it can.
+// the app-hosted MCP entries hang off, and the hive CLI that serves the
+// entries over stdio when it can and that a chat ends itself with.
 type chatHost struct {
 	mcpBase     MCPBaseReader
 	hiveCLI     HiveCLI
@@ -187,16 +189,17 @@ func (h chatHost) Resolve(ctx context.Context, entries []agentws.CatalogueEntry)
 	return entries
 }
 
-// AgentSessionEndPath lives here so the URL a launch writes into the agent's
-// environment and the route httpapi serves cannot drift apart.
-const AgentSessionEndPath = "/api/sessions/end"
-
-func (h chatHost) endURL(ctx context.Context) string {
-	base := h.mcpBase.MCPBaseURL(ctx)
-	if base == "" {
+// hiveBin is the hive a chat runs `hive chat end` with. That command reaches
+// this app on its loopback server, so with the server off there is none.
+func (h chatHost) hiveBin(ctx context.Context) string {
+	if h.hiveCLI == nil || h.mcpBase.MCPBaseURL(ctx) == "" {
 		return ""
 	}
-	return strings.TrimSuffix(base, "/") + AgentSessionEndPath
+	path, ok := h.hiveCLI.Usable(ctx)
+	if !ok {
+		return ""
+	}
+	return path
 }
 
 // stdioServe is non-nil when the hive entries can run as `hive mcp serve`.
@@ -319,10 +322,6 @@ func (s *AgentWorkspacesService) StartSession(ctx context.Context, req StartSess
 
 func (s *AgentWorkspacesService) StartFirstRunChat(ctx context.Context) (chats.SessionView, error) {
 	return fromChats1(s.chats.StartFirstRunChat(ctx, DefaultProfileName))
-}
-
-func (s *AgentWorkspacesService) EndOwnSession(ctx context.Context, token string) (chats.SessionEnding, error) {
-	return fromChats1(s.chats.EndOwnSession(ctx, token))
 }
 
 func (s *AgentWorkspacesService) SessionLive(ctx context.Context, id string) (bool, error) {

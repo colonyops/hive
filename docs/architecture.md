@@ -150,7 +150,7 @@ Domain-Driven Design, (Go) an idiom specific to the language.
 | **Store** (Repository, PoEAA) | `pipeline/store/stores`, one type per persisted **aggregate root** | One aggregate's persistence behind hand-written domain types; it publishes nothing and knows nothing about `app.Error`. The placement rules and the transaction contract are in [Stores and services](#stores-and-services). |
 | **Adapter** (GoF) | `wailsui`, `httpapi`, `mcpsrv` | A bound method builds a request and calls a service. More than ~5 lines of logic means it belongs in `app`. Transport vocabulary — status codes, exit codes, wire encodings — stops here. |
 | **Error chain** (httpkit `errchain`) | every HTTP surface: `httpapi`, devserver control | Handlers are `func(w, r) error` behind one `internal/web/mid.Errors` middleware that maps error types to responses exactly once — no handler writes a status inline. Input enters only through `internal/web/extractors` (`Body` decode + the struct's criterio `Validate`). Per-resource `ctrl_*.go` files, routes registered in one place. See ADR http-handler-conventions. |
-| **Operation catalog** | `internal/ops`, `mcpsrv`, `cmd/hive/internal/opscli` | An operation is one `ops.Spec[In]` in `internal/ops/<toolset>`: a noun-first name, owner, effect, toolset, typed input, typed constraints and guidance. `mcpsrv` mounts each spec with `mcpops.Mount` and a thin handler into `App`, which may supply the output type; `opscli` builds a CLI command from the same spec: below a namespace, each word of the resource a nested group, then the verb (`diff_review.put` is `hive dt diff review put`; ADR generated-cli-commands-nest-each-word-of-an-operation-s-resource-as-a-group-below-a-namespace). Input schemas are *inferred from the spec's input type*, never hand-written, so a tool cannot advertise a field its handler does not accept. Tests fail when a spec is missing from `catalog.All()`, when a server does not serve exactly its catalog tools, and when an op has no command (ADR every-operation-is-declared-once-as-a-spec-in-internal-ops-and-each-surface-is-built-from-it). An *engine* operation (`Owner: ops.OwnerEngine`) has its handler in `internal/hive/engineops` instead: the desktop mounts that table, and the CLI runs it in-process with no desktop, or on a server's daemon, which serves the same table over MCP at `/mcp` beside its Connect services (ADR the-daemon-serves-engine-operations-over-mcp-on-its-socket-and-hello-carries-the-catalog-version), below the `hc`, `msg`, `todo`, `drive` or `session` group a table in `cmd/hive` maps its resource to (`task_comment.create` is `hive hc comment create`; ADR engine-operations-run-from-one-handler-table-that-the-desktop-mounts-and-the-hive-cli-calls-in-process). A store type whose `jsonschema` tags were written for the OpenAPI reflector cannot be a tool's input or output type: the SDK's inferrer rejects a `WORD=`-prefixed tag, and `json.RawMessage` infers as an array. Declare an adapter-local type and convert at the seam. Three contracts hold across the whole surface, because an agent has no UI to disambiguate from: an id that resolves to nothing is `not_found` and never an empty collection; a mutation's answer is never a constant, so a caller can tell it happened; and a field whose size the *source* decides — an item payload, an event detail, a dry run's messages — is behind a `detail` argument that defaults to omitting it, with the level echoed on the answer. See ADR mcp-replaces-the-agent-facing-http-api. |
+| **Operation catalog** | `internal/ops`, `mcpsrv`, `cmd/hive/internal/opscli` | An operation is one `ops.Spec[In]` in `internal/ops/<toolset>`: a noun-first name, owner, effect, toolset, typed input, typed constraints and guidance. `mcpsrv` mounts each spec with `mcpops.Mount` and a thin handler into `App`, which may supply the output type; `opscli` builds a CLI command from the same spec: below a namespace, each word of the resource a nested group, then the verb (`diff_review.put` is `hive dt diff review put`; ADR generated-cli-commands-nest-each-word-of-an-operation-s-resource-as-a-group-below-a-namespace). Input schemas are *inferred from the spec's input type*, never hand-written, so a tool cannot advertise a field its handler does not accept. Tests fail when a spec is missing from `catalog.All()`, when a server does not serve exactly its catalog tools, and when an op has no command (ADR every-operation-is-declared-once-as-a-spec-in-internal-ops-and-each-surface-is-built-from-it). An *engine* operation (`Owner: ops.OwnerEngine`) has its handler in `internal/hive/engineops` instead: the desktop mounts that table, and the CLI runs it in-process with no desktop, or on a server's daemon, which serves the same table over MCP at `/mcp` beside its Connect services (ADR the-daemon-serves-engine-operations-over-mcp-on-its-socket-and-hello-carries-the-catalog-version), below the `hc`, `msg`, `todo`, `drive`, `session`, `inbox` or `chat` group a table in `cmd/hive` maps its resource to (`task_comment.create` is `hive hc comment create`, `schedule.put` is `hive chat schedule put`; ADR engine-operations-run-from-one-handler-table-that-the-desktop-mounts-and-the-hive-cli-calls-in-process). The inbox, action-read, agent workspace, schedule and chat operations are engine operations that run on a *host* rather than on `hive.Engine`: their handlers call `inboxapi.API` and `chatapi.API` through `engineops.Hosts`. The process that owns the pipeline and runs the chats passes its own (the desktop: `App.InboxAPI`, `App.ChatsAPI`); the CLI and `hive mcp serve` pass `NewDesktopForward`, which calls the same tool on the running desktop. A process with no host answers `unavailable`. A store type whose `jsonschema` tags were written for the OpenAPI reflector cannot be a tool's input or output type: the SDK's inferrer rejects a `WORD=`-prefixed tag, and `json.RawMessage` infers as an array. Declare an adapter-local type and convert at the seam. Three contracts hold across the whole surface, because an agent has no UI to disambiguate from: an id that resolves to nothing is `not_found` and never an empty collection; a mutation's answer is never a constant, so a caller can tell it happened; and a field whose size the *source* decides — an item payload, an event detail, a dry run's messages — is behind a `detail` argument that defaults to omitting it, with the level echoed on the answer. See ADR mcp-replaces-the-agent-facing-http-api. |
 | **Data-plane mount** | streaming surfaces on the loopback server: the terminal WebSocket | A surface that streams bytes is a raw `http.Handler` mounted at its own prefix via `App.MountAPI` — never a row in the errchain operations table, which cannot frame a hijacked socket. Its request/response half stays REST on `httpapi`; only what needs latency or backpressure rides the socket. It authenticates itself if it must, because the errchain surface around it is deliberately unauthenticated. See ADR terminal-transport. |
 | **Shared Kernel** (DDD) | `internal/`, the hive engine | One model both programs run on. `app` calls `hive.Engine` and its services directly, and domain types (`session.Session`, `hc.Item`) may appear in any `app` signature. Where a transport needs another shape, the adapter converts (`wailsui`, `mcpsrv`), never `app`. A change here changes both programs, and CI builds and tests both. See [Layers and the dependency rule](#layers-and-the-dependency-rule) and ADR both-programs-run-on-one-layered-hive-engine. |
 
@@ -192,7 +192,7 @@ column is the section that specifies it.
 | A new **script language** | Strategy behind the `ScriptRuntime` port, Registry | [Script nodes](#script-nodes) |
 | A new **bound method / RPC** | Facade, Adapter, Typed errors | [Placement rules](#placement-rules), rules 1–4 |
 | A new **HTTP, MCP or CLI surface** | Adapter, Ports & Adapters (driving side — no interface) | [The Go amendment](#the-go-amendment-to-hexagonal) |
-| A new **agent capability** | Operation catalog — one spec in `internal/ops/<toolset>` and one `mcpops.Mount` line with a thin `App` call; the `hive dt` command follows. An engine capability is one spec and one `bind` line in `engineops.Handlers.Ops()`; the `hive <resource> <verb>` command and the desktop tool follow | ADR every-operation-is-declared-once-as-a-spec-in-internal-ops-and-each-surface-is-built-from-it, ADR engine-operations-run-from-one-handler-table-that-the-desktop-mounts-and-the-hive-cli-calls-in-process |
+| A new **agent capability** | Operation catalog — one spec in `internal/ops/<toolset>` and one `mcpops.Mount` line with a thin `App` call; the `hive dt` command follows. An engine capability is one spec and one `bind` line in `engineops.Handlers.Ops()` (a `hosted` line and an `inboxapi` or `chatapi` method for an inbox or chat one); the `hive <resource> <verb>` command and the desktop tool follow | ADR every-operation-is-declared-once-as-a-spec-in-internal-ops-and-each-surface-is-built-from-it, ADR engine-operations-run-from-one-handler-table-that-the-desktop-mounts-and-the-hive-cli-calls-in-process |
 | A new **HTTP endpoint** | Error chain — `errchain` handler, `internal/web/extractors` input, `ctrl_*.go` + routes in one place. Only for the frontend's own transport: an agent capability is a tool | ADR http-handler-conventions, ADR mcp-replaces-the-agent-facing-http-api |
 | A new **streaming endpoint** (WebSocket/SSE) | Data-plane mount — raw handler at its own prefix, REST control plane beside it | [Terminal sessions](#terminal-sessions), ADR terminal-transport |
 | A new **event** | Observer — payload in core, degraded to a wake-up in `wailsui` | [Events](#events) |
@@ -417,27 +417,6 @@ cmd/desktop/internal/
     loopback/                     # the loopback API server: httpapi, mcpsrv, terminal
                                   #   streams, pprof, metrics on http.api_port
     applets/                      # applet.yaml, catalog, built-ins, the window.hive script
-    prompts/                      # Go-owned LLM prompt templates + registry (ADR go-owned-llm-prompts)
-      templates/                 #   .tmpl files the registry renders
-    mcpcatalog/                   # the shipped MCP server catalogue: Descriptor +
-                                  #   registry, following the connector precedent
-                                  #   (ADR source-connector-registry) with no config factory — a shipped
-                                  #   entry carries none in M1
-      docs/                       #   per-MCP-type markdown — read by the catalogue
-                                  #   AND by an LLM (ADR go-owned-llm-prompts)
-    agentws/                      # the agent-workspace root: mcps.yaml, .shared/,
-                                  #   one directory per workspace; Workspace/Library
-                                  #   parse+validate, the generator, the command
-                                  #   template and MCP wiring, the
-                                  #   watched-file predicate (ADR a-workspace-declares-its-own-authority, ADR workspace-directories-are-generated-and-disposable)
-    schedule/                     # cron parsing, prompt rendering, and the
-                                  #   catch-up decision behind the run loop; a
-                                  #   leaf, so it is testable with no tmux or DB
-                                  #   (ADR scheduled-chats-are-declared-in-the-workspace-manifest-and-their-run-state-lives-in-sqlite)
-    skills/                       # the Agent Skills format: the SKILL.md
-                                  #   frontmatter template and the naming rules
-                                  #   a target agent enforces. Writing one is the
-                                  #   workspace generator's (ADR skills-are-declared-by-a-workspace)
     hiveconf/                     # reads the external Hive config back as
                                   #   written, not merged; writes go through
                                   #   internal/config
@@ -612,6 +591,10 @@ internal/                         # the hive engine both programs run on (see
       schedule/                   #     cron specs and the scheduler loop
       mcpcatalog/                 #     the shipped MCP servers and their docs
       skills/  prompts/           #     SKILL.md rendering; the Go-owned LLM prompts
+                                  #     (ADR go-owned-llm-prompts)
+    inboxapi/  chatapi/           #   the seams the inbox and chat operations call:
+                                  #   the API, its answers, the desktop forward;
+                                  #   chatapi.NewLocal over chats.Service
     messaging/  drive/            #   drive: the document tree under the context root
     todo/  gitstatus/  doctor/
   releasenotes/                   # release tooling, outside the layers: the
@@ -2964,15 +2947,17 @@ client falls back to the id so the editor never writes the id back as a name.
 `schedule_run`, because run history is pruned independently of the chat.
 
 A scheduled chat ends itself: every launch mints a token, stores it on the
-session row, and hands the process `HIVE_AGENT_SESSION_TOKEN` and
-`HIVE_AGENT_SESSION_END_URL`. `POST /api/sessions/end` with that bearer
-deletes that chat and no other after the `agent_workspaces.session_end_delay`
-grace, answering 202 with when. It is a base route, not a `/api/terminal/`
-one, because a chat must not hold the frontend's token, and not an MCP tool,
-because a workspace need not declare the app's server for its schedules to
-work. `prompts.ScheduledRun` frames the prompt with what started it and the
-exact `curl` to run when done
-(ADR a-scheduled-chat-ends-itself-through-a-capability-token-its-launch-handed-it).
+session row, and hands the process `HIVE_AGENT_SESSION_TOKEN`. `hive chat end`
+runs the `chat.end` operation with that token, which deletes that chat and no
+other after the `agent_workspaces.session_end_delay` grace and answers with
+when. It needs no MCP server in the workspace, and the launch puts the
+directory of the host's hive first in the chat's `PATH`, inside the command
+line so that the login shell's profile cannot reorder it (POSIX login shells
+only), and sets `HIVE_DATA_DIR` to the host's data dir. `prompts.ScheduledRun`
+frames the prompt with what started it and tells the agent to run
+`hive chat end` when done; a host with no usable hive leaves that out
+(ADR a-scheduled-chat-ends-itself-through-a-capability-token-its-launch-handed-it,
+ADR a-scheduled-chat-ends-itself-with-hive-chat-end).
 
 ### Shared frontend package
 

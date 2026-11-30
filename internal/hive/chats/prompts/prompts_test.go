@@ -71,7 +71,7 @@ func TestScheduledRunFramesThePrompt(t *testing.T) {
 	assert.Contains(t, text, `scheduled task "Weekly summary" in the "Product" workspace`)
 	assert.Contains(t, text, "Summarize the week since 2026-08-28.\n- include open PRs")
 	assert.Contains(t, text, "you MUST end this session")
-	assert.Contains(t, text, `curl -fsS -X POST "$HIVE_AGENT_SESSION_END_URL" -H "Authorization: Bearer $HIVE_AGENT_SESSION_TOKEN"`)
+	assert.Contains(t, text, "    hive chat end\n")
 	assert.NotContains(t, text, "<no value>")
 
 	quiet, err := ScheduledRun(ScheduledRunData{ScheduleName: "w", WorkspaceName: "p", Prompt: "go"})

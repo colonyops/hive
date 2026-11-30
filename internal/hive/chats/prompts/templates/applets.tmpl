@@ -117,7 +117,7 @@ the agent to end the session.
 
 - A prompt needs a workspace whose `command` passes `.Prompt`. Otherwise the call rejects and nothing starts.
 - The chat runs the workspace's command with its permission settings. Start a chat only when the user asked for it, in a workspace they named or picked.
-- Do not call Hive's `/api/terminal/` routes. They are the app window's own, and no local tool gets their token. The bridge calls above, `hive dt chat create` and the `hive-chats` MCP tools are the ways in.
+- Do not call Hive's `/api/terminal/` routes. They are the app window's own, and no local tool gets their token. The bridge calls above, `hive chat create` and the `hive-chats` MCP tools are the ways in.
 
 ## In a session
 

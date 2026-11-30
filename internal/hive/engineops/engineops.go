@@ -39,6 +39,7 @@ type Handlers struct {
 	engine   *hive.Engine
 	log      zerolog.Logger
 	fleet    func() *servers.Fleet
+	hosts    Hosts
 	progress io.Writer
 }
 
@@ -91,7 +92,7 @@ type Op struct {
 
 // Ops lists every engine operation of the catalog with its handler.
 func (h *Handlers) Ops() []Op {
-	return []Op{
+	return append([]Op{
 		bind(h, tasks.TaskCreate, h.TaskCreate), bind(h, tasks.TaskList, h.TaskList), bind(h, tasks.TaskGet, h.TaskGet),
 		bind(h, tasks.TaskUpdate, h.TaskUpdate), bind(h, tasks.TaskNext, h.TaskNext),
 		bind(h, tasks.TaskCommentCreate, h.TaskCommentCreate), bind(h, tasks.TaskContextGet, h.TaskContextGet),
@@ -106,7 +107,7 @@ func (h *Handlers) Ops() []Op {
 		bind(h, sessions.SessionUpdate, h.SessionUpdate), bind(h, sessions.SessionTagsUpdate, h.SessionTagsUpdate),
 		bind(h, sessions.SessionDelete, h.SessionDelete), bind(h, sessions.SessionRecycle, h.SessionRecycle),
 		bind(h, sessions.SessionCreate, h.SessionCreate), bind(h, sessions.SessionStart, h.SessionStart),
-	}
+	}, h.hostedOps()...)
 }
 
 func bind[In, Out any](handlers *Handlers, s ops.Spec[In], h func(context.Context, In) (Out, error)) Op {
@@ -116,6 +117,10 @@ func bind[In, Out any](handlers *Handlers, s ops.Spec[In], h func(context.Contex
 			return zero, ops.Errorf(ops.KindUnavailable, "the hive engine is not running")
 		}
 	}
+	return newOp(s, h)
+}
+
+func newOp[In, Out any](s ops.Spec[In], h func(context.Context, In) (Out, error)) Op {
 	return Op{
 		Spec: s,
 		Call: func(ctx context.Context, args map[string]any) (any, error) {
@@ -129,8 +134,14 @@ func bind[In, Out any](handlers *Handlers, s ops.Spec[In], h func(context.Contex
 			}
 			return h(ctx, in)
 		},
-		Mount:  func(srv *mcp.Server, mapErr func(error) error) { mcpops.Mount(srv, s, h, mapErr) },
-		Decode: decodeResult[Out],
+		Mount: func(srv *mcp.Server, mapErr func(error) error) { mcpops.Mount(srv, s, h, mapErr) },
+		Decode: func(res *mcp.CallToolResult) (any, error) {
+			out, err := mcpops.Decode[Out](res)
+			if err != nil {
+				return nil, err
+			}
+			return out, nil
+		},
 	}
 }
 

@@ -1,7 +1,6 @@
 package mcpsrv
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -9,14 +8,10 @@ import (
 	"net/http"
 	"strings"
 
-	chatsvc "github.com/colonyops/hive/internal/hive/chats"
-
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rs/zerolog"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/internal/ops/chats"
-	"github.com/colonyops/hive/internal/ops/mcpops"
 	"github.com/colonyops/hive/pkg/logutils"
 )
 
@@ -65,13 +60,10 @@ func (ctrl *ChatsController) Server() *mcp.Server {
 		Name:    chatsServerName,
 		Title:   "Hive Chats",
 		Version: version,
-		Description: "Start agent workspace chats with an opening prompt, list them, and pin or unpin them in the Code sidebar. " +
+		Description: "Start agent workspace chats with an opening prompt, list, stop, restart, delete and end them, and pin or unpin them in the Code sidebar. " +
 			"Starting a chat runs the workspace's command with its permission settings.",
 	}, nil)
-	mcpops.Mount(srv, chats.ChatList, ctrl.ListChats, ctrl.toolError)
-	mcpops.Mount(srv, chats.ChatCreate, ctrl.CreateChat, ctrl.toolError)
-	mcpops.Mount(srv, chats.ChatPinPut, ctrl.PinChat, ctrl.toolError)
-	mcpops.Mount(srv, chats.ChatPinDelete, ctrl.UnpinChat, ctrl.toolError)
+	mountEngine(srv, ctrl.core, ctrl.log, ChatsPathPrefix, ctrl.toolError)
 	return srv
 }
 
@@ -99,63 +91,3 @@ func guard(serverName, token string, inner http.Handler) http.Handler {
 }
 
 func (ctrl *ChatsController) toolError(err error) error { return toolError(ctrl.log, err) }
-
-type chatView struct {
-	ID        string `json:"id"`
-	Workspace string `json:"workspace"`
-	Name      string `json:"name"`
-	Agent     string `json:"agent"`
-	Slug      string `json:"slug"             jsonschema:"The chat's tmux session name."`
-	Running   bool   `json:"running"          jsonschema:"Whether a terminal runs the chat now."`
-	PinnedAt  int64  `json:"pinnedAt"         jsonschema:"Unix milliseconds when the chat was pinned to the Code sidebar; 0 when it is not pinned."`
-	Notice    string `json:"notice,omitempty"`
-}
-
-func toChatView(v chatsvc.SessionView) chatView {
-	return chatView{
-		ID: v.ID, Workspace: v.Workspace, Name: v.Name, Agent: v.Agent, Slug: v.Slug,
-		Running: v.TerminalID != "", PinnedAt: v.PinnedAt, Notice: v.Notice,
-	}
-}
-
-type chatListOutput struct {
-	Chats []chatView `json:"chats"`
-}
-
-func (ctrl *ChatsController) ListChats(ctx context.Context, in chats.ChatListIn) (chatListOutput, error) {
-	views, err := ctrl.core.AgentWorkspaces.ListChats(ctx, in.Workspace)
-	if err != nil {
-		return chatListOutput{}, err
-	}
-	out := chatListOutput{Chats: make([]chatView, 0, len(views))}
-	for _, v := range views {
-		out.Chats = append(out.Chats, toChatView(v))
-	}
-	return out, nil
-}
-
-func (ctrl *ChatsController) CreateChat(ctx context.Context, in chats.ChatCreateIn) (chatView, error) {
-	view, err := ctrl.core.AgentWorkspaces.CreateChat(ctx, chatsvc.CreateChat{
-		Workspace: in.Workspace, Name: in.Name, Prompt: in.Prompt, PinToCode: in.PinToCode,
-	})
-	if err != nil {
-		return chatView{}, err
-	}
-	return toChatView(view), nil
-}
-
-func (ctrl *ChatsController) PinChat(ctx context.Context, in chats.ChatPinIn) (chatView, error) {
-	view, err := ctrl.core.AgentWorkspaces.PinChat(ctx, in.ID, true)
-	if err != nil {
-		return chatView{}, err
-	}
-	return toChatView(view), nil
-}
-
-func (ctrl *ChatsController) UnpinChat(ctx context.Context, in chats.ChatPinIn) (chatView, error) {
-	view, err := ctrl.core.AgentWorkspaces.PinChat(ctx, in.ID, false)
-	if err != nil {
-		return chatView{}, err
-	}
-	return toChatView(view), nil
-}

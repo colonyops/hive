@@ -35,6 +35,15 @@ var engineNamespaces = map[string][]string{
 	"todo":     {"todo"},
 	"document": {"drive"},
 	"session":  {"session"},
+	"feed":     {"inbox", "feed"},
+	"inbox":    {"inbox"},
+	"source":   {"inbox", "source"},
+	"action":   {"inbox", "action"},
+	"chat":     {"chat"},
+	// hive workspace lists the repository directories of config.yaml, so the
+	// agent workspaces of the Chats area sit below hive chat.
+	"workspace": {"chat", "workspace"},
+	"schedule":  {"chat", "schedule"},
 }
 
 var engineAliases = map[string][]string{
@@ -242,6 +251,9 @@ func (cmd *EngineCmd) run(ctx context.Context, c *cli.Command, info ops.Info, ar
 	if info.Name == sessions.SessionCreate.Name {
 		return cmd.createSession(ctx, c, args)
 	}
+	if !remote {
+		fillChatToken(info, args)
+	}
 	return callEngineOn(ctx, cmd.app, info.Name, server, args, c.Root().ErrWriter)
 }
 
@@ -388,7 +400,9 @@ func callEngine(ctx context.Context, a *app.App, name string, args map[string]an
 // qualified caller when server is empty.
 func callEngineOn(ctx context.Context, a *app.App, name, server string, args map[string]any, progress io.Writer) (any, error) {
 	fleet := engineops.WithFleet(func() *servers.Fleet { return a.Servers })
-	handlers := engineops.New(a.Logger, a.Engine, fleet, engineops.WithProgress(progress))
+	desktop := NewDesktopClient(a.Config.DataDir, os.Getenv(desktopURLEnv), a.Build.Version)
+	hosts := engineops.WithHosts(desktopHosts(desktop))
+	handlers := engineops.New(a.Logger, a.Engine, fleet, hosts, engineops.WithProgress(progress))
 	for _, op := range handlers.Ops() {
 		if op.Spec.Info().Name == name {
 			return handlers.CallOn(ctx, op, server, args)

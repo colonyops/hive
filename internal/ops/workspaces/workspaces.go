@@ -1,5 +1,5 @@
 // Package workspaces declares the agent workspace and scheduled chat
-// operations of the desktop's app-control MCP server.
+// operations. They run on the process that owns the chats.
 package workspaces
 
 import "github.com/colonyops/hive/internal/ops"
@@ -7,13 +7,14 @@ import "github.com/colonyops/hive/internal/ops"
 var Toolset = ops.Toolset{Name: "workspaces", MCPPath: "/mcp"}
 
 func All() []ops.Op {
-	return []ops.Op{WorkspaceList, ScheduleList, SchedulePut, ScheduleDelete, SchedulePreview, ScheduleRunList}
+	return []ops.Op{WorkspaceList, WorkspaceCreate, ScheduleList, SchedulePut, ScheduleDelete, SchedulePreview, ScheduleRunList}
 }
 
 var WorkspaceList = ops.Spec[ops.NoInput]{
-	Name: "workspace.list", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "workspace.list", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "List agent workspaces",
 	Guidance: "List every agent workspace with its command template, whether that command carries a permission bypass (danger), and its schedule ids. " +
+		"presets lists the command presets workspace_create takes. " +
 		"dir is what every schedule tool's workspace argument takes. A workspace whose manifest does not parse still lists, " +
 		"with problem set; it refuses schedule writes until the file is fixed.",
 }
@@ -23,7 +24,7 @@ type WorkspaceIn struct {
 }
 
 var ScheduleList = ops.Spec[WorkspaceIn]{
-	Name: "schedule.list", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "schedule.list", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "List a workspace's scheduled chats",
 	Guidance: "List one workspace's schedules in manifest order, each with when it fires next and its newest run whatever the outcome. " +
 		"A workspace that does not exist is not_found; one whose manifest does not parse is invalid, with the reason.",
@@ -42,7 +43,7 @@ type SchedulePutIn struct {
 }
 
 var SchedulePut = ops.Spec[SchedulePutIn]{
-	Name: "schedule.put", Owner: ops.OwnerDesktop, Effect: ops.EffectWrite, Toolset: Toolset,
+	Name: "schedule.put", Owner: ops.OwnerEngine, Effect: ops.EffectWrite, Toolset: Toolset,
 	Summary: "Create or update a scheduled chat",
 	Guidance: "Create one schedule in a workspace's agent-workspace.yaml, or patch one that exists. A new id is appended and needs cron and prompt. " +
 		"An existing id is patched in place, field by field: a field you omit keeps its stored value, so re-timing a paused schedule leaves it paused, " +
@@ -59,7 +60,7 @@ type ScheduleIn struct {
 }
 
 var ScheduleDelete = ops.Spec[ScheduleIn]{
-	Name: "schedule.delete", Owner: ops.OwnerDesktop, Effect: ops.EffectWrite, Toolset: Toolset,
+	Name: "schedule.delete", Owner: ops.OwnerEngine, Effect: ops.EffectWrite, Toolset: Toolset,
 	Summary: "Remove a scheduled chat",
 	Guidance: "Delete one schedule from a workspace's agent-workspace.yaml. Its run history stays readable through schedule_run_list. " +
 		"An id that matches no schedule is not_found; nothing is ever reported as removed that was not.",
@@ -73,7 +74,7 @@ type SchedulePreviewIn struct {
 }
 
 var SchedulePreview = ops.Spec[SchedulePreviewIn]{
-	Name: "schedule.preview", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "schedule.preview", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "Dry-run a schedule edit",
 	Guidance: "Report the next occurrences a cron expression produces and the prompt template rendered against sample data, both with a previous run " +
 		"behind it and as the first run sees it with .LastRun unset, without saving anything. " +
@@ -87,11 +88,27 @@ type ScheduleRunListIn struct {
 }
 
 var ScheduleRunList = ops.Spec[ScheduleRunListIn]{
-	Name: "schedule_run.list", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "schedule_run.list", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "Read a schedule's run history",
 	Guidance: "List one schedule's runs, newest first: what each honored, why it ran, whether it launched a chat, and any error. " +
 		"An empty list means the schedule has not run. History outlives the schedule, so a removed schedule still answers; a workspace that does not exist, " +
 		"or an id that is neither declared nor has ever run, is not_found. A run's session is the chat it launched, gone once that chat has ended. " +
 		"Running a schedule now is not a tool here: it spawns an agent CLI, which this server never does. That is the Chats area's \"Run now\".",
 	Args: []string{"id"},
+}
+
+type WorkspaceCreateIn struct {
+	Dir    string `json:"dir"    jsonschema:"The new workspace's directory name under the workspace root: lowercase letters, digits and dashes."`
+	Name   string `json:"name"   jsonschema:"The name shown in the Chats sidebar."`
+	Preset string `json:"preset" jsonschema:"The id of a command preset, as workspace_list reports it in presets."`
+}
+
+var WorkspaceCreate = ops.Spec[WorkspaceCreateIn]{
+	Name: "workspace.create", Owner: ops.OwnerEngine, Effect: ops.EffectWrite, Toolset: Toolset,
+	Summary: "Create an agent workspace from a preset",
+	Guidance: "Create a workspace directory with a manifest whose command is the preset's, and an AGENTS.md scaffold, and return the workspace. " +
+		"It starts nothing. A preset marked danger carries a permission bypass, and every chat started in the workspace runs with it. " +
+		"A directory that already exists is a conflict, and a preset id that matches none is not_found. " +
+		"Edit the manifest file to add MCP servers, skills or schedules, or use schedule_put.",
+	Args: []string{"dir"},
 }

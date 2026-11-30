@@ -160,3 +160,13 @@ func TestDriveMCPCommand(t *testing.T) {
 	_, _, err = driveMCPCommand("other", "", nil)
 	assert.Equal(t, KindInvalid, KindOf(err))
 }
+
+// `hive chat end` reaches the app on its loopback server, so a chat is handed
+// a hive to end itself with only while that server runs.
+func TestChatHostHandsOutAHiveOnlyWhileTheServerRuns(t *testing.T) {
+	t.Parallel()
+	cli := fakeHiveCLI{path: "/opt/hive/bin/hive", ok: true}
+	assert.Equal(t, "/opt/hive/bin/hive", testChatHost(cli, "http://127.0.0.1:4321").hiveBin(t.Context()))
+	assert.Empty(t, testChatHost(cli, "").hiveBin(t.Context()))
+	assert.Empty(t, testChatHost(fakeHiveCLI{}, "http://127.0.0.1:4321").hiveBin(t.Context()))
+}

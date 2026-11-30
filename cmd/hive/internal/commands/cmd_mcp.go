@@ -78,7 +78,7 @@ reconnect. While the desktop is not running, those calls answer
 					&cli.StringFlag{
 						Name:    desktopURLFlag,
 						Usage:   "Base URL of Hive Desktop (default: $HIVE_DESKTOP_URL, else the running desktop)",
-						Sources: cli.EnvVars("HIVE_DESKTOP_URL"),
+						Sources: cli.EnvVars(desktopURLEnv),
 					},
 				},
 				Action: cmd.runServe,
@@ -95,21 +95,24 @@ func (cmd *MCPCmd) runServe(ctx context.Context, c *cli.Command) error {
 	}
 	client := NewDesktopClient(cmd.app.Config.DataDir, c.String(desktopURLFlag), cmd.app.Build.Version)
 	log := logutils.Component(cmd.app.Logger, "cli.mcp")
-	engine := newLocalEngine(ctx, cmd.openEngine, cmd.app.Build.Version, log)
-	srv, err := newMCPServer(client, engine, caller, splitToolsets(c.StringSlice(toolsetFlag)), cmd.app.Build.Version, log)
+	open := func(ctx context.Context) (*openedEngine, error) { return cmd.openEngine(ctx, client) }
+	engine := newLocalEngine(ctx, open, cmd.app.Build.Version, log)
+	hosted := newLocalEngine(ctx, openHosted(cmd.app.Logger, client), cmd.app.Build.Version, log)
+	srv, err := newMCPServer(client, engines{engine: engine, hosted: hosted}, caller, splitToolsets(c.StringSlice(toolsetFlag)), cmd.app.Build.Version, log)
 	if err != nil {
 		return err
 	}
 	log.Info().Str("caller", caller).Msg("serving MCP on stdio")
 	// The protocol owns stdout. Logs go to the log file, so nothing else may
 	// print there while this runs.
-	return errors.Join(srv.Run(ctx, &mcp.StdioTransport{}), engine.Close())
+	return errors.Join(srv.Run(ctx, &mcp.StdioTransport{}), engine.Close(), hosted.Close())
 }
 
 // openEngine composes the engine handlers as the CLI's session commands do:
 // session reads go through the daemon when experimental.daemon is on, and
-// through every server under servers:.
-func (cmd *MCPCmd) openEngine(ctx context.Context) (*openedEngine, error) {
+// through every server under servers:. The inbox and chat operations reach
+// the desktop through client.
+func (cmd *MCPCmd) openEngine(ctx context.Context, client *DesktopClient) (*openedEngine, error) {
 	if cmd.app.OpenEngine == nil {
 		return nil, errors.New("this hive has no engine to open")
 	}
@@ -123,7 +126,8 @@ func (cmd *MCPCmd) openEngine(ctx context.Context) (*openedEngine, error) {
 	}
 	fleet := servers.New(cmd.app.Logger, local, cmd.app.Config.Servers, cmd.app.Build.Version)
 	return &openedEngine{
-		handlers: engineops.New(cmd.app.Logger, rt.Engine(), engineops.WithFleet(func() *servers.Fleet { return fleet })),
+		handlers: engineops.New(cmd.app.Logger, rt.Engine(),
+			engineops.WithFleet(func() *servers.Fleet { return fleet }), engineops.WithHosts(desktopHosts(client))),
 		resolve: func(ctx context.Context, caller string) (sessionsvc.Caller, error) {
 			return rt.Engine().Sessions().ResolveCaller(ctx, caller, "", "")
 		},
@@ -149,7 +153,7 @@ func splitToolsets(values []string) []string {
 // newMCPServer mounts a tool for each catalog operation in the named
 // toolsets, or in all of them when toolsets is empty. An operation that
 // runsInProcess goes to engine; any other is forwarded to the desktop.
-func newMCPServer(client *DesktopClient, engine *localEngine, caller string, toolsets []string, version string, log zerolog.Logger) (*mcp.Server, error) {
+func newMCPServer(client *DesktopClient, engine engines, caller string, toolsets []string, version string, log zerolog.Logger) (*mcp.Server, error) {
 	selected, err := selectOps(toolsets)
 	if err != nil {
 		return nil, err
@@ -244,7 +248,7 @@ func forwardHandler(client *DesktopClient, caller string, info ops.Info, log zer
 	}
 }
 
-func engineHandler(engine *localEngine, client *DesktopClient, caller string, info ops.Info, log zerolog.Logger) mcp.ToolHandler {
+func engineHandler(engine engines, client *DesktopClient, caller string, info ops.Info, log zerolog.Logger) mcp.ToolHandler {
 	forward := forwardHandler(client, caller, info, log)
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, err := forwardedArgs(req.Params.Arguments, info, caller)
@@ -252,7 +256,7 @@ func engineHandler(engine *localEngine, client *DesktopClient, caller string, in
 			return refusal(ops.KindInvalid, err.Error()), nil
 		}
 		if info.Toolset == driveops.Toolset {
-			chat, err := engine.IsChat(ctx, caller)
+			chat, err := engine.engine.IsChat(ctx, caller)
 			if refused, ok := errors.AsType[*ops.Error](err); ok {
 				return refusal(refused.Kind, refused.Msg), nil
 			}
@@ -260,7 +264,8 @@ func engineHandler(engine *localEngine, client *DesktopClient, caller string, in
 				return forward(ctx, req)
 			}
 		}
-		res, err := engine.Call(ctx, info.ToolName, args)
+		fillChatToken(info, args)
+		res, err := engine.of(info).Call(ctx, info.ToolName, args)
 		if refused, ok := errors.AsType[*ops.Error](err); ok {
 			return refusal(refused.Kind, refused.Msg), nil
 		}

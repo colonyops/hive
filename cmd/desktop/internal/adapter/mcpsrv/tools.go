@@ -4,11 +4,9 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/colonyops/hive/internal/ops/flows"
-	"github.com/colonyops/hive/internal/ops/workspaces"
 
 	"github.com/colonyops/hive/internal/ops/actions"
 	"github.com/colonyops/hive/internal/ops/diagnostics"
-	"github.com/colonyops/hive/internal/ops/inbox"
 	"github.com/colonyops/hive/internal/ops/mcpops"
 )
 
@@ -19,15 +17,6 @@ func (ctrl *Controller) register(srv *mcp.Server) {
 	mcpops.Mount(srv, diagnostics.StatusGet, ctrl.GetStatus, ctrl.toolError)
 	mcpops.Mount(srv, diagnostics.DiagnosticsGet, ctrl.ReadDiagnostics, ctrl.toolError)
 
-	mcpops.Mount(srv, inbox.FeedList, ctrl.ListFeeds, ctrl.toolError)
-	mcpops.Mount(srv, inbox.InboxList, ctrl.ListInbox, ctrl.toolError)
-	mcpops.Mount(srv, inbox.InboxEventList, ctrl.ListInboxItemEvents, ctrl.toolError)
-	mcpops.Mount(srv, inbox.InboxSessionList, ctrl.ListItemSessions, ctrl.toolError)
-	mcpops.Mount(srv, inbox.SourceRefresh, ctrl.RefreshSources, ctrl.toolError)
-
-	mcpops.Mount(srv, actions.ActionList, ctrl.ListActions, ctrl.toolError)
-	mcpops.Mount(srv, actions.ActionRunList, ctrl.ListActionRuns, ctrl.toolError)
-	mcpops.Mount(srv, actions.ActionRunGet, ctrl.GetActionRun, ctrl.toolError)
 	mcpops.Mount(srv, actions.AppletList, ctrl.ListApplets, ctrl.toolError)
 
 	mcpops.Mount(srv, flows.ProfileList, ctrl.ListProfiles, ctrl.toolError)
@@ -41,13 +30,6 @@ func (ctrl *Controller) register(srv *mcp.Server) {
 	mcpops.MountResult(srv, flows.NodeImageGet, ctrl.GetNodeImage, ctrl.toolError)
 	mcpops.Mount(srv, flows.NodeImagePut, ctrl.SetNodeImage, ctrl.toolError)
 	mcpops.Mount(srv, flows.NodeImageDelete, ctrl.ClearNodeImage, ctrl.toolError)
-
-	mcpops.Mount(srv, workspaces.WorkspaceList, ctrl.ListWorkspaces, ctrl.toolError)
-	mcpops.Mount(srv, workspaces.ScheduleList, ctrl.ListSchedules, ctrl.toolError)
-	mcpops.Mount(srv, workspaces.SchedulePut, ctrl.PutSchedule, ctrl.toolError)
-	mcpops.Mount(srv, workspaces.ScheduleDelete, ctrl.RemoveSchedule, ctrl.toolError)
-	mcpops.Mount(srv, workspaces.SchedulePreview, ctrl.PreviewSchedule, ctrl.toolError)
-	mcpops.Mount(srv, workspaces.ScheduleRunList, ctrl.ScheduleRuns, ctrl.toolError)
 
 	ctrl.registerEngine(srv, PathPrefix)
 }

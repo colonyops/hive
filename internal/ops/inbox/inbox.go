@@ -1,5 +1,5 @@
-// Package inbox declares the feed, inbox and source operations of the
-// desktop's app-control MCP server.
+// Package inbox declares the feed, inbox and source operations. They run on
+// the process that owns the inbox pipeline.
 package inbox
 
 import (
@@ -11,7 +11,7 @@ import (
 var Toolset = ops.Toolset{Name: "inbox", MCPPath: "/mcp"}
 
 func All() []ops.Op {
-	return []ops.Op{FeedList, InboxList, InboxEventList, InboxSessionList, SourceRefresh}
+	return []ops.Op{FeedList, InboxList, InboxEventList, InboxSessionList, InboxItemUpdate, SourceRefresh}
 }
 
 type FeedListIn struct {
@@ -19,7 +19,7 @@ type FeedListIn struct {
 }
 
 var FeedList = ops.Spec[FeedListIn]{
-	Name: "feed.list", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "feed.list", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "List feeds",
 	Guidance: "List the feeds a profile's graph declares, with their total, unread and archived counts. " +
 		"A declared feed nothing has landed in yet still lists, at zero — so an empty feed and a feed id that does not exist are different answers.",
@@ -35,7 +35,7 @@ type InboxListIn struct {
 }
 
 var InboxList = ops.Spec[InboxListIn]{
-	Name: "inbox.list", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "inbox.list", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "List inbox items",
 	Guidance: "List a profile's inbox items, optionally scoped to one feed or resolved by the source's own external id. " +
 		"Each item carries the id of the feed claiming it, empty when unrouted. " +
@@ -61,7 +61,7 @@ func (in InboxEventListIn) Validate() error {
 }
 
 var InboxEventList = ops.Spec[InboxEventListIn]{
-	Name: "inbox_event.list", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "inbox_event.list", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "List an inbox item's events",
 	Guidance: "List one inbox item's lifecycle events, resolved by itemId or by an externalId that matches exactly one item. " +
 		"An externalId matching items in more than one profile is a conflict — pass profileId to disambiguate. " +
@@ -76,7 +76,7 @@ type InboxSessionListIn struct {
 }
 
 var InboxSessionList = ops.Spec[InboxSessionListIn]{
-	Name: "inbox_session.list", Owner: ops.OwnerDesktop, Effect: ops.EffectRead, Toolset: Toolset,
+	Name: "inbox_session.list", Owner: ops.OwnerEngine, Effect: ops.EffectRead, Toolset: Toolset,
 	Summary: "List the hive sessions an inbox item started",
 	Guidance: "List the hive sessions one inbox item created, newest first, each with the state hive reports for it now; " +
 		"slug is the tmux session name an attach targets. Resolved by itemId or by an externalId matching exactly one item. " +
@@ -84,8 +84,35 @@ var InboxSessionList = ops.Spec[InboxSessionListIn]{
 }
 
 var SourceRefresh = ops.Spec[ops.NoInput]{
-	Name: "source.refresh", Owner: ops.OwnerDesktop, Effect: ops.EffectWrite, Toolset: Toolset,
+	Name: "source.refresh", Owner: ops.OwnerEngine, Effect: ops.EffectWrite, Toolset: Toolset,
 	Summary: "Force a source refresh",
 	Guidance: "Force one producer tick across all sources, dropping fetch caches. " +
 		"Returns aggregate totals rather than a per-source breakdown. Use it after changing a flow or pushing a test event instead of waiting for the next poll.",
+}
+
+// InboxItemUpdateIn's state fields are pointers so an omitted one can be told
+// from one set to false: omitted keeps what the item has.
+type InboxItemUpdateIn struct {
+	ItemID   int64 `json:"itemId"             jsonschema:"Inbox item id, from inbox_list."`
+	Revision int64 `json:"revision"           jsonschema:"The item's revision as inbox_list reported it. A stale revision is a conflict: read the item again and retry."`
+	Unread   *bool `json:"unread,omitempty"   jsonschema:"true marks the item unread, false marks it read. Omit to keep it."`
+	Archived *bool `json:"archived,omitempty" jsonschema:"true archives the item, false restores it. Omit to keep it."`
+	Ignored  *bool `json:"ignored,omitempty"  jsonschema:"true ignores the item, false stops ignoring it. Omit to keep it."`
+}
+
+func (in InboxItemUpdateIn) Validate() error {
+	if in.Unread == nil && in.Archived == nil && in.Ignored == nil {
+		return errors.New("set at least one of unread, archived and ignored")
+	}
+	return nil
+}
+
+var InboxItemUpdate = ops.Spec[InboxItemUpdateIn]{
+	Name: "inbox_item.update", Owner: ops.OwnerEngine, Effect: ops.EffectWrite, Toolset: Toolset,
+	Summary: "Mark an inbox item read, archived or ignored",
+	Guidance: "Set an inbox item's unread, archived and ignored state and return the item with its new revision. " +
+		"A field you omit keeps its value, and a field already at the value you send is left as it is. " +
+		"revision guards against a change you have not seen: a stale one is a conflict and changes nothing. " +
+		"An item id that does not exist is not_found.",
+	Args: []string{"itemId"},
 }

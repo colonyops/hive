@@ -66,7 +66,7 @@ directory) and find the desktop through its endpoint file, or --desktop-url.`,
 			&cli.StringFlag{
 				Name:    desktopURLFlag,
 				Usage:   "Base URL of Hive Desktop (default: $HIVE_DESKTOP_URL, else the running desktop)",
-				Sources: cli.EnvVars("HIVE_DESKTOP_URL"),
+				Sources: cli.EnvVars(desktopURLEnv),
 			},
 		},
 		Commands: append([]*cli.Command{cmd.openCmd()}, cmd.opCommands()...),

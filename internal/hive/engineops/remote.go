@@ -2,19 +2,17 @@ package engineops
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/colonyops/hive/internal/domain/hc"
 	"github.com/colonyops/hive/internal/domain/session"
 	"github.com/colonyops/hive/internal/hive/daemonclient"
 	sessionsvc "github.com/colonyops/hive/internal/hive/session"
 	"github.com/colonyops/hive/internal/ops"
+	"github.com/colonyops/hive/internal/ops/mcpops"
 	"github.com/colonyops/hive/internal/ops/messages"
 	"github.com/colonyops/hive/internal/ops/sessions"
 	"github.com/colonyops/hive/internal/ops/tasks"
@@ -55,7 +53,7 @@ func (h *Handlers) CallOn(ctx context.Context, op Op, server string, args map[st
 		return nil, opError(err, fmt.Sprintf("%s on %s", info.ToolName, target))
 	}
 	if res.IsError {
-		return nil, refusedOn(res, target)
+		return nil, mcpops.Refusal(res, "server "+target)
 	}
 	out, err := op.Decode(res)
 	if err != nil {
@@ -151,48 +149,4 @@ func (h *Handlers) serverClient(name string) (*daemonclient.Client, error) {
 		}
 	}
 	return nil, ops.Errorf(ops.KindNotFound, "unknown server %q: it is not under servers: in config.yaml", name)
-}
-
-// refusedOn is a server's tool error as the *ops.Error it crossed as.
-func refusedOn(res *mcp.CallToolResult, server string) error {
-	var parts []string
-	for _, content := range res.Content {
-		if text, ok := content.(*mcp.TextContent); ok && text.Text != "" {
-			parts = append(parts, text.Text)
-		}
-	}
-	text := strings.Join(parts, "\n")
-	kind, ok := ops.ParseKind(text)
-	if !ok {
-		return ops.Errorf(ops.KindInternal, "server %s: %s", server, cmpOr(text, "the call failed"))
-	}
-	return ops.Errorf(kind, "%s", strings.TrimSpace(strings.TrimPrefix(text, string(kind)+":")))
-}
-
-// decodeResult reads a tool result as Out: the structured content, else the
-// JSON text the SDK writes beside it.
-func decodeResult[Out any](res *mcp.CallToolResult) (any, error) {
-	var raw []byte
-	if res.StructuredContent != nil {
-		encoded, err := json.Marshal(res.StructuredContent)
-		if err != nil {
-			return nil, ops.Errorf(ops.KindInternal, "encode the server's answer: %v", err)
-		}
-		raw = encoded
-	} else {
-		for _, content := range res.Content {
-			if text, ok := content.(*mcp.TextContent); ok {
-				raw = []byte(text.Text)
-				break
-			}
-		}
-	}
-	var out Out
-	if len(raw) == 0 {
-		return out, nil
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, ops.Errorf(ops.KindInternal, "decode the server's answer: %v", err)
-	}
-	return out, nil
 }

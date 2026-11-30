@@ -135,3 +135,28 @@ func (e *localEngine) Close() error {
 	e.session, e.opened = nil, nil
 	return err
 }
+
+// engines are the two in-process tables of hive mcp serve: engine opens
+// hive.db on its first call, and hosted serves the inbox and chat operations,
+// which only reach the desktop, so a hive.db that does not open never blocks
+// them.
+type engines struct {
+	engine *localEngine
+	hosted *localEngine
+}
+
+func (e engines) of(info ops.Info) *localEngine {
+	if engineops.IsHosted(info.Name) {
+		return e.hosted
+	}
+	return e.engine
+}
+
+func openHosted(logger zerolog.Logger, client *DesktopClient) engineOpener {
+	return func(context.Context) (*openedEngine, error) {
+		return &openedEngine{
+			handlers: engineops.New(logger, nil, engineops.WithHosts(desktopHosts(client))),
+			close:    func() error { return nil },
+		}, nil
+	}
+}

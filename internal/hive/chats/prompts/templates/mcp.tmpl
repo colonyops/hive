@@ -18,8 +18,9 @@ There is no token to configure: the server is bound to loopback and runs no
 command you write. A source refresh still runs the command sources a flow
 already declares, and nothing here starts an agent.
 
-Every tool is also a `hive dt` command with the same input: `inbox_list` is
-`hive dt inbox list`, and `--input` takes the arguments as JSON.
+Every tool is also a hive CLI command with the same input: `inbox_list` is
+`hive inbox list`, `schedule_list` is `hive chat schedule list`, `flow_get` is
+`hive dt flow get`, and `--input` takes the arguments as JSON.
 
 The server describes itself, so you do not work from this prompt — you work
 from the server. Call `tools/list` and work from what it reports; the input

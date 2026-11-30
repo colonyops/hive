@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 	"github.com/colonyops/hive/internal/ops"
+	chatops "github.com/colonyops/hive/internal/ops/chats"
 	"github.com/colonyops/hive/internal/platform/promptfile"
 	"github.com/colonyops/hive/pkg/logutils"
 )
@@ -102,9 +104,14 @@ type Deps struct {
 	// chat launches with (ADR subprocess-environment). Nil uses this
 	// process's PATH.
 	LookPath func(context.Context, string) (string, error)
-	// EndURL answers the URL a chat posts its token to when it ends itself,
-	// or "" when nothing serves it. Nil means "".
-	EndURL func(context.Context) string
+	// HiveBin answers the absolute path of the hive binary a chat runs `hive
+	// chat end` with, or "" when there is none or it cannot reach this host.
+	// Nil means "".
+	HiveBin func(context.Context) string
+	// HiveDataDir is the hive data dir this host's engine runs on, handed to
+	// a chat as HIVE_DATA_DIR so its hive commands, `hive chat end` among
+	// them, reach this host. Nil or "" leaves the chat's hive on its default.
+	HiveDataDir func() string
 	// EndDelay nil means the shipped defaultEndDelay.
 	EndDelay SessionEndDelayReader
 	// EarlyExitWindow zero means the shipped window.
@@ -133,7 +140,8 @@ type Service struct {
 	profileCommands func() map[string]string
 	rootProblem     string
 	lookPath        func(context.Context, string) (string, error)
-	endURL          func(context.Context) string
+	hiveBin         func(context.Context) string
+	hiveDataDir     func() string
 	endDelay        SessionEndDelayReader
 	events          *events.Bus
 	// OnSchedulesChanged is a field rather than a dependency because the
@@ -150,8 +158,8 @@ func New(d Deps) *Service {
 	if d.EndDelay == nil {
 		d.EndDelay = FixedSessionEndDelay(defaultEndDelay)
 	}
-	if d.EndURL == nil {
-		d.EndURL = func(context.Context) string { return "" }
+	if d.HiveBin == nil {
+		d.HiveBin = func(context.Context) string { return "" }
 	}
 	if d.EarlyExitWindow <= 0 {
 		d.EarlyExitWindow = earlyExitWindow
@@ -170,7 +178,8 @@ func New(d Deps) *Service {
 		profileCommands: d.ProfileCommands,
 		rootProblem:     d.RootProblem,
 		lookPath:        d.LookPath,
-		endURL:          d.EndURL,
+		hiveBin:         d.HiveBin,
+		hiveDataDir:     d.HiveDataDir,
 		endDelay:        d.EndDelay,
 		events:          d.Events,
 		logger:          logutils.Component(d.Logger, "chats"),
@@ -530,7 +539,7 @@ func (s *Service) StartScheduledSession(ctx context.Context, req StartScheduledS
 	}
 	prompt, err := prompts.ScheduledRun(prompts.ScheduledRunData{
 		ScheduleName: req.ScheduleName, WorkspaceName: regen.status.Workspace.Name,
-		Prompt: req.Prompt, CanEnd: s.endURL(ctx) != "",
+		Prompt: req.Prompt, CanEnd: s.hiveBin(ctx) != "",
 	})
 	if err != nil {
 		return SessionView{}, wrap(err, ops.KindInternal, "framing the scheduled prompt")
@@ -1376,20 +1385,23 @@ func (s *Service) launchTerminal(ctx context.Context, rec stores.AgentSession, o
 	// The record id is the drive tools' caller argument; handing it to the
 	// process at launch is what lets the agent name its own chat without
 	// guessing (ADR canvases-are-named-files-in-the-workspace-folder-served-over-their-own-mcp-entry).
-	// The token and the URL are what let it end its own chat
-	// (ADR a-scheduled-chat-ends-itself-through-a-capability-token-its-launch-handed-it).
+	// The token is what lets it end its own chat with `hive chat end`
+	// (ADR a-scheduled-chat-ends-itself-with-hive-chat-end).
 	env := []string{
 		"HIVE_AGENT_SESSION=" + rec.ID,
 		"HIVE_AGENT_WORKSPACE=" + opts.dir,
 		promptfile.ImageProtocolEnv,
 	}
 	if rec.EndToken != "" {
-		env = append(env, "HIVE_AGENT_SESSION_TOKEN="+rec.EndToken)
-		if endURL := s.endURL(ctx); endURL != "" {
-			env = append(env, "HIVE_AGENT_SESSION_END_URL="+endURL)
+		env = append(env, chatops.TokenEnv+"="+rec.EndToken)
+	}
+	if s.hiveDataDir != nil {
+		if dir := s.hiveDataDir(); dir != "" {
+			env = append(env, hiveDataDirEnv+"="+dir)
 		}
 	}
-	if err := s.terminals.NewSession(ctx, name, opts.dir, opts.line, env); err != nil {
+	line := hiveFirst(os.Getenv("SHELL"), s.hiveBin(ctx), opts.line)
+	if err := s.terminals.NewSession(ctx, name, opts.dir, line, env); err != nil {
 		return SessionView{}, s.discardDetached(ctx, rec, opts, terminalError(err, "launching session %q", rec.Name))
 	}
 
