@@ -42,8 +42,11 @@ type ConnectorsOptions struct {
 	PollInterval time.Duration
 	Recorder     activity.Recorder
 	// Bus hears ConnectionUpdated after a provider's caches are dropped.
-	Bus    *events.Bus
-	Logger zerolog.Logger
+	Bus *events.Bus
+	// Changed runs after a provider's credentials change, for a host that
+	// must tell another process. Nil does nothing.
+	Changed func(provider string)
+	Logger  zerolog.Logger
 }
 
 // Connectors are the connectors' fetch layers and the connect flows that
@@ -86,6 +89,9 @@ func NewConnectors(ctx context.Context, o ConnectorsOptions) *Connectors {
 	announce := func(provider string) {
 		if o.Bus != nil {
 			o.Bus.Publish(ctx, events.ConnectionUpdated{Provider: provider})
+		}
+		if o.Changed != nil {
+			o.Changed(provider)
 		}
 	}
 

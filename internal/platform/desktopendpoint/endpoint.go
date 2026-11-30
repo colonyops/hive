@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 
 	"github.com/colonyops/hive/pkg/atomicfile"
@@ -96,9 +95,4 @@ func Read(dataDir string) (Endpoint, error) {
 		return Endpoint{}, fmt.Errorf("parse %s: url is empty", Path(dataDir))
 	}
 	return e, nil
-}
-
-func processAlive(pid int) bool {
-	err := syscall.Kill(pid, 0)
-	return err == nil || errors.Is(err, syscall.EPERM)
 }

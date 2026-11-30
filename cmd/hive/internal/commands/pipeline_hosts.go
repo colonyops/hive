@@ -17,9 +17,9 @@ import (
 )
 
 // pipelineHosts reach the inbox and the chats through the hive daemon when
-// its Hello lists them, and through the running desktop otherwise. daemon is
-// nil with experimental.daemon off. The daemon is asked on every call,
-// because the process that owns the pipeline can change while this one runs.
+// its Hello lists them, and through the running desktop otherwise. A nil
+// daemon always means the desktop. The daemon is asked on every call, because
+// the process that owns the pipeline can change while this one runs.
 func pipelineHosts(desktop *DesktopClient, daemon *daemonclient.Client) engineops.Hosts {
 	caller := desktopForward{client: desktop}
 	hosts := func(ctx context.Context, capability string) bool {

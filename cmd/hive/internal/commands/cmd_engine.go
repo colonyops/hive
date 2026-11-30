@@ -421,11 +421,16 @@ func find(cmds []*cli.Command, name string) *cli.Command {
 	return nil
 }
 
-// pipelineDaemon is the daemon the inbox and chat operations may run on: the
-// local one with experimental.daemon on, none otherwise.
+// pipelineDaemon reaches the local daemon to ask whether it hosts the inbox
+// and the chats. It never starts or replaces a daemon: a probe must not spawn
+// one, or stop an older one that hosts the pipeline. It does not depend on
+// experimental.daemon, because a daemon hosts the pipeline by its own
+// setting, and the chats it runs call back through hive mcp serve.
 func pipelineDaemon(a *app.App) *daemonclient.Client {
-	if !a.Config.Experimental.Daemon {
-		return nil
-	}
-	return a.DaemonClient(true)
+	return daemonclient.New(daemonclient.Options{
+		Dialer:        daemonclient.LocalDialer(a.Config.DataDir),
+		Logger:        a.Logger,
+		CheckProtocol: true,
+		ClientVersion: a.Build.Version,
+	})
 }

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -62,8 +63,11 @@ type pipelineHost struct {
 	// env reads the environment the desktop paths resolve from.
 	env func(string) string
 
-	mu         sync.Mutex
-	live       *hostedPipeline
+	// live is read without tryMu, so Hello and the engine calls never wait
+	// on a database open or a startup compaction.
+	live atomic.Pointer[hostedPipeline]
+	// tryMu serializes try and close.
+	tryMu      sync.Mutex
 	warnedPath bool
 }
 
@@ -94,9 +98,9 @@ func (h *pipelineHost) run(ctx context.Context, interval time.Duration) {
 }
 
 func (h *pipelineHost) try(ctx context.Context) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.live != nil || ctx.Err() != nil {
+	h.tryMu.Lock()
+	defer h.tryMu.Unlock()
+	if h.live.Load() != nil || ctx.Err() != nil {
 		return
 	}
 	paths, store, cfg, err := h.resolve()
@@ -138,7 +142,7 @@ func (h *pipelineHost) try(ctx context.Context) {
 	if live == nil {
 		return
 	}
-	h.live = live
+	h.live.Store(live)
 	h.logger.Info().Str("state_dir", paths.StateDir).Msg("hosting the inbox pipeline and the chats")
 }
 
@@ -171,20 +175,14 @@ func samePath(a, b string) bool {
 }
 
 func (h *pipelineHost) close() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.live == nil {
-		return
+	h.tryMu.Lock()
+	defer h.tryMu.Unlock()
+	if live := h.live.Swap(nil); live != nil {
+		live.close()
 	}
-	h.live.close()
-	h.live = nil
 }
 
-func (h *pipelineHost) current() *hostedPipeline {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.live
-}
+func (h *pipelineHost) current() *hostedPipeline { return h.live.Load() }
 
 // capabilities are what Hello lists: the pipeline and the chats while this
 // daemon hosts them, nothing otherwise.
@@ -316,7 +314,7 @@ func (p *hostedPipeline) build(ctx context.Context, h *pipelineHost, paths setti
 	})
 
 	p.connectors = pipeline.NewConnectors(ctx, pipeline.ConnectorsOptions{
-		Creds:         pipeline.NewCredentialStore(mock, paths.CredentialsIndexPath, os.Getenv(credentials.EnvKeyringService)),
+		Creds:         pipeline.NewCredentialStore(mock, paths.CredentialsIndexPath, h.env(credentials.EnvKeyringService)),
 		StateDir:      paths.StateDir,
 		Mock:          mock,
 		GitHubAPIBase: cfg.GitHubAPIBase(),
@@ -371,6 +369,8 @@ func (p *hostedPipeline) build(ctx context.Context, h *pipelineHost, paths setti
 	chatService.OnSchedulesChanged = func(string) { scheduler.Reload() }
 
 	engine := h.engine
+	// A config reload swaps the engine's session service, so read it per call.
+	remotes := func(repo, itemURL string) string { return engine.Sessions().GeneratedRemote(repo, itemURL) }
 	launcher := dispatch.NewRepositoryLauncher(func() dispatch.SessionCreator { return h.sessions }, st.ItemSessions, activityLog, logger)
 	p.runner = pipeline.New(ctx, logger, pipeline.Config{
 		Ownership:    p.own,
@@ -394,7 +394,7 @@ func (p *hostedPipeline) build(ctx context.Context, h *pipelineHost, paths setti
 		Workspaces: chatService,
 		Messages:   func() dispatch.MessageService { return engine.Messages() },
 		Tasks:      func() dispatch.TaskCreator { return engine.HC() },
-		Remotes:    func(repo, itemURL string) string { return engine.Sessions().GeneratedRemote(repo, itemURL) },
+		Remotes:    remotes,
 	})
 	p.runner.Own(scheduler)
 	jobs.SetCommandCanceller(p.runner.Worker().Cancel)
@@ -422,7 +422,7 @@ func (p *hostedPipeline) build(ctx context.Context, h *pipelineHost, paths setti
 	p.inbox = inboxapi.NewLocal(inboxapi.LocalDeps{
 		Inbox: pipeline.NewInbox(pipeline.InboxDeps{
 			Items: st.InboxItems, Commands: st.OutputCommands, NodeRuns: st.NodeRuns, Catalog: p.actions,
-			Worker: p.runner.Worker(), Remotes: engine.Sessions().GeneratedRemote, Paused: p.own.Refusal,
+			Worker: p.runner.Worker(), Remotes: remotes, Paused: p.own.Refusal,
 		}),
 		ActionRuns: pipeline.NewActionRuns(st.ActionRuns, dispatch.NewFlowActions(p.flows, p.actions)),
 		ItemSessions: pipeline.NewItemSessions(pipeline.ItemSessionsDeps{

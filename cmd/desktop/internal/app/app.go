@@ -357,6 +357,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		PollInterval:  a.pollInterval,
 		Recorder:      a.Activity,
 		Bus:           a.Events,
+		Changed:       func(string) { a.nudgeDaemon(wire.ReloadCredentials) },
 		Logger:        cfg.Logger,
 	})
 
@@ -1233,14 +1234,16 @@ func (a *App) profileCommands() map[string]string {
 	return nil
 }
 
-// agentCommands projects hive's agent profiles onto a full command line,
-// flags included, for workspace presets and peer agent windows.
-//
-// Flags used to be dropped here so a workspace could not inherit
-// --dangerously-skip-permissions from hive's config. They now cross, because
-// the destination changed: a preset is seeded into the manifest once, where
-// the user reads and edits it, rather than resolved out of hive.yaml at every
-// launch. Workspace launches do not read this map, so a hive config edit cannot
-// change what an existing workspace runs — which is the guarantee the old
-// seam was reaching for (ADR the-workspace-command-is-a-template, superseding
-// ADR a-workspace-declares-its-own-authority §1-2).
+// nudgeDaemon tells a daemon that hosts the pipeline to reload scope, because
+// a keychain write in this process raises no event the daemon sees. It never
+// starts a daemon, and a daemon that hosts nothing refuses, which is fine.
+func (a *App) nudgeDaemon(scope string) {
+	client := daemonclient.New(daemonclient.Options{Dialer: daemonclient.LocalDialer(a.hiveDataDir), Logger: a.logger})
+	go func() {
+		ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
+		defer cancel()
+		if err := client.Reload(ctx, scope); err != nil {
+			a.logger.Debug().Err(err).Str("scope", scope).Msg("daemon reload nudge")
+		}
+	}()
+}

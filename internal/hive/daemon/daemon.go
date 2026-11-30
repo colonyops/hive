@@ -137,7 +137,7 @@ func Run(ctx context.Context, opts Options) error {
 	var host *pipelineHost
 	hostDone := make(chan struct{})
 	if opts.HostPipeline {
-		host = newPipelineHost(logger, dataDir, engine, api)
+		host = newPipelineHost(opts.Ports.Logger, dataDir, engine, api)
 		if opts.PipelineEnv != nil {
 			host.env = opts.PipelineEnv
 		}
