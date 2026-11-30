@@ -2,4 +2,4 @@
 kind: added
 ---
 
-Tasks has saved views: filter by tag, status, assignee, type, or blocked, type qualifiers such as `tag:orchestrator is:assigned` into the search box, and save a filter and search as a named view.
+Tasks filters from its search box with GitHub-style qualifiers such as `tag:orchestrator is:assigned repo:owner/name`, a Filter menu writes them for you, and any search can be saved as a named view. The repository picker moved into the Filter menu, and the toolbar is one row.

@@ -173,10 +173,18 @@ func (s *SettingsService) CodeViews(ctx context.Context) ([]SessionView, error) 
 	}
 	out := make([]SessionView, 0, len(views))
 	for _, view := range views {
+		conditions := make([]SessionCondition, 0, len(view.Filter.Conditions))
+		for _, c := range view.Filter.Conditions {
+			conditions = append(conditions, SessionCondition(c))
+		}
+		match := view.Filter.Match
+		if match == "" {
+			match = "all"
+		}
 		out = append(out, SessionView{
 			ID:     view.ID,
 			Name:   view.Name,
-			Filter: SessionFilter{Match: matchOrAll(view.Filter.Match), Conditions: conditionsOut(view.Filter.Conditions)},
+			Filter: SessionFilter{Match: match, Conditions: conditions},
 		})
 	}
 	return out, nil
@@ -185,10 +193,14 @@ func (s *SettingsService) CodeViews(ctx context.Context) ([]SessionView, error) 
 func (s *SettingsService) SetCodeViews(ctx context.Context, views []SessionView) error {
 	in := make([]settings.SessionView, 0, len(views))
 	for _, view := range views {
+		conditions := make([]settings.SessionCondition, 0, len(view.Filter.Conditions))
+		for _, c := range view.Filter.Conditions {
+			conditions = append(conditions, settings.SessionCondition(c))
+		}
 		in = append(in, settings.SessionView{
 			ID:     view.ID,
 			Name:   view.Name,
-			Filter: settings.SessionFilter{Match: view.Filter.Match, Conditions: conditionsIn(view.Filter.Conditions)},
+			Filter: settings.SessionFilter{Match: view.Filter.Match, Conditions: conditions},
 		})
 	}
 	return s.settings.SetCodeViews(ctx, in)
@@ -212,29 +224,6 @@ func (s *SettingsService) SetTaskViews(ctx context.Context, views []TaskView) er
 		in = append(in, settings.TaskView(view))
 	}
 	return s.settings.SetTaskViews(ctx, in)
-}
-
-func matchOrAll(match string) string {
-	if match == "" {
-		return "all"
-	}
-	return match
-}
-
-func conditionsOut(in []settings.SessionCondition) []SessionCondition {
-	out := make([]SessionCondition, 0, len(in))
-	for _, c := range in {
-		out = append(out, SessionCondition(c))
-	}
-	return out
-}
-
-func conditionsIn(in []SessionCondition) []settings.SessionCondition {
-	out := make([]settings.SessionCondition, 0, len(in))
-	for _, c := range in {
-		out = append(out, settings.SessionCondition(c))
-	}
-	return out
 }
 
 func (s *SettingsService) AppearanceSettings(ctx context.Context) (AppearanceSettings, error) {

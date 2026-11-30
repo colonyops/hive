@@ -126,7 +126,7 @@ describe('matchesTaskQuery', () => {
       task({ id: 't2', parentId: 'e1', epicId: 'e1' }),
     ]
     const query = parseTaskQuery('tag:orchestrator')
-    const [epic] = buildTaskTree(items, 'all', '', (item) => matchesTaskQuery(item, query))
+    const [epic] = buildTaskTree(items, 'all', (item) => matchesTaskQuery(item, query))
     expect(epic.visible).toBe(true)
     expect(epic.children.map((child) => [child.item.id, child.visible])).toEqual([
       ['t1', true],

@@ -9,8 +9,8 @@ import { onKeyStroke, useElementSize } from '@vueuse/core'
 import IconKanban from '~icons/lucide/square-kanban'
 import IconList from '~icons/lucide/list'
 import IconX from '~icons/lucide/x'
-import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import IconLayers from '~icons/lucide/layers'
+import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import RenameDialog from '@hive/ui/components/ui/RenameDialog.vue'
 import ConfirmationHost from '@hive/ui/components/ui/ConfirmationHost.vue'
 import DrawerSheet from '@hive/ui/components/ui/DrawerSheet.vue'
@@ -161,7 +161,7 @@ function flatten(nodes: TaskTreeNode[], depth: number, out: TreeRow[]): void {
 
 const treeRows = computed(() => {
   const out: TreeRow[] = []
-  flatten(buildTaskTree(items.value, filter.value, '', matchesView), 0, out)
+  flatten(buildTaskTree(items.value, filter.value, matchesView), 0, out)
   return out
 })
 
@@ -172,7 +172,7 @@ const treeRows = computed(() => {
 const BOARD_PAGE = 50
 const boardLimits = reactive<Partial<Record<TaskStatus, number>>>({})
 const boardColumns = computed<TaskBoardColumn[]>(() =>
-  groupByStatus(items.value, '', matchesView).map((group) => ({
+  groupByStatus(items.value, matchesView).map((group) => ({
     status: group.status,
     items: group.items.slice(0, boardLimits[group.status] ?? BOARD_PAGE),
     total: group.items.length,

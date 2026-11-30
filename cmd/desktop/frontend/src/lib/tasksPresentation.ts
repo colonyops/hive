@@ -88,19 +88,17 @@ function byUpdatedAtDesc(a: TaskItem, b: TaskItem): number {
   return Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
 }
 
-// groupByStatus buckets the items matching the search into one group per
+// groupByStatus buckets the items that pass `matches` into one group per
 // status, most recently updated first. An unknown status lands in 'open', the
 // same fallback statusMeta uses. Every status gets a group, empty or not: the
 // board's columns are drop targets, so none may disappear.
 export function groupByStatus(
   items: readonly TaskItem[],
-  search = '',
   matches: (item: TaskItem) => boolean = () => true,
 ): { status: TaskStatus; items: TaskItem[] }[] {
-  const query = search.trim().toLowerCase()
   const groups = new Map<TaskStatus, TaskItem[]>(TASK_STATUSES.map((status) => [status, []]))
   for (const item of items) {
-    if (!matchesQuery(item, query) || !matches(item)) continue
+    if (!matches(item)) continue
     const status = (TASK_STATUSES as readonly string[]).includes(item.status) ? (item.status as TaskStatus) : 'open'
     groups.get(status)?.push(item)
   }
@@ -138,23 +136,17 @@ function byCreatedAtAsc(a: TaskItem, b: TaskItem): number {
   return Date.parse(a.createdAt) - Date.parse(b.createdAt)
 }
 
-function matchesQuery(item: TaskItem, query: string): boolean {
-  return query === '' || item.title.toLowerCase().includes(query) || item.id.toLowerCase().includes(query)
-}
-
 // buildTaskTree ignores the input array's order entirely: roots are re-sorted
 // newest-first, children oldest-first, regardless of how items arrived. This
 // guards against the store returning created_at DESC for one filter branch
-// and ASC for another (see module doc). search narrows visibility further to
-// title/id substring matches, riding the same ancestor-of-a-match propagation
-// the status filter uses, and so does matches, a saved view's conditions.
+// and ASC for another (see module doc). matches (the search box's query)
+// narrows visibility further, riding the same ancestor-of-a-match propagation
+// the status filter uses.
 export function buildTaskTree(
   items: readonly TaskItem[],
   filter: TaskFilterId,
-  search = '',
   matches: (item: TaskItem) => boolean = () => true,
 ): TaskTreeNode[] {
-  const query = search.trim().toLowerCase()
   const ids = new Set(items.map((item) => item.id))
   const childrenByParent = new Map<string, TaskItem[]>()
   for (const item of items) {
@@ -174,9 +166,7 @@ export function buildTaskTree(
       { total: 0, done: 0 },
     )
 
-    const visible =
-      (matchesTaskFilter(item, filter) && matchesQuery(item, query) && matches(item)) ||
-      children.some((child) => child.visible)
+    const visible = (matchesTaskFilter(item, filter) && matches(item)) || children.some((child) => child.visible)
 
     return { item, children, visible, counts }
   }
