@@ -179,10 +179,10 @@ func (ctrl *Controller) AgentWorkspaces(w http.ResponseWriter, r *http.Request) 
 		available, errMsg = false, agentErrorMessage(avErr)
 	}
 	editorCommand, editorTitle := ctrl.core.AgentWorkspaces.Editor(r.Context())
-	presets := ctrl.core.AgentWorkspaces.Presets(r.Context())
+	presets := ctrl.core.AgentWorkspaces.Presets(r.Context(), "")
 	return server.JSON(w, http.StatusOK, agentWorkspacesResponse{
 		Root:        ctrl.core.RuntimePaths().AgentWorkspacesDir,
-		RootProblem: ctrl.core.AgentWorkspaces.RootProblem(r.Context()),
+		RootProblem: ctrl.core.AgentWorkspaces.RootProblem(r.Context(), ""),
 		Available:   available,
 		Error:       errMsg,
 		Workspaces:  toAgentWorkspaceViews(workspaces),
@@ -394,7 +394,7 @@ type agentMCPServerView struct {
 }
 
 func (ctrl *Controller) mcpCatalogueViews(r *http.Request) []agentMCPServerView {
-	items := ctrl.core.AgentWorkspaces.MCPCatalogue(r.Context())
+	items := ctrl.core.AgentWorkspaces.MCPCatalogue(r.Context(), "")
 	out := make([]agentMCPServerView, 0, len(items))
 	for _, item := range items {
 		out = append(out, agentMCPServerView{
@@ -442,7 +442,7 @@ func (ctrl *Controller) AgentMCPImport(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return err
 	}
-	added, err := ctrl.core.AgentWorkspaces.ImportMCPServers(r.Context(), body.JSON)
+	added, err := ctrl.core.AgentWorkspaces.ImportMCPServers(r.Context(), "", body.JSON)
 	if err != nil {
 		return err
 	}
@@ -465,7 +465,7 @@ func (ctrl *Controller) AgentMCPRemove(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return err
 	}
-	if err := ctrl.core.AgentWorkspaces.RemoveMCPServer(r.Context(), body.ID); err != nil {
+	if err := ctrl.core.AgentWorkspaces.RemoveMCPServer(r.Context(), "", body.ID); err != nil {
 		return err
 	}
 	return server.JSON(w, http.StatusOK, agentMCPCatalogueResponse{Servers: ctrl.mcpCatalogueViews(r)})
@@ -513,7 +513,8 @@ func (ctrl *Controller) AgentSkillPackages(w http.ResponseWriter, r *http.Reques
 	if _, err := terminalBody[struct{}](ctrl, w, r); err != nil {
 		return err
 	}
-	items, names, problem := ctrl.core.AgentWorkspaces.SkillPackages(r.Context())
+	library := ctrl.core.AgentWorkspaces.SkillPackages(r.Context(), "")
+	items, names, problem := library.Packages, library.Names, library.Problem
 	out := make([]agentSkillPackageView, 0, len(items))
 	for _, item := range items {
 		members := make([]agentSkillMemberView, 0, len(item.Members))

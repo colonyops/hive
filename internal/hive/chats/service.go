@@ -203,6 +203,9 @@ func (s *Service) catalogue(ctx context.Context) []agentws.CatalogueEntry {
 // not where it was configured (spec §7.2) — and with a free-form command the
 // only honest way to say it is to show the command.
 type WorkspaceView struct {
+	// Server is the server under servers: that hosts the workspace, set by
+	// a desktop that lists it, and empty for the host's own.
+	Server  string   `json:"server,omitempty"`
 	Dir     string   `json:"dir"`
 	Name    string   `json:"name"`
 	Command string   `json:"command"`
@@ -226,6 +229,8 @@ type WorkspaceView struct {
 
 // SessionView is one row of a workspace's session list.
 type SessionView struct {
+	// Server is as on WorkspaceView.
+	Server       string `json:"server,omitempty"`
 	ID           string `json:"id"`
 	LegacyID     string `json:"legacyId"`
 	Workspace    string `json:"workspace"`

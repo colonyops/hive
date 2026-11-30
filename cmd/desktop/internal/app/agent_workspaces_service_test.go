@@ -1125,7 +1125,8 @@ func TestSkillPackagesResolveMembers(t *testing.T) {
 
 	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"})
 
-	items, names, problem := svc.SkillPackages(t.Context())
+	library := svc.SkillPackages(t.Context(), "")
+	items, names, problem := library.Packages, library.Names, library.Problem
 	assert.Empty(t, problem)
 	byName := map[string]chats.SkillPackageItem{}
 	for _, item := range items {
@@ -1220,11 +1221,11 @@ func TestImportAndRemoveMCPServers(t *testing.T) {
 	root := t.TempDir()
 	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"})
 
-	added, err := svc.ImportMCPServers(t.Context(), `{"mcpServers": {"paperless": {"command": "uvx", "args": ["paperless-mcp"]}}}`)
+	added, err := svc.ImportMCPServers(t.Context(), "", `{"mcpServers": {"paperless": {"command": "uvx", "args": ["paperless-mcp"]}}}`)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"paperless"}, added)
 
-	catalogue := svc.MCPCatalogue(t.Context())
+	catalogue := svc.MCPCatalogue(t.Context(), "")
 	byID := make(map[string]chats.MCPCatalogueItem, len(catalogue))
 	for _, item := range catalogue {
 		byID[item.ID] = item
@@ -1235,16 +1236,16 @@ func TestImportAndRemoveMCPServers(t *testing.T) {
 	require.Contains(t, byID, "playwright", "the shipped catalogue is part of the merged view")
 	assert.True(t, byID["playwright"].Shipped)
 
-	_, err = svc.ImportMCPServers(t.Context(), `{"paperless": {"command": "uvx"}}`)
+	_, err = svc.ImportMCPServers(t.Context(), "", `{"paperless": {"command": "uvx"}}`)
 	require.Error(t, err)
 	assert.Equal(t, KindConflict, KindOf(err))
 
-	require.NoError(t, svc.RemoveMCPServer(t.Context(), "paperless"))
-	err = svc.RemoveMCPServer(t.Context(), "paperless")
+	require.NoError(t, svc.RemoveMCPServer(t.Context(), "", "paperless"))
+	err = svc.RemoveMCPServer(t.Context(), "", "paperless")
 	require.Error(t, err)
 	assert.Equal(t, KindNotFound, KindOf(err))
 
-	err = svc.RemoveMCPServer(t.Context(), "playwright")
+	err = svc.RemoveMCPServer(t.Context(), "", "playwright")
 	require.Error(t, err)
 	assert.Equal(t, KindInvalid, KindOf(err), "a shipped entry is disabled per workspace, never removed")
 }
@@ -1259,7 +1260,7 @@ func TestCatalogueResolvesTheDesktopsOwnEndpoint(t *testing.T) {
 	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"})
 
 	byID := make(map[string]chats.MCPCatalogueItem)
-	for _, item := range svc.MCPCatalogue(t.Context()) {
+	for _, item := range svc.MCPCatalogue(t.Context(), "") {
 		byID[item.ID] = item
 	}
 
@@ -1282,7 +1283,7 @@ func TestCatalogueReportsAProblemWhenTheServerIsDown(t *testing.T) {
 	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": "true"}, withMCPBase(""))
 
 	byID := make(map[string]chats.MCPCatalogueItem)
-	for _, item := range svc.MCPCatalogue(t.Context()) {
+	for _, item := range svc.MCPCatalogue(t.Context(), "") {
 		byID[item.ID] = item
 	}
 
@@ -1293,7 +1294,7 @@ func TestCatalogueReportsAProblemWhenTheServerIsDown(t *testing.T) {
 
 func mcpCatalogueItem(t *testing.T, svc *testWorkspaces, id string) chats.MCPCatalogueItem {
 	t.Helper()
-	for _, item := range svc.MCPCatalogue(t.Context()) {
+	for _, item := range svc.MCPCatalogue(t.Context(), "") {
 		if item.ID == id {
 			return item
 		}
@@ -1434,7 +1435,7 @@ func TestPresetsSeedFromHiveProfiles(t *testing.T) {
 	})
 
 	byID := map[string]agentws.Preset{}
-	for _, p := range svc.Presets(t.Context()) {
+	for _, p := range svc.Presets(t.Context(), "") {
 		byID[p.ID] = p
 	}
 

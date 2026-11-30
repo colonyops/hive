@@ -224,6 +224,7 @@ func (s *ReviewService) chatTargets(ctx context.Context, id string) ([]resolvedT
 			Label:     chat.Workspace + " / " + chat.Name,
 			Status:    string(status),
 			deliverTo: chat.Pane,
+			server:    chat.Server,
 		})
 	}
 	return targets, nil
