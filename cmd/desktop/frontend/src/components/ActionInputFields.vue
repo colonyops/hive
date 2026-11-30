@@ -4,7 +4,7 @@
 // own repository/name/agent fields.
 import { computed } from 'vue'
 import { SelectField, TextareaField, TextField } from '../pipeline/fields'
-import type { InputSpec } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/actions/models'
+import type { InputSpec } from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/actions/models'
 import { type ActionInputValues, inputLabel } from '../lib/actionInputs'
 
 const props = defineProps<{ inputs: InputSpec[]; modelValue: ActionInputValues }>()

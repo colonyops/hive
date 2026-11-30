@@ -1,1 +1,1 @@
-export type { Project } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/sources/posthog/models'
+export type { Project } from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/sources/posthog/models'

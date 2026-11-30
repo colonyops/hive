@@ -42,7 +42,7 @@ panel filters on both.
 | -------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Runtime  | How heavy is the app and what it spawned?         | `process.*` gauges (`cmd/desktop/internal/app/procstats`), Go runtime metrics, `target_info`                                    |
 | Terminal | Is terminal output keeping up?                    | `tmux.stream.*` (`internal/platform/tmux/control`), `terminal.attach` spans                                                    |
-| Sources  | Why is my feed stale, and am I near a rate limit? | `ingest.tick` and `ingest.source <kind>` spans, `source.*` and otelhttp metrics (`cmd/desktop/internal/app/sources/...`)        |
+| Sources  | Why is my feed stale, and am I near a rate limit? | `ingest.tick` and `ingest.source <kind>` spans, `source.*` and otelhttp metrics (`internal/hive/pipeline/sources/...`)        |
 | Drive    | Are documents slow, refused, or missing changes?  | `drive.*` (`internal/hive/drive`), `fswatch.*` (`internal/platform/fswatch`), `mcp.server.operation.duration` (`cmd/desktop/internal/adapter/mcpsrv`) |
 | Logs     | What went wrong?                                  | The zerolog bridge, as `service_name="hive-desktop"`                                                                |
 | Traces   | What triggered work, and how long did it take?    | Root spans (including `mcp.tool <name>`, one per agent tool call, `ui.drive <command>`, one per Drive command the user gave, and `drive.watch change`, one per change on disk), error spans, and HTTP spans with no trigger above them |

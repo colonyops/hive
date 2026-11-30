@@ -1,8 +1,8 @@
 package app
 
 import (
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
-	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
+	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
 )
 
 // starterSeed is the graph a freshly seeded workspace begins with: a few

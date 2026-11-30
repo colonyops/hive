@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/profileimg"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
-	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/hive/pipeline/sourcemark"
+	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 	"github.com/colonyops/hive/internal/platform/credentials"
 )

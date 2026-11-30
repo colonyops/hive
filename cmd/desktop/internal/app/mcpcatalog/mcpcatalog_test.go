@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/docstest"
+	"github.com/colonyops/hive/internal/hive/pipeline/docstest"
 )
 
 // TestRegistryDocsBijection is the coupling that lets the catalogue document

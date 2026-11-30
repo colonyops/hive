@@ -19,7 +19,7 @@ import Kbd from '@hive/ui/components/ui/Kbd.vue'
 import SegmentedControl, { type SegmentedControlOption } from '@hive/ui/components/ui/SegmentedControl.vue'
 import TextArea from '@hive/ui/components/ui/TextArea.vue'
 import TextInput from '@hive/ui/components/ui/TextInput.vue'
-import type { InputSpec } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/actions/models'
+import type { InputSpec } from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/actions/models'
 import type {
   SessionCreateFailure,
   SessionLaunchOptions,

@@ -37,11 +37,11 @@ import (
 
 	hivetmpl "github.com/colonyops/hive/pkg/tmpl"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/applets"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/mcpcatalog"
+	"github.com/colonyops/hive/internal/hive/pipeline/actions"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 )
 
 //go:embed templates/*.tmpl

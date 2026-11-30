@@ -8,13 +8,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 
 // filterableItem is the GitHub item shape a github-filter node inspects, read
 // off a message's Payload. It mirrors the json tags of
-// cmd/desktop/internal/app/sources/github/feed.Item — the same shape github_source.go
+// internal/hive/pipeline/sources/github/feed.Item — the same shape github_source.go
 // encodes as a message payload. Fields it does not name are ignored.
 type filterableItem struct {
 	Repo   string   `json:"repo"`

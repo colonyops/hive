@@ -4,8 +4,8 @@ import (
 	"context"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/ingest"
-	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/rss"
+	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/rss"
 )
 
 // SourcesService is ingestion on demand: a producer tick someone asked for

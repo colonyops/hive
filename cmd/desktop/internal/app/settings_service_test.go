@@ -13,10 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/ingest"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/connector"
-	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
-	ghclient "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github/ghclient"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/connector"
+	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
+	ghclient "github.com/colonyops/hive/internal/hive/pipeline/sources/github/ghclient"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
 	"github.com/colonyops/hive/internal/platform/credentials"

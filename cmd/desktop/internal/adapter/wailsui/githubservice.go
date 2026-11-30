@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
+	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
 )
 
 // GitHubService exposes the GitHub connector's connection to the frontend:

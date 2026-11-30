@@ -14,7 +14,7 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as posthog$0 from "../../app/sources/posthog/models.js";
+import * as posthog$0 from "../../../../../internal/hive/pipeline/sources/posthog/models.js";
 
 export function Connect(url: string, token: string, projectID: number): $CancellablePromise<posthog$0.Project> {
     return $Call.ByID(3149557379, url, token, projectID);

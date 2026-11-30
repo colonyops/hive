@@ -84,7 +84,7 @@ type Overlay struct {
 // value" — clearing labels and leaving labels alone are different intents.
 //
 // The set is deliberately narrow: it is exactly what the desktop's GitHub
-// classifier reads (cmd/desktop/internal/app/sources/github/classify.go), plus the
+// classifier reads (internal/hive/pipeline/sources/github/classify.go), plus the
 // display fields needed to keep a mutated item legible in the feed.
 type Mutations struct {
 	// State is open, closed, or merged. It drives the classifier's lifecycle

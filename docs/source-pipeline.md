@@ -182,7 +182,7 @@ serialized, so function nodes access `msg.Payload`, `msg.Key`, `msg.ID`, and
 ## Flows
 
 Flow definitions live in `flows/*.yaml`; the filename stem is the flow id.
-`cmd/desktop/internal/app/flow` strictly decodes and validates every file.
+`internal/hive/pipeline/flow` strictly decodes and validates every file.
 The top-level shape is:
 
 ```yaml
@@ -195,7 +195,7 @@ wires: []
 ```
 
 Source node types are namespaced `sources.<name>` and come from the connector
-registry (`cmd/desktop/internal/app/sources`, ADR source-connector-registry) rather than being listed in the
+registry (`internal/hive/pipeline/sources`, ADR source-connector-registry) rather than being listed in the
 flow package; the rest are declared in `flow` directly. Supported node types
 are:
 
@@ -339,8 +339,8 @@ Remaining work is intentionally outside this pipeline’s persistence model:
 | Concern | Path |
 | --- | --- |
 | Pipeline database and retention | `internal/hive/pipeline/store/` |
-| Ingestion and source classification | `cmd/desktop/internal/app/ingest/producer.go`, `cmd/desktop/internal/app/sources/github/classify.go`, `internal/hive/pipeline/sources/canonical/` (the shared user-shaped-payload contract), `cmd/desktop/internal/app/sources/webhook/`, `cmd/desktop/internal/app/sources/exec/` |
-| Flow schema and loader | `cmd/desktop/internal/app/flow/` |
+| Ingestion and source classification | `cmd/desktop/internal/app/ingest/producer.go`, `internal/hive/pipeline/sources/github/classify.go`, `internal/hive/pipeline/sources/canonical/` (the shared user-shaped-payload contract), `internal/hive/pipeline/sources/webhook/`, `internal/hive/pipeline/sources/exec/` |
+| Flow schema and loader | `internal/hive/pipeline/flow/` |
 | Output-command dispatch and executors | `cmd/desktop/internal/app/dispatch/` |
 | Inbox orchestration | `cmd/desktop/internal/app/inbox_service.go` |
 | Wails pipeline API | `cmd/desktop/internal/adapter/wailsui/pipelineservice.go` |

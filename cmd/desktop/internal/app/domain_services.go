@@ -5,15 +5,15 @@ import (
 	"net"
 	"strconv"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/actions"
 	"github.com/colonyops/hive/cmd/desktop/internal/app/prompts"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/gitea"
-	ghsource "github.com/colonyops/hive/cmd/desktop/internal/app/sources/github"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/grafana"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/posthog"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/webhook"
+	"github.com/colonyops/hive/internal/hive/pipeline/actions"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/gitea"
+	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/grafana"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/posthog"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/webhook"
 )
 
 // The services in this file are thin. They exist so App is the single

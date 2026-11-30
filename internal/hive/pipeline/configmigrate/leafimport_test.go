@@ -23,8 +23,8 @@ func TestLeafPackage_DoesNotImportDomainPackages(t *testing.T) {
 	forbidden := []string{
 		"github.com/colonyops/hive/cmd/desktop/internal/app",
 		"github.com/colonyops/hive/internal/hive/pipeline/settings",
-		"github.com/colonyops/hive/cmd/desktop/internal/app/flow",
-		"github.com/colonyops/hive/cmd/desktop/internal/app/actions",
+		"github.com/colonyops/hive/internal/hive/pipeline/flow",
+		"github.com/colonyops/hive/internal/hive/pipeline/actions",
 		"github.com/colonyops/hive/cmd/desktop/internal/app/agentws",
 	}
 

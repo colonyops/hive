@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/sources/posthog"
+	"github.com/colonyops/hive/internal/hive/pipeline/sources/posthog"
 )
 
 // PostHogService exposes the PostHog project auth to the frontend. It is one

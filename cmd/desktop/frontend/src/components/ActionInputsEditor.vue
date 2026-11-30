@@ -6,7 +6,7 @@ import IconTrash from '~icons/lucide/trash-2'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import AppCheckbox from '@hive/ui/components/ui/AppCheckbox.vue'
 import { SelectField, TextareaField, TextField } from '../pipeline/fields'
-import type { InputSpec } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/actions/models'
+import type { InputSpec } from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/actions/models'
 
 const props = defineProps<{ modelValue: InputSpec[] }>()
 const emit = defineEmits<{ 'update:modelValue': [inputs: InputSpec[]] }>()

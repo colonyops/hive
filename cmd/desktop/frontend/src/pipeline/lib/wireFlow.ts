@@ -15,7 +15,7 @@
 import type {
   Layout as WireLayoutModel,
   NodePosition,
-} from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/flow/models'
+} from '../../../bindings/github.com/colonyops/hive/internal/hive/pipeline/flow/models'
 import type { FlowSummary } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
 import type { NodeRunRecord } from '../../../bindings/github.com/colonyops/hive/internal/hive/pipeline/store/stores/models'
 import type { Flow, FlowNode, Wire } from '../types'

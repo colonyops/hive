@@ -12,7 +12,7 @@ import {
 import type {
   EditableAction,
   Launcher,
-} from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/actions/models'
+} from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/actions/models'
 import { useWailsEvent } from './useWailsEvent'
 
 export type { EditableAction, Launcher }

@@ -14,7 +14,7 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as grafana$0 from "../../app/sources/grafana/models.js";
+import * as grafana$0 from "../../../../../internal/hive/pipeline/sources/grafana/models.js";
 
 export function Connect(url: string, token: string): $CancellablePromise<grafana$0.Stack> {
     return $Call.ByID(2089627967, url, token);

@@ -6,7 +6,7 @@ import IconPlay from '~icons/lucide/play'
 import ActionInputFields from './ActionInputFields.vue'
 import BaseButton from '@hive/ui/components/ui/BaseButton.vue'
 import BaseModal from '@hive/ui/components/ui/BaseModal.vue'
-import type { InputSpec } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/actions/models'
+import type { InputSpec } from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/actions/models'
 import { type ActionInputValues, initialActionInputs, validateActionInputs } from '../lib/actionInputs'
 import { seedRef } from '@hive/ui/lib/seedRef'
 

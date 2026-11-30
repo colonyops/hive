@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/flow"
 )
 
 // UnroutedNodeID is the Discard.NodeID recorded for a message that matched no

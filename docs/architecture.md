@@ -32,7 +32,7 @@ individual choices; this document describes the shape everything fits into.
 > RPCs that existed only to feed it. Flow execution no longer depends on a
 > window being open.
 >
-> Source connectors are declared: `cmd/desktop/internal/app/sources` holds a registry of
+> Source connectors are declared: `internal/hive/pipeline/sources` holds a registry of
 > `connector.Descriptor`s — type, title, pull/push mode, stability, declared
 > capabilities, config schema — and `connector.Factory` constructs instances
 > where their dependencies live. The producer reads a capability off the
@@ -403,9 +403,6 @@ cmd/desktop/internal/
     errors.go                     # Error{Kind, Msg, Err}; Kind enum
     inbox_service.go              # item queries, triage, action-item decoding
                                   #   over store/ — no separate inbox/ package
-    flow/                         # flow YAML: parse, validate, save, watch, layout
-      docs/                       # per-node-type markdown — read by the node drawer
-                                  #   AND by an LLM (ADR go-owned-llm-prompts)
     runtime/                      # graph engine
       runtime.go                  #   package doc, Runner Options — no DB writes;
                                   #   durable KV reads via the KVReader port
@@ -423,25 +420,12 @@ cmd/desktop/internal/
                                   #   plus the fixed-pitch subset, one cached
                                   #   pass (ADRs terminal-typography-is-configurable,
                                   #   the-app-s-faces-are-picked-from-installed-fonts-not-from-a-bundled-set)
-    sources/                      # connector registry
-      registry.go                 #   the map of descriptors, in one file
-      connector/                  #   the vocabulary — a leaf, so a connector can
-                                  #   name it without importing the registry back
-      github/                     #   Descriptor + Config + Factory
-        feed/                     #   fetch layer: per-account response cache,
-                                  #   conditional requests, rate-limit cooldown
-        ghclient/                 #   the owned GitHub HTTP client (ADR owned-github-client)
-      gitea/                      #   Descriptor + Config + Factory; Gitea and Forgejo
-        giteaclient/              #   the owned Gitea HTTP client
-      webhook/                    #   Descriptor + Config + Factory; local ingress
     ingest/                       # producer loop, classification, absence, snapshots
     hivewatch/                    # the poller for hive.db state another process writes
       resolver.go                 #   the flow set -> live connector instances
     dispatch/                     # output worker, Dispatcher, executors; also
                                   #   where SystemNotifier (the notify port) is
                                   #   declared — consumer-defined, no notify/ package
-    actions/                      # actions.yml catalog, editable model
-      docs/                       # per-action-type markdown
     applets/                      # applet.yaml, catalog, built-ins, the window.hive script
     prompts/                      # Go-owned LLM prompt templates + registry (ADR go-owned-llm-prompts)
       templates/                 #   .tmpl files the registry renders
@@ -587,9 +571,24 @@ internal/                         # the hive engine both programs run on (see
                                   #     file; versioned config migrations
       events/                     #     the pipeline's typed bus
       jobs/  activity/            #     domain types, enums, Recorder ports
-      sources/                    #     leaves every connector shares:
+      flow/                       #     flow YAML: parse, validate, save, watch, layout
+        docs/                     #       per-node-type markdown — read by the node
+                                  #       drawer AND by an LLM (ADR go-owned-llm-prompts)
+      actions/                    #     actions.yml catalog, editable model
+        docs/                     #       per-action-type markdown
+      sources/                    #     connector registry (registry.go), plus the
+                                  #     leaves every connector shares:
                                   #     sourcehttp/ (ADR source-http-toolkit),
                                   #     itemtext/, canonical/, bindingstore/
+        connector/                #       the vocabulary — a leaf, so a connector can
+                                  #       name it without importing the registry back
+        github/                   #       Descriptor + Config + Factory
+          feed/                   #         fetch layer: per-account response cache,
+                                  #         conditional requests, rate-limit cooldown
+          ghclient/               #         the owned GitHub HTTP client (ADR owned-github-client)
+        gitea/                    #       Descriptor + Config + Factory; Gitea and Forgejo
+          giteaclient/            #         the owned Gitea HTTP client
+        webhook/                  #       Descriptor + Config + Factory; local ingress
       icons/  slug/  sourcemark/  #     feed glyphs, slugs, webhook image marks
       dirwatch/                   #     the debounced directory watcher behind
                                   #     actions, flows and agentws hot-reload
@@ -628,11 +627,11 @@ has per-type config.
 
 | Extension | Registry | Adding one means |
 | --- | --- | --- |
-| **Node type** | `app/flow` + `app/runtime` | config struct + `Inputs`/`Outputs`/`Validate` and one line in `flow`'s registry; one line in `runtime`'s behaviour registry saying what it does with a message (relay, sink, or process); `flow/docs/<type>.md`; plus `nodes/<type>/{config.ts,editor.vue,index.ts}` for the editor. A test fails if a type is in one registry and not the other |
-| **Action type** | `app/actions` | config struct + `Validate`, one registry line, `actions/docs/<type>.md`, an `Executor`, one dispatcher line, the editable-catalog branch, and the YAML writer branch (`actionNode` in `store.go`) — the writer and the editable catalog both fail closed on a registered type with no branch, enforced by a registry-ranging roundtrip test. **Envelope fields are not part of that checklist**: `targets`, `icon`, `applies_to`, `show_in_detail` and the declared `inputs` a new type inherits for free, because every type renders over the same `OutputData` (ADR action-declared-inputs, ADR actions-target-terminal-sessions-and-windows, ADR the-code-status-bar-offers-configured-actions-as-a-statusbar-target). A type that cannot serve a terminal target says so in `TerminalCapable`, beside `HeadlessCapable`, and `validateActions` refuses the declaration. A thing that does not dispatch at all is not an action type: the pop-up launchers are their own list in the same file, with their own struct and no envelope (ADR launchers-are-their-own-list-in-actions-yml) |
-| **Source connector** | `app/sources` | a `Descriptor`, a config struct with `Validate`, and a `Factory` — plus one line in `sources/registry.go` and one in `app`'s factory map. `flow`'s and `runtime`'s registries derive their entries, so neither is touched, and a test pins the Go registry against the frontend's `nodes/<type>/` directories. Still needs `flow/docs/<type>.md` and a `nodes/<type>/` editor entry until forms are schema-driven — but not a Settings ▸ Integrations entry: its presentation/drawer maps are an optional frontend nicety keyed by connector type, and a type they don't know still renders a generic card rather than being dropped (a spec pins that fallback), so a connector is functional in Settings before its presentation lands |
+| **Node type** | `pipeline/flow` + `app/runtime` | config struct + `Inputs`/`Outputs`/`Validate` and one line in `flow`'s registry; one line in `runtime`'s behaviour registry saying what it does with a message (relay, sink, or process); `flow/docs/<type>.md`; plus `nodes/<type>/{config.ts,editor.vue,index.ts}` for the editor. A test fails if a type is in one registry and not the other |
+| **Action type** | `pipeline/actions` | config struct + `Validate`, one registry line, `actions/docs/<type>.md`, an `Executor`, one dispatcher line, the editable-catalog branch, and the YAML writer branch (`actionNode` in `store.go`) — the writer and the editable catalog both fail closed on a registered type with no branch, enforced by a registry-ranging roundtrip test. **Envelope fields are not part of that checklist**: `targets`, `icon`, `applies_to`, `show_in_detail` and the declared `inputs` a new type inherits for free, because every type renders over the same `OutputData` (ADR action-declared-inputs, ADR actions-target-terminal-sessions-and-windows, ADR the-code-status-bar-offers-configured-actions-as-a-statusbar-target). A type that cannot serve a terminal target says so in `TerminalCapable`, beside `HeadlessCapable`, and `validateActions` refuses the declaration. A thing that does not dispatch at all is not an action type: the pop-up launchers are their own list in the same file, with their own struct and no envelope (ADR launchers-are-their-own-list-in-actions-yml) |
+| **Source connector** | `pipeline/sources` | a `Descriptor`, a config struct with `Validate`, and a `Factory` — plus one line in `sources/registry.go` and one in `app`'s factory map. `flow`'s and `runtime`'s registries derive their entries, so neither is touched, and a test pins the Go registry against the frontend's `nodes/<type>/` directories. Still needs `flow/docs/<type>.md` and a `nodes/<type>/` editor entry until forms are schema-driven — but not a Settings ▸ Integrations entry: its presentation/drawer maps are an optional frontend nicety keyed by connector type, and a type they don't know still renders a generic card rather than being dropped (a spec pins that fallback), so a connector is functional in Settings before its presentation lands |
 | **Script runtime** | `app/runtime` | a `ScriptRuntime` implementation and one registry line |
-| **MCP server type** | `app/mcpcatalog` | a `Descriptor` carrying a fixed `Server` (transport, command/args/env or url/headers) and one registry line, plus `mcpcatalog/docs/<type>.md` — a registry↔docs bijection test fails an entry with no doc. This is the connector precedent (`app/sources`) extended minus its config factory: a shipped entry carries no per-workspace configuration in M1, so there is nothing for a factory to construct |
+| **MCP server type** | `app/mcpcatalog` | a `Descriptor` carrying a fixed `Server` (transport, command/args/env or url/headers) and one registry line, plus `mcpcatalog/docs/<type>.md` — a registry↔docs bijection test fails an entry with no doc. This is the connector precedent (`pipeline/sources`) extended minus its config factory: a shipped entry carries no per-workspace configuration in M1, so there is nothing for a factory to construct |
 
 ### Documentation is part of the declaration
 
@@ -876,7 +875,7 @@ whatever multi-account isolation the store otherwise provides. That trade
 serves one purpose — a headless run (CI, the server build, the e2e harness)
 with one identity and no keychain to read — and is the wrong tool on a machine
 actually juggling several accounts. Acquisition belongs to the connector:
-GitHub's device flow lives in `app/sources/github`, while Grafana is a
+GitHub's device flow lives in `pipeline/sources/github`, while Grafana is a
 secret-marked config field with no state machine. A self-hosted provider binds
 its host to the account at connect time and stores it beside the credential
 (`grafana-stacks.json`, `posthog-projects.json`, `gitea-instances.json`), so
