@@ -13,7 +13,7 @@ individual choices; this document describes the shape everything fits into.
 > the `app`/`adapter` split (`cmd/desktop/internal/app/` is the core,
 > `cmd/desktop/internal/adapter/wailsui/` holds every Wails service, `cmd/desktop/*.go` is
 > `main()` plus build info), the `app.App` facade with one service per
-> domain, `app.Error` with its `Kind` vocabulary, the typed `app/events` bus,
+> domain, `app.Error` with its `Kind` vocabulary, the typed `pipeline/events` bus,
 > and `context.Context` first on every core method.
 >
 > Several of those are enforced rather than reviewed: `depguard` fails a core
@@ -820,7 +820,7 @@ work on one database never commits or rolls back writes on the other. (ADR
 
 ### Events
 
-The core publishes **payload-carrying typed events** to `app/events`.
+The core publishes **payload-carrying typed events** to `pipeline/events`.
 Subscribers declare a delivery policy: coalesce-and-drop for a GUI that only
 needs the latest state, buffered/blocking for a consumer that must see every
 message.
@@ -3209,7 +3209,9 @@ match existing `schema_migrations` rows. Once a migration appears in a
 release, its filename and contents are immutable; later migrations append
 contiguous versions above it. `scripts/check-migration-order.sh` compares
 the tree with the latest reachable `v*` release tag, and both the normal
-quality gate and the release CLI run it.
+quality gate and the release CLI run it. A migration directory can move: the
+caller then passes the released directory as the second argument, and the
+script compares against it until a release tags the new path.
 
 ## Open questions
 

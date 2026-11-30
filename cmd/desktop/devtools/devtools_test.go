@@ -392,7 +392,7 @@ func TestLockRejectsDifferentOwner(t *testing.T) {
 }
 
 // devproxy duplicates the env name rather than importing internal/hive/pipeline/settings,
-// which keeps cmd/desktop/devserver free of any dependency on app packages. devtools
+// which keeps cmd/desktop/devserver free of a dependency on the desktop settings. devtools
 // imports both, so it is the one place the two spellings can be compared.
 func TestDevproxyEnvNameMatchesSettings(t *testing.T) {
 	assert.Equal(t, settings.EnvGitHubAPIBase, devproxy.EnvAPIBase)

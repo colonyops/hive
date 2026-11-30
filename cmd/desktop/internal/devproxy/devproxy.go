@@ -110,7 +110,7 @@ func ListenFromConfig(root string) string {
 
 // EnvAPIBase names the desktop setting this package's address feeds. It is
 // duplicated from internal/hive/pipeline/settings rather than imported because
-// cmd/desktop/devserver must not depend on an app package for a string (ADR devserver-github-proxy: the
+// cmd/desktop/devserver must not depend on the desktop settings package for a string (ADR devserver-github-proxy: the
 // app does not import devserver and devserver does not import the app), and
 // both binaries need the name — devtools to read it, devserver to name it in
 // the hint it prints at startup. cmd/desktop/devtools imports both packages and asserts

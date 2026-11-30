@@ -6,6 +6,8 @@ import (
 	"github.com/colonyops/hive/internal/platform/observe"
 )
 
+// The scope name keeps the path from before the move to internal/hive/pipeline,
+// so existing dashboards and queries keep their series.
 var meter = observe.Meter("/internal/app/sources/sourcehttp")
 
 // A gauge, not a counter: a provider's window resets, so the last reading is
