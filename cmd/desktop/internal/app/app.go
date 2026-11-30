@@ -191,6 +191,10 @@ type App struct {
 	sessions sessionapi.API
 	// hiveDaemon is set when experimental.daemon routes sessions to it.
 	hiveDaemon *daemonclient.Client
+	// daemonPipeline is whether the hive daemon hosted the pipeline when this
+	// app last asked. With the lock held elsewhere, it makes this app the
+	// daemon's client.
+	daemonPipeline atomic.Bool
 	// A config reload swaps in a new fleet, so load it on each use.
 	hiveServers atomic.Pointer[servers.Fleet]
 	// hiveVersion is this build's version, which a server version error names.
@@ -305,17 +309,6 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		cancel()
 		return nil, fmt.Errorf("open desktop store: %w", err)
 	}
-	a.ownership, err = pipeline.Claim(ctx, cfg.Logger, cfg.Paths.StateDir, db)
-	if err != nil {
-		cancel()
-		return nil, errors.Join(err, db.Close())
-	}
-	built := false
-	defer func() {
-		if !built {
-			_ = a.ownership.Release()
-		}
-	}()
 	a.db = db
 	a.Stores = datastores.New(db, datastores.Options{Logger: cfg.Logger})
 
@@ -333,6 +326,21 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		cancel()
 		return nil, err
 	}
+	// After the runtime, which builds the daemon client, and before the claim:
+	// asking the daemon first lets it take the free lock, and this app then
+	// runs as its client.
+	a.joinDaemonPipeline(ctx)
+	a.ownership, err = pipeline.Claim(ctx, cfg.Logger, cfg.Paths.StateDir, db)
+	if err != nil {
+		cancel()
+		return nil, errors.Join(err, a.hiveRuntime.Close(), db.Close())
+	}
+	built := false
+	defer func() {
+		if !built {
+			_ = a.ownership.Release()
+		}
+	}()
 	a.hiveWatcher = hivewatch.New(hiveWatchInterval, cfg.Logger,
 		sessionsProbe(a.sessions.ListSessions, a.Events),
 		tasksProbe(a.hive.HC().Fingerprint, a.Events),
@@ -969,7 +977,7 @@ func environmentAgentOverride(value string, profiles []string) string {
 func (a *App) openWebhook(_ context.Context, cfg Config) {
 	a.webhookHost = cfg.Settings.HTTP.Host
 	a.webhookPort = cfg.Settings.HTTP.Port
-	if !cfg.Settings.HTTP.Enabled {
+	if !cfg.Settings.HTTP.Enabled || a.PipelineClient() {
 		return
 	}
 	if cfg.MockMode != "" && !cfg.Settings.EnvironmentOverridden(settings.EnvHTTPPort) {

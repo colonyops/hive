@@ -36,8 +36,14 @@ type Endpoint struct {
 	Pipeline string `json:"pipeline,omitempty"`
 }
 
-// PipelineOwner is a desktop that runs the pipeline when it holds the lock.
-const PipelineOwner = "owner"
+const (
+	// PipelineOwner is a desktop that runs the pipeline when it holds the
+	// lock.
+	PipelineOwner = "owner"
+	// PipelineClient is a desktop that left the pipeline to the hive daemon.
+	// It takes the lock only when the daemon lets go of it.
+	PipelineClient = "client"
+)
 
 // HoldsPipelineWithoutLock reports a live desktop that runs the pipeline
 // without the pipeline lock: one from before the lock, which wrote no
