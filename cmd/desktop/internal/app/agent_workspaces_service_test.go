@@ -1006,7 +1006,7 @@ func TestStartScheduledSessionFramesThePromptAndHandsOutTheToken(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	captured := filepath.Join(t.TempDir(), "launch")
-	agentCmd := fakeAgentBinary(t, "claude", `sh -c 'printf "%s\n" "$@" > "$0.args"; env > "$0.env"; exec cat' `+captured+` "$@"`)
+	agentCmd := fakeAgentBinary(t, "claude", `sh -c 'printf "%s\n" "$@" > "$0.args.tmp" && mv "$0.args.tmp" "$0.args"; env > "$0.env.tmp" && mv "$0.env.tmp" "$0.env"; exec cat' `+captured+` "$@"`)
 	writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", agentCmd+agentws.PromptTail, ""))
 	svc := newTestAgentWorkspacesService(t, root, map[string]string{"claude": agentCmd}, withHiveCLI("/opt/hive/bin/hive"), withMCPBase("http://127.0.0.1:4321"))
 

@@ -169,7 +169,7 @@ func TestLaunchHandsTheChatItsTokenAndPutsTheHostsHiveFirst(t *testing.T) {
 			t.Parallel()
 			root := t.TempDir()
 			envFile := filepath.Join(t.TempDir(), "env")
-			agent := fakeAgentBinary(t, "claude", `sh -c 'env > "$0"; exec cat' `+envFile)
+			agent := fakeAgentBinary(t, "claude", `sh -c 'env > "$0.tmp" && mv "$0.tmp" "$0"; exec cat' `+envFile)
 			writeAgentWorkspaceManifest(t, root, "demo", agentWorkspaceYAML("Demo", agent, ""))
 			svc := newTestService(t, root, func(d *Deps) {
 				d.HiveBin = func(context.Context) string { return hive }
