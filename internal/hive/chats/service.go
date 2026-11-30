@@ -769,16 +769,21 @@ func (s *Service) CloseSession(ctx context.Context, id string) (bool, error) {
 // RenameSession sets a session's display name. Purely a record edit: the
 // tmux session name comes from an immutable terminal id, so a live terminal keeps running
 // under the same name.
-func (s *Service) RenameSession(ctx context.Context, id, name string) error {
+func (s *Service) RenameSession(ctx context.Context, id, name string) (SessionView, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return errorf(ops.KindInvalid, "a session needs a name")
+		return SessionView{}, errorf(ops.KindInvalid, "a session needs a name")
 	}
 	rec, err := s.Get(ctx, id)
 	if err != nil {
-		return err
+		return SessionView{}, err
 	}
-	return wrap(s.sessions.Rename(ctx, rec.ID, name), ops.KindInternal, "renaming session %q", id)
+	if err := s.sessions.Rename(ctx, rec.ID, name); err != nil {
+		return SessionView{}, wrap(err, ops.KindInternal, "renaming session %q", id)
+	}
+	rec.Name = name
+	s.events.Publish(ctx, events.AgentChatsUpdated{})
+	return s.sessionViews(ctx, []stores.AgentSession{rec})[0], nil
 }
 
 // DeleteSession ends any live tmux session, then removes the record. The

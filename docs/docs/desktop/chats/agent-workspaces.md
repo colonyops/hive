@@ -52,7 +52,7 @@ full text.
 
 Create several named chats inside a workspace and use the sidebar to see whether each agent is working, needs approval, is running, or is stopped.
 
-Stopping an agent keeps its chat record. Restarting a stopped chat resumes the conversation when its command and agent support it. You can also rename or delete a chat, filter the sidebar, and open recent chats from the command palette.
+Stopping an agent keeps its chat record. Restarting a stopped chat resumes the conversation when its command and agent support it. You can also rename or delete a chat, filter the sidebar, and open recent chats from the command palette. From a terminal, `hive chat update <id> --name <name>` renames a chat.
 
 Drag image files or paste clipboard screenshots into a chat's terminal to give
 the agent visual context. See [Image input](../code/terminal-mode.md#image-input)

@@ -85,6 +85,24 @@ func TestChatPinsKeepPinOrderAndReadBack(t *testing.T) {
 	assert.True(t, strings.HasPrefix(callErr(t, session, "chat_list", map[string]any{"workspace": "nope"}), "not_found:"))
 }
 
+func TestChatUpdateRenamesAndReadsBack(t *testing.T) {
+	t.Parallel()
+	core, session := testChatsSession(t, seedWorkspace("demo", "version: 5\nname: Demo\ncommand: claude"+agentws.PromptTail+"\n", nil))
+	id := seedAgentSession(t, core, "demo", "Before")
+
+	var renamed chatRow
+	call(t, session, "chat_update", map[string]any{"id": id, "name": "  After  "}, &renamed)
+	assert.Equal(t, chatRow{ID: id, Workspace: "demo", Name: "After"}, renamed)
+
+	var list struct{ Chats []chatRow }
+	call(t, session, "chat_list", map[string]any{"workspace": "demo"}, &list)
+	require.Len(t, list.Chats, 1)
+	assert.Equal(t, "After", list.Chats[0].Name)
+
+	assert.True(t, strings.HasPrefix(callErr(t, session, "chat_update", map[string]any{"id": id, "name": " "}), "invalid:"))
+	assert.True(t, strings.HasPrefix(callErr(t, session, "chat_update", map[string]any{"id": "nope", "name": "x"}), "not_found:"))
+}
+
 // These refusals all happen before a terminal starts, so the test needs no tmux.
 func TestChatCreateRefusesBeforeItStartsAnything(t *testing.T) {
 	t.Parallel()

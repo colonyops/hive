@@ -2702,7 +2702,7 @@ which writes the same form (ADR agents-reach-hive-desktop-through-hive-mcp-serve
 
 **Chat control has its own guarded server.** `hive-chats` mounts at
 `/mcp/chats` with the `chats` toolset: `chat_list`, `chat_create`,
-`chat_pin_put` and `chat_pin_delete`. `chat_create` runs a workspace's
+`chat_update` (rename), `chat_pin_put` and `chat_pin_delete`. `chat_create` runs a workspace's
 command, so the server requires a bearer token that `main.go` mints per run,
 apart from the terminal token. The desktop writes it into the endpoint file,
 and `hive mcp serve` and `hive dt` send it on every call. Its catalogue entry

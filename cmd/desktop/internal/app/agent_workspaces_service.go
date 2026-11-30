@@ -390,7 +390,8 @@ func (s *AgentWorkspacesService) CloseSession(ctx context.Context, id string) (b
 }
 
 func (s *AgentWorkspacesService) RenameSession(ctx context.Context, id, name string) error {
-	return fromRefusal(s.chats.RenameSession(ctx, id, name))
+	_, err := s.chats.RenameSession(ctx, id, name)
+	return fromRefusal(err)
 }
 
 func (s *AgentWorkspacesService) DeleteSession(ctx context.Context, id string) error {

@@ -78,6 +78,7 @@ func (h *Handlers) hostedOps() []Op {
 
 		hosted(chats.ChatList, viaChats(h, chatapi.API.ChatList), true),
 		hosted(chats.ChatCreate, viaChats(h, chatapi.API.ChatCreate), true),
+		hosted(chats.ChatUpdate, viaChats(h, chatapi.API.ChatUpdate), true),
 		hosted(chats.ChatStart, viaChats(h, chatapi.API.ChatStart), true),
 		hosted(chats.ChatClose, viaChats(h, chatapi.API.ChatClose), true),
 		hosted(chats.ChatDelete, viaChats(h, chatapi.API.ChatDelete), true),

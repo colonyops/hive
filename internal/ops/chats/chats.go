@@ -8,7 +8,7 @@ import "github.com/colonyops/hive/internal/ops"
 var Toolset = ops.Toolset{Name: "chats", MCPPath: "/mcp/chats"}
 
 func All() []ops.Op {
-	return []ops.Op{ChatList, ChatCreate, ChatStart, ChatClose, ChatDelete, ChatEnd, ChatPinPut, ChatPinDelete}
+	return []ops.Op{ChatList, ChatCreate, ChatUpdate, ChatStart, ChatClose, ChatDelete, ChatEnd, ChatPinPut, ChatPinDelete}
 }
 
 type ChatListIn struct {
@@ -57,6 +57,19 @@ var ChatPinDelete = ops.Spec[ChatIn]{
 	Summary: "Unpin a chat from the Code sidebar",
 	Guidance: "Remove one chat from the Code sidebar and return the chat. A chat that is not pinned is left as it is. " +
 		"The chat itself, and any terminal that runs it, stays. An id that matches no chat is not_found.",
+	Args: []string{"id"},
+}
+
+type ChatUpdateIn struct {
+	ID   string `json:"id"   jsonschema:"The chat id, from chat_list or chat_create."`
+	Name string `json:"name" jsonschema:"The chat's new name, shown in the Chats sidebar."`
+}
+
+var ChatUpdate = ops.Spec[ChatUpdateIn]{
+	Name: "chat.update", Owner: ops.OwnerEngine, Effect: ops.EffectWrite, Toolset: Toolset,
+	Summary: "Rename a chat",
+	Guidance: "Set a chat's name and return the chat. Its terminal keeps running under the same tmux session. " +
+		"An empty name is invalid. An id that matches no chat is not_found.",
 	Args: []string{"id"},
 }
 
