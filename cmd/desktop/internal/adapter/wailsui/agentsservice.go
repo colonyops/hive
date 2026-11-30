@@ -36,18 +36,15 @@ type AgentsEndpoint struct {
 
 // AgentsService gates and bootstraps the Agents area, and installs app-hosted
 // MCP servers into supported CLI configs. The control plane and the stream
-// both ride loopback HTTP, so neither crosses the Wails bridge. webhooks is here for the same reason it is in
-// TerminalService's signature — WebhookService.Endpoint is the authority on
-// whether the loopback server is running and on which port, which is what
-// Endpoint builds its base URLs from.
+// both ride the loopback API server, so neither crosses the Wails bridge.
 type AgentsService struct {
 	workspaces *app.AgentWorkspacesService
-	webhooks   *app.WebhookService
+	api        *app.APIService
 	transport  AgentsTransport
 }
 
-func NewAgentsService(workspaces *app.AgentWorkspacesService, webhooks *app.WebhookService, transport AgentsTransport) *AgentsService {
-	return &AgentsService{workspaces: workspaces, webhooks: webhooks, transport: transport}
+func NewAgentsService(workspaces *app.AgentWorkspacesService, api *app.APIService, transport AgentsTransport) *AgentsService {
+	return &AgentsService{workspaces: workspaces, api: api, transport: transport}
 }
 
 // Available answers even when the loopback server is down, which is why it
@@ -68,11 +65,11 @@ func (s *AgentsService) Endpoint(ctx context.Context) (AgentsEndpoint, error) {
 	if s.transport.Token == "" || s.transport.StreamPath == "" {
 		return AgentsEndpoint{}, app.Errorf(app.KindUnavailable, "The agents transport is not mounted in this build.")
 	}
-	running, port := s.webhooks.Endpoint(ctx)
+	running, port := s.api.Endpoint(ctx)
 	if !running {
 		return AgentsEndpoint{}, app.Errorf(app.KindUnavailable, "The local HTTP server is not running, so the Chats area has nothing to connect to. Check http.enabled in settings.yaml.")
 	}
-	authority := net.JoinHostPort(s.webhooks.Host(), strconv.Itoa(port))
+	authority := net.JoinHostPort(s.api.Host(), strconv.Itoa(port))
 	return AgentsEndpoint{
 		HTTPBaseURL: "http://" + authority,
 		WSURL:       "ws://" + authority + s.transport.StreamPath,

@@ -2683,7 +2683,7 @@
       "idempotentHint": false,
       "readOnlyHint": true
     },
-    "description": "Desktop status. Report the running build, whether the webhook listener is up, on which host and port, and whether this process owns the pipeline. Use this first to confirm the app is reachable and to discover the webhook base URL a push should go to.",
+    "description": "Desktop status. Report the running build, whether the webhook listener is up and on which host and port, the same for the API server that carries MCP and the terminal streams, and whether this process owns the pipeline. Use this first to confirm the app is reachable and to discover the webhook base URL a push should go to.",
     "inputSchema": {
       "additionalProperties": false,
       "type": "object"
@@ -2692,6 +2692,29 @@
     "outputSchema": {
       "additionalProperties": false,
       "properties": {
+        "api": {
+          "additionalProperties": false,
+          "properties": {
+            "host": {
+              "description": "Host the API server is bound to.",
+              "type": "string"
+            },
+            "port": {
+              "description": "Port the API server is bound to, or the configured port when it is not running.",
+              "type": "integer"
+            },
+            "running": {
+              "description": "Whether the loopback API server that carries MCP, the HTTP API and the terminal streams is serving.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "running",
+            "host",
+            "port"
+          ],
+          "type": "object"
+        },
         "pipeline": {
           "additionalProperties": false,
           "properties": {
@@ -2746,6 +2769,7 @@
       "required": [
         "version",
         "webhook",
+        "api",
         "pipeline"
       ],
       "type": "object"

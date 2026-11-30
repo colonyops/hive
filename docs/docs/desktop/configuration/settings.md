@@ -106,6 +106,7 @@ http:
   enabled: true
   host: 127.0.0.1
   port: 0
+  api_port: 0
 paths:
   tmux: ""
 editor:
@@ -126,7 +127,7 @@ review:
 ```
 
 - `polling.interval` has a minimum of 60 seconds.
-- The local HTTP server provides webhooks, MCP, and terminal connections. It only binds to loopback. Set a fixed port if another local tool needs a stable webhook URL.
+- The local HTTP servers only bind to loopback. `port` receives webhooks. `api_port` serves MCP and terminal connections, and must differ from `port`. With `0`, Hive picks a free port at the first start and saves it, so the address stays the same across restarts. Set a fixed port if another local tool needs a stable URL.
 - `paths.tmux` accepts an absolute path when Hive cannot find tmux.
 - `editor.command` accepts an executable name or absolute path without arguments.
 - `agent_workspaces.dir` changes where Chats workspaces are stored.

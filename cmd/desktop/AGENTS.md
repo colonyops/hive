@@ -55,7 +55,7 @@ faster.
 - `hive-desktop` is the app's own MCP server: inbox and pipeline state, and a
   forced re-poll. `.mcp.json` does not register it. Add it with
   `claude mcp add --transport http hive-desktop http://127.0.0.1:<port>/mcp`,
-  where the port is `HIVE_DESKTOP_HTTP_PORT` in `launch.env`. The
+  where the port is `HIVE_DESKTOP_API_PORT` in `launch.env`. The
   `desktop-api` skill covers it.
 - The `desktop-devserver` skill makes GitHub send an event.
 

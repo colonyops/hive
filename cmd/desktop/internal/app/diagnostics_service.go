@@ -25,7 +25,7 @@ type DiagnosticsService struct {
 	environ  func(context.Context) []string
 	hive     *HiveConfigService
 	commands func() map[string]string
-	webhooks *WebhookService
+	api      *APIService
 	reveal   func(string) error
 }
 
@@ -301,8 +301,8 @@ func (s *DiagnosticsService) Context(ctx context.Context, req DiagnosticsInciden
 		return DiagnosticsContext{}, Wrap(err, KindInternal, "encoding diagnostic context")
 	}
 	endpoint := ""
-	if running, port := s.webhooks.Endpoint(ctx); running {
-		endpoint = MCPEndpointAt(s.webhooks.Host(), port)
+	if running, port := s.api.Endpoint(ctx); running {
+		endpoint = MCPEndpointAt(s.api.Host(), port)
 	}
 	text, err := prompts.Diagnostics(req.Description, string(data), endpoint)
 	if err != nil {

@@ -19,21 +19,34 @@ type pipelineStatus struct {
 	OwnerPID int  `json:"ownerPid" jsonschema:"Process id of the pipeline owner; 0 when it is unknown."`
 }
 
+type apiStatus struct {
+	Running bool   `json:"running" jsonschema:"Whether the loopback API server that carries MCP, the HTTP API and the terminal streams is serving."`
+	Host    string `json:"host"    jsonschema:"Host the API server is bound to."`
+	Port    int    `json:"port"    jsonschema:"Port the API server is bound to, or the configured port when it is not running."`
+}
+
 type statusResult struct {
 	Version  string         `json:"version"  jsonschema:"The running build's version."`
 	Webhook  webhookStatus  `json:"webhook"`
+	API      apiStatus      `json:"api"`
 	Pipeline pipelineStatus `json:"pipeline"`
 }
 
 func (ctrl *Controller) GetStatus(ctx context.Context, _ ops.NoInput) (statusResult, error) {
-	running, port := ctrl.core.Webhooks.Endpoint(ctx)
+	webhookRunning, webhookPort := ctrl.core.Webhooks.Endpoint(ctx)
+	apiRunning, apiPort := ctrl.core.API.Endpoint(ctx)
 	return statusResult{
 		Version: ctrl.opts.Version,
 		Webhook: webhookStatus{
-			Running:    running,
+			Running:    webhookRunning,
 			Host:       ctrl.core.Webhooks.Host(),
-			Port:       port,
+			Port:       webhookPort,
 			PathPrefix: webhook.PathPrefix,
+		},
+		API: apiStatus{
+			Running: apiRunning,
+			Host:    ctrl.core.API.Host(),
+			Port:    apiPort,
 		},
 		Pipeline: pipelineStatus{
 			Owner:    ctrl.core.OwnsPipeline(),

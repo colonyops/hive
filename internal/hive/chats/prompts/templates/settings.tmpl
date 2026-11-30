@@ -53,11 +53,12 @@ menu_bar:                 # the menu bar (tray) dropdown
     - feed: work/reviews  # <profile id>/<feed node id>
       limit: 3            # items listed, 1-10; omitted means 3
 
-http:                     # the local loopback server; webhook ingress and the
-                          # terminal transport both ride it
+http:                     # the local loopback servers
   enabled: true           # on by default; read at startup
   host: 127.0.0.1         # loopback only
-  port: 0                 # 0 asks the OS to choose
+  port: 0                 # webhook ingress (/hooks/); 0 asks the OS to choose
+  api_port: 0             # MCP, the terminal transport, /api/status; 0 asks
+                          # the OS to choose; must differ from port
 
 keybindings:               # sparse overrides keyed by command id
   feed.next: [j, arrowdown]

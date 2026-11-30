@@ -41,6 +41,7 @@ var launchKeys = []string{
 	settings.EnvLogLevel,
 	settings.EnvHTTPEnabled,
 	settings.EnvHTTPPort,
+	settings.EnvAPIPort,
 	settings.EnvPerfEnabled,
 	"WAILS_VITE_HOST",
 	"WAILS_VITE_PORT",
@@ -256,16 +257,20 @@ func (d *devtools) prepare(fresh bool) error {
 	if err != nil {
 		return fmt.Errorf("resolve Wails port: %w", err)
 	}
-	// The webhook listener boots on so an agent can push deliveries and reach
-	// the agent HTTP API, which shares this port (ADR agent-http-api). Preserved across
-	// prepares by the reuse path above.
+	// The webhook listener boots on so an agent can push deliveries. The API
+	// server carries the agent MCP servers and the terminal streams on a port
+	// of its own (ADR the-desktop-api-has-its-own-loopback-listener).
 	webhookPort, err := freePort(vitePort, wailsPort)
 	if err != nil {
 		return fmt.Errorf("resolve webhook port: %w", err)
 	}
+	apiPort, err := freePort(vitePort, wailsPort, webhookPort)
+	if err != nil {
+		return fmt.Errorf("resolve API port: %w", err)
+	}
 	// The Wails MCP server defaults to 9099, which two worktrees' dev apps
 	// would fight over (ADR the-dev-build-compiles-in-the-wails-mcp-server-and-agents-drive-the-native-ui-through-it).
-	mcpPort, err := freePort(vitePort, wailsPort, webhookPort)
+	mcpPort, err := freePort(vitePort, wailsPort, webhookPort, apiPort)
 	if err != nil {
 		return fmt.Errorf("resolve Wails MCP port: %w", err)
 	}
@@ -290,6 +295,7 @@ func (d *devtools) prepare(fresh bool) error {
 		settings.EnvLogLevel:           "debug",
 		settings.EnvHTTPEnabled:        "true",
 		settings.EnvHTTPPort:           strconv.Itoa(webhookPort),
+		settings.EnvAPIPort:            strconv.Itoa(apiPort),
 		settings.EnvPerfEnabled:        "true",
 		"WAILS_VITE_HOST":              cfg.Development.Vite.Host,
 		"WAILS_VITE_PORT":              strconv.Itoa(vitePort),
@@ -317,6 +323,7 @@ func (d *devtools) prepare(fresh bool) error {
 		Str("vite", net.JoinHostPort(cfg.Development.Vite.Host, strconv.Itoa(vitePort))).
 		Str("wails", net.JoinHostPort(cfg.Development.Wails.Host, strconv.Itoa(wailsPort))).
 		Str("webhook", net.JoinHostPort("127.0.0.1", strconv.Itoa(webhookPort))).
+		Str("api", net.JoinHostPort("127.0.0.1", strconv.Itoa(apiPort))).
 		Str("mcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(mcpPort))).
 		Msg("desktop development environment ready")
 	return nil

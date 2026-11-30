@@ -117,8 +117,9 @@ policy.
 ### Webhook ingress
 
 `sources.webhook` nodes are push-driven and bypass the producer entirely
-(docs/decisions/0007, 0014, and 0019). The listener shares one loopback `http`
-server with the agent API, on by default (ADR agent-http-api). When `http.enabled` is true
+(docs/decisions/0007, 0014, and 0019). The listener is a loopback server of its own, on
+by default, and serves `/hooks/` only; the agent API has its own port
+(ADR the-desktop-api-has-its-own-loopback-listener). When `http.enabled` is true
 it binds `http.host` (loopback-only) and `http.port`; port `0` asks the OS to
 select the port directly, and the running endpoint reports the selected address.
 Typed process overrides are `HIVE_DESKTOP_HTTP_ENABLED`,

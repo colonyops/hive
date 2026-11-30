@@ -55,8 +55,9 @@ individual choices; this document describes the shape everything fits into.
 > each worktree under `.hive-desktop/` (ADR desktop-configuration).
 >
 > The agent-facing surface is MCP: `cmd/desktop/internal/adapter/mcpsrv` serves the app's
-> capabilities as tools over `app.App`, on the same single loopback `http`
-> server (on by default) that hosts the webhook listener (ADR agent-http-api). It is
+> capabilities as tools over `app.App`, on the loopback API server
+> (`cmd/desktop/internal/app/loopback`, on by default, `http.api_port`), apart from the
+> webhook listener's port (ADR agent-http-api, ADR the-desktop-api-has-its-own-loopback-listener). It is
 > stateless, so it holds nothing between requests and joins no lifecycle, and
 > it is unauthenticated behind the loopback bind because it runs nothing a
 > caller writes: the one process it starts is the user's shell in a detached
@@ -413,6 +414,8 @@ cmd/desktop/internal/
                                   #   pass (ADRs terminal-typography-is-configurable,
                                   #   the-app-s-faces-are-picked-from-installed-fonts-not-from-a-bundled-set)
     hivewatch/                    # the poller for hive.db state another process writes
+    loopback/                     # the loopback API server: httpapi, mcpsrv, terminal
+                                  #   streams, pprof, metrics on http.api_port
     applets/                      # applet.yaml, catalog, built-ins, the window.hive script
     prompts/                      # Go-owned LLM prompt templates + registry (ADR go-owned-llm-prompts)
       templates/                 #   .tmpl files the registry renders
@@ -460,9 +463,9 @@ cmd/desktop/internal/
       terminalservice.go          # Available + Endpoint: the terminal's gate and
                                   #   webview bootstrap (ADR terminal-transport)
       e2e/                        # state-reset and smoke middleware
-    httpapi/                      # Mounted via ServeHTTP at a Route on the shared
-                                  #   loopback http server that also hosts the
-                                  #   webhook listener (ADR agent-http-api), in the errchain
+    httpapi/                      # Mounted via ServeHTTP at a Route on the
+                                  #   loopback API server, apart from the webhook
+                                  #   listener (ADR the-desktop-api-has-its-own-loopback-listener), in the errchain
                                   #   shape (ADR http-handler-conventions): routes.go + ctrl_*.go per
                                   #   resource, one operations table backing the
                                   #   mux. NOT an agent surface — that moved to
