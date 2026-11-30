@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/colonyops/hive/internal/hive/chats/agentws"
 	"github.com/colonyops/hive/internal/hive/chats/mcpcatalog"
 	"github.com/colonyops/hive/internal/platform/execenv"
 )
@@ -34,14 +35,27 @@ func TestServeToolsetsFollowTheOperationCatalogue(t *testing.T) {
 	}
 }
 
+func testChatHost(cli HiveCLI, base string) chatHost {
+	return chatHost{
+		mcpBase:     mcpBaseFunc(func(context.Context) string { return base }),
+		hiveCLI:     cli,
+		hiveDataDir: func() string { return "/data/hive" },
+	}
+}
+
+func resolvedCatalogue(t *testing.T, host chatHost) []agentws.CatalogueEntry {
+	t.Helper()
+	store := agentws.NewStore(t.TempDir())
+	require.NoError(t, store.Reload())
+	return host.Resolve(t.Context(), agentws.Catalogue(t.Context(), store.Library().Library, nil))
+}
+
 func TestCataloguePicksStdioWhenHiveIsUsable(t *testing.T) {
 	t.Parallel()
-	svc := newTestAgentWorkspacesService(t, t.TempDir(), map[string]string{"claude": "true"})
-	svc.hiveCLI = fakeHiveCLI{path: "/opt/bin/hive", ok: true}
-	svc.hiveDataDir = func() string { return "/data/hive" }
+	host := testChatHost(fakeHiveCLI{path: "/opt/bin/hive", ok: true}, testMCPBaseURL)
 
 	byID := map[string]mcpcatalog.Server{}
-	for _, e := range svc.catalogue(t.Context()) {
+	for _, e := range resolvedCatalogue(t, host) {
 		byID[e.ID] = e.Server
 	}
 	assert.Equal(t, mcpcatalog.Server{
@@ -56,12 +70,10 @@ func TestCataloguePicksStdioWhenHiveIsUsable(t *testing.T) {
 
 func TestCatalogueKeepsHTTPWithoutAUsableHive(t *testing.T) {
 	t.Parallel()
-	svc := newTestAgentWorkspacesService(t, t.TempDir(), map[string]string{"claude": "true"})
-	svc.hiveCLI = fakeHiveCLI{}
-	svc.hiveDataDir = func() string { return "/data/hive" }
+	host := testChatHost(fakeHiveCLI{}, testMCPBaseURL)
 
 	found := false
-	for _, e := range svc.catalogue(t.Context()) {
+	for _, e := range resolvedCatalogue(t, host) {
 		if e.ID == "hive-drive" {
 			found = true
 			assert.Equal(t, mcpcatalog.TransportHttp, e.Server.Transport)
@@ -73,13 +85,10 @@ func TestCatalogueKeepsHTTPWithoutAUsableHive(t *testing.T) {
 
 func TestCatalogueStdioStillNeedsTheHTTPServer(t *testing.T) {
 	t.Parallel()
-	svc := newTestAgentWorkspacesService(t, t.TempDir(), map[string]string{"claude": "true"})
-	svc.hiveCLI = fakeHiveCLI{path: "/opt/bin/hive", ok: true}
-	svc.hiveDataDir = func() string { return "/data/hive" }
-	svc.mcpBase = mcpBaseFunc(func(context.Context) string { return "" })
+	host := testChatHost(fakeHiveCLI{path: "/opt/bin/hive", ok: true}, "")
 
 	found := false
-	for _, e := range svc.catalogue(t.Context()) {
+	for _, e := range resolvedCatalogue(t, host) {
 		if e.ID == "hive-desktop" {
 			found = true
 			assert.Contains(t, e.Problem, "http.enabled")

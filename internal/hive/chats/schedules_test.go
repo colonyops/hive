@@ -1,4 +1,4 @@
-package app
+package chats
 
 import (
 	"context"
@@ -15,6 +15,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/chats/schedule"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
+	"github.com/colonyops/hive/internal/ops"
 )
 
 // brokenScheduleManifest is a manifest the loader refuses: its cron is not one.
@@ -55,7 +56,7 @@ func (f *fakeScheduleLauncher) requests() []schedule.LaunchRequest {
 }
 
 type scheduleFixture struct {
-	svc        *SchedulesService
+	svc        *Schedules
 	db         *queries.DB
 	stores     *stores.Stores
 	root       string
@@ -90,10 +91,11 @@ func newTestSchedulesService(t *testing.T) scheduleFixture {
 		Logger:   zerolog.Nop(),
 	})
 
-	svc := newSchedulesService(SchedulesDeps{
-		Workspaces: workspaces, Schedules: st.Schedules, Sessions: st.AgentSessions,
-		Scheduler: scheduler, Logger: zerolog.Nop(),
-	})
+	svc := &Schedules{
+		workspaces: workspaces,
+		history:    scheduleHistory{store: st.Schedules, sessions: st.AgentSessions, logger: zerolog.Nop()},
+		scheduler:  scheduler,
+	}
 	return scheduleFixture{
 		svc: svc, db: db, stores: st, root: root, workspaces: workspaces,
 		scheduler: scheduler, launcher: launcher,
@@ -148,13 +150,13 @@ func TestSchedulesServiceListJoinsTheSpecsWithTheirRunState(t *testing.T) {
 
 	_, err = f.svc.List(t.Context(), "missing")
 	require.Error(t, err)
-	assert.Equal(t, KindNotFound, KindOf(err))
+	assert.Equal(t, ops.KindNotFound, KindOf(err))
 
 	writeAgentWorkspaceManifest(t, f.root, "demo", brokenScheduleManifest)
 	require.NoError(t, f.workspaces.Reload())
 	_, err = f.svc.List(t.Context(), "demo")
 	require.Error(t, err)
-	assert.Equal(t, KindInvalid, KindOf(err))
+	assert.Equal(t, ops.KindInvalid, KindOf(err))
 }
 
 // The run history is a decoration on a row the manifest already fully
@@ -205,7 +207,7 @@ func TestSchedulesServiceRunNowRecordsAManualRun(t *testing.T) {
 
 	_, err = f.svc.RunNow(t.Context(), "demo", "nope")
 	require.Error(t, err)
-	assert.Equal(t, KindNotFound, KindOf(err))
+	assert.Equal(t, ops.KindNotFound, KindOf(err))
 }
 
 // History is per schedule, and a schedule that no longer exists still answers
@@ -238,7 +240,7 @@ func TestSchedulesServiceRunsAnswerForARemovedSchedule(t *testing.T) {
 
 	_, err = f.svc.Runs(t.Context(), "demo", "", 0)
 	require.Error(t, err)
-	assert.Equal(t, KindInvalid, KindOf(err))
+	assert.Equal(t, ops.KindInvalid, KindOf(err))
 }
 
 // An empty list means the schedule has not run, never that the caller named
@@ -255,15 +257,15 @@ func TestSchedulesServiceRunsTellAMissingScheduleFromOneThatNeverRan(t *testing.
 
 	_, err = f.svc.Runs(t.Context(), "demo", "never", 0)
 	require.Error(t, err)
-	assert.Equal(t, KindNotFound, KindOf(err), "an id that is neither declared nor has run")
+	assert.Equal(t, ops.KindNotFound, KindOf(err), "an id that is neither declared nor has run")
 
 	_, err = f.svc.Runs(t.Context(), "nowhere", "alpha", 0)
 	require.Error(t, err)
-	assert.Equal(t, KindNotFound, KindOf(err), "a workspace that does not exist")
+	assert.Equal(t, ops.KindNotFound, KindOf(err), "a workspace that does not exist")
 
 	_, err = f.svc.Runs(t.Context(), "../demo", "alpha", 0)
 	require.Error(t, err)
-	assert.Equal(t, KindInvalid, KindOf(err))
+	assert.Equal(t, ops.KindInvalid, KindOf(err))
 }
 
 // A run points at the chat it launched only while that chat exists: a

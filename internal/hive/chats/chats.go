@@ -1,4 +1,4 @@
-package app
+package chats
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/stores"
+	"github.com/colonyops/hive/internal/ops"
 )
 
 // CreateChat is a chat start from outside the New chat dialog: an applet, an
@@ -22,10 +23,10 @@ type CreateChat struct {
 
 // CreateChat starts a detached chat, because the caller has no pane to
 // attach. The chat attaches when someone opens it, as a scheduled one does.
-func (s *AgentWorkspacesService) CreateChat(ctx context.Context, req CreateChat) (SessionView, error) {
+func (s *Service) CreateChat(ctx context.Context, req CreateChat) (SessionView, error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
-		return SessionView{}, Errorf(KindInvalid, "a chat needs a name")
+		return SessionView{}, errorf(ops.KindInvalid, "a chat needs a name")
 	}
 	regen, err := s.regenerate(ctx, req.Workspace)
 	if err != nil {
@@ -41,7 +42,7 @@ func (s *AgentWorkspacesService) CreateChat(ctx context.Context, req CreateChat)
 		if err := s.sessions.Delete(ctx, view.ID); err != nil {
 			s.logger.Warn().Ctx(ctx).Err(err).Str("chat_id", view.ID).Msg("deleting a chat whose agent exited at launch")
 		}
-		return SessionView{}, Errorf(KindInternal, "%s", view.Notice)
+		return SessionView{}, errorf(ops.KindInternal, "%s", view.Notice)
 	}
 	// A detached start attaches no client, so the view carries no TerminalID,
 	// but the tmux session it names runs.
@@ -61,11 +62,11 @@ func (s *AgentWorkspacesService) CreateChat(ctx context.Context, req CreateChat)
 }
 
 // ListChats lists every chat, or one workspace's when workspace is set.
-func (s *AgentWorkspacesService) ListChats(ctx context.Context, workspace string) ([]SessionView, error) {
+func (s *Service) ListChats(ctx context.Context, workspace string) ([]SessionView, error) {
 	if workspace == "" {
 		return s.AllSessions(ctx)
 	}
-	if _, err := s.knownWorkspaceDir(workspace); err != nil {
+	if _, err := s.WorkspaceDir(workspace); err != nil {
 		return nil, err
 	}
 	return s.Sessions(ctx, workspace)
@@ -73,8 +74,8 @@ func (s *AgentWorkspacesService) ListChats(ctx context.Context, workspace string
 
 // PinChat pins a chat to the Code sidebar, after the chats already pinned,
 // or unpins it. A chat already in the asked state keeps its place.
-func (s *AgentWorkspacesService) PinChat(ctx context.Context, id string, pinned bool) (SessionView, error) {
-	rec, err := s.getSession(ctx, id)
+func (s *Service) PinChat(ctx context.Context, id string, pinned bool) (SessionView, error) {
+	rec, err := s.Get(ctx, id)
 	if err != nil {
 		return SessionView{}, err
 	}
@@ -84,7 +85,7 @@ func (s *AgentWorkspacesService) PinChat(ctx context.Context, id string, pinned 
 			at = time.Now().UnixMilli()
 		}
 		if _, err := s.sessions.SetPinnedAt(ctx, rec.ID, at); err != nil {
-			return SessionView{}, Wrap(err, KindInternal, "pinning chat %q", id)
+			return SessionView{}, wrap(err, ops.KindInternal, "pinning chat %q", id)
 		}
 		rec.PinnedAt = at
 		s.events.Publish(ctx, events.AgentChatsUpdated{})
@@ -95,7 +96,7 @@ func (s *AgentWorkspacesService) PinChat(ctx context.Context, id string, pinned 
 // ImportPins pins ids in order, for the pins the sidebar kept in browser
 // storage before the chat record held them. An id with no chat is skipped, as
 // the sidebar skipped it, and a chat already pinned keeps its place.
-func (s *AgentWorkspacesService) ImportPins(ctx context.Context, ids []string) error {
+func (s *Service) ImportPins(ctx context.Context, ids []string) error {
 	base := time.Now().UnixMilli()
 	changed := false
 	for i, id := range ids {
@@ -104,13 +105,13 @@ func (s *AgentWorkspacesService) ImportPins(ctx context.Context, ids []string) e
 			continue
 		}
 		if err != nil {
-			return Wrap(err, KindInternal, "loading chat %q", id)
+			return wrap(err, ops.KindInternal, "loading chat %q", id)
 		}
 		if rec.PinnedAt > 0 {
 			continue
 		}
 		if _, err := s.sessions.SetPinnedAt(ctx, rec.ID, base+int64(i)); err != nil {
-			return Wrap(err, KindInternal, "pinning chat %q", id)
+			return wrap(err, ops.KindInternal, "pinning chat %q", id)
 		}
 		changed = true
 	}

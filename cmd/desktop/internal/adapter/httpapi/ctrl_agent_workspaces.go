@@ -4,6 +4,8 @@ import (
 	"errors"
 	"net/http"
 
+	chatsvc "github.com/colonyops/hive/internal/hive/chats"
+
 	"github.com/hay-kot/criterio"
 	"github.com/hay-kot/httpkit/server"
 
@@ -86,7 +88,7 @@ type agentSessionView struct {
 	PinnedAt int64 `json:"pinnedAt"`
 }
 
-func toAgentWorkspaceView(w app.WorkspaceView) agentWorkspaceView {
+func toAgentWorkspaceView(w chatsvc.WorkspaceView) agentWorkspaceView {
 	schedules := make([]agentScheduleView, 0, len(w.Schedules))
 	for _, s := range w.Schedules {
 		schedules = append(schedules, toAgentScheduleView(s))
@@ -110,7 +112,7 @@ func nonNilStrings(in []string) []string {
 	return in
 }
 
-func toAgentWorkspaceViews(in []app.WorkspaceView) []agentWorkspaceView {
+func toAgentWorkspaceViews(in []chatsvc.WorkspaceView) []agentWorkspaceView {
 	out := make([]agentWorkspaceView, 0, len(in))
 	for _, w := range in {
 		out = append(out, toAgentWorkspaceView(w))
@@ -118,7 +120,7 @@ func toAgentWorkspaceViews(in []app.WorkspaceView) []agentWorkspaceView {
 	return out
 }
 
-func toAgentSessionView(s app.SessionView) agentSessionView {
+func toAgentSessionView(s chatsvc.SessionView) agentSessionView {
 	return agentSessionView{
 		ID: s.ID, LegacyID: s.LegacyID, Workspace: s.Workspace, Name: s.Name, Agent: s.Agent, LastOpenedAt: s.LastOpenedAt,
 		Slug: s.Slug, TerminalID: s.TerminalID, WindowID: s.WindowID, PaneID: s.PaneID, Cols: s.Cols, Rows: s.Rows,
@@ -126,7 +128,7 @@ func toAgentSessionView(s app.SessionView) agentSessionView {
 	}
 }
 
-func toAgentSessionViews(in []app.SessionView) []agentSessionView {
+func toAgentSessionViews(in []chatsvc.SessionView) []agentSessionView {
 	out := make([]agentSessionView, 0, len(in))
 	for _, s := range in {
 		out = append(out, toAgentSessionView(s))
@@ -227,15 +229,15 @@ func (b agentWorkspaceEditRequest) Validate() error {
 	)
 }
 
-func (b agentWorkspaceEditRequest) toEdit() app.WorkspaceEdit {
-	schedules := make([]app.ScheduleEdit, 0, len(b.Schedules))
+func (b agentWorkspaceEditRequest) toEdit() chatsvc.WorkspaceEdit {
+	schedules := make([]chatsvc.ScheduleEdit, 0, len(b.Schedules))
 	for _, s := range b.Schedules {
-		schedules = append(schedules, app.ScheduleEdit{
+		schedules = append(schedules, chatsvc.ScheduleEdit{
 			ID: s.ID, Name: s.Name, Cron: s.Cron, Prompt: s.Prompt,
 			Disabled: s.Disabled, OnMissed: s.OnMissed,
 		})
 	}
-	return app.WorkspaceEdit{
+	return chatsvc.WorkspaceEdit{
 		Dir: b.Dir, Name: b.Name, Command: b.Command,
 		MCPs: b.Mcps, Skills: b.Skills, Schedules: schedules,
 	}
@@ -319,7 +321,7 @@ func (ctrl *Controller) AgentWorkspaceOpen(w http.ResponseWriter, r *http.Reques
 	})
 }
 
-func toAgentMissingPackageViews(in []app.MissingPackageItem) []agentMissingPackageView {
+func toAgentMissingPackageViews(in []chatsvc.MissingPackageItem) []agentMissingPackageView {
 	out := make([]agentMissingPackageView, 0, len(in))
 	for _, item := range in {
 		out = append(out, agentMissingPackageView{

@@ -285,7 +285,7 @@ needs no lint edit:
 | Web | `internal/web/` | Shared HTTP plumbing every program's HTTP surface uses: the error wire shape, `mid/` middleware, `extractors/` input decoding | everything except `hive/` and `store/` | `web-is-plumbing` |
 | Engine | `internal/hive/` | One subpackage per application service (`drive` owns the document tree under the context root), the event bus, and `hive.Engine`, which composes them | everything above | |
 | Pipeline | `internal/hive/pipeline/` | The inbox pipeline's own module: `desktop-pipeline.db` (`store/`), `settings.yaml` (`settings/`), the Runner and its lock, the pipeline bus, the producer (`ingest/`), the flow engine (`runtime/`), the output worker (`dispatch/`), the flow schema (`flow/`), the actions catalog (`actions/`), the source connectors and their registry (`sources/`), and the leaves the connectors share. It keeps its own store and settings, so `store-is-persistence` and `config-is-data` do not apply to it, and the desktop may import it | everything the engine may import | |
-| Chats | `internal/hive/chats/` | The chat backend: agent workspaces (`agentws/`), schedules (`schedule/`), the shipped MCP catalog (`mcpcatalog/`), skills and prompts. It persists through the pipeline's store | everything the engine may import, and `pipeline/` | |
+| Chats | `internal/hive/chats/` | The chat backend: agent workspaces (`agentws/`), schedules (`schedule/`), the shipped MCP catalog (`mcpcatalog/`), skills and prompts. It persists through the pipeline's store. `chats.Service` launches, resumes, ends and lists chats on a `Terminals` port and never attaches; the desktop's `AgentWorkspacesService` attaches panes, resizes them, reads their screens, and hands everything else to it | everything the engine may import, and `pipeline/` | |
 | Engine consumers | `internal/hive/sessionapi`, `daemon`, `daemon/daemonpath`, `daemonclient`, `servers`, `hivetest` | Code both programs share that runs on a whole `hive.Engine`: the session API over the engine or over RPC, the hive daemon that serves it, the socket and lock paths a client finds it by, the fleet of the local session API and each remote server, and the engine test fakes | everything above, including the engine root | |
 | Programs | `cmd/hive/internal/`, `cmd/desktop/internal/`, `cmd/drive-server/internal/` | Input, rendering, program-only features, program-only config | any shared layer except the stores, their own tree | `core`, `programs-use-services`, `cli-no-desktop-deps`, `desktop-no-cli-deps`, `drive-server-no-program-deps` |
 
@@ -2927,9 +2927,9 @@ one `Stores.WithinTx`
 
 `internal/hive/chats/schedule` is a leaf: cron parsing, the `text/template` prompt
 renderer, and `Evaluate`, the pure catch-up decision. It declares the
-consumer-defined ports `Source`, `Store` and `Launcher`; `App` satisfies them
-in `schedule_adapters.go` over `agentws` and `stores.ScheduleStore`, and the
-package imports neither. The adapter is the only place `time.Time` meets the
+consumer-defined ports `Source`, `Store` and `Launcher`; `chats.Service`
+satisfies them in `internal/hive/chats/scheduler.go` over `agentws` and
+`stores.ScheduleStore`, and the package imports neither. The adapter is the only place `time.Time` meets the
 store's unix milliseconds. The rules the planner keeps: a schedule with no cursor, or whose
 `cron` differs from the cursor's, starts from now with no run; every
 occurrence since the cursor folds into one run tagged `catch_up`, or one
@@ -2938,14 +2938,14 @@ run's chat is live; a failed launch is recorded and never retried.
 
 `App.scheduler` is one `*schedule.Scheduler` on the App-owned lifecycle,
 started after the agent-workspace watcher and stopped before
-`terminals.Stop`. It reloads on `AgentWorkspacesService.OnSchedulesChanged`
-and on the watcher's reload. `AgentWorkspacesService` publishes
+`terminals.Stop`. It reloads on `chats.Service.OnSchedulesChanged`
+and on the watcher's reload. `chats.Service` publishes
 `events.SchedulesUpdated{Workspace}` after a manifest write and after a
 scheduled chat ends itself, and the scheduler's `OnRun` publishes it after a
 run; the Wails boundary degrades it to the coalesced `schedules:updated`
 wake-up. Both services list schedules through one `scheduleHistory`, so the
 workspace view and the MCP tools cannot disagree about a row's last run.
-`app.SchedulesService` fronts the scheduler with
+`chats.Schedules`, behind `app.SchedulesService`, fronts the scheduler with
 `RunNow`, `Runs` and `Preview`, on the token-guarded
 `/api/terminal/agents/schedules/...` prefix because "run now" spawns a
 process. The MCP server carries `workspace_list`, `schedule_list`,

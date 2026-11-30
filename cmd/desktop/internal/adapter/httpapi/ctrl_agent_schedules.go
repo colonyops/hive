@@ -3,10 +3,10 @@ package httpapi
 import (
 	"net/http"
 
+	chatsvc "github.com/colonyops/hive/internal/hive/chats"
+
 	"github.com/hay-kot/criterio"
 	"github.com/hay-kot/httpkit/server"
-
-	"github.com/colonyops/hive/cmd/desktop/internal/app"
 )
 
 // The schedule routes sit under the terminal prefix because a schedule
@@ -41,7 +41,7 @@ type agentScheduleRunView struct {
 	Error        string  `json:"error"`
 }
 
-func toAgentScheduleView(s app.ScheduleView) agentScheduleView {
+func toAgentScheduleView(s chatsvc.ScheduleView) agentScheduleView {
 	view := agentScheduleView{
 		Workspace: s.Workspace, ID: s.ID, Name: s.Name, Cron: s.Cron, Prompt: s.Prompt,
 		Disabled: s.Disabled, OnMissed: s.OnMissed, NextRunAt: s.NextRunAt,
@@ -53,7 +53,7 @@ func toAgentScheduleView(s app.ScheduleView) agentScheduleView {
 	return view
 }
 
-func toAgentScheduleRunView(r app.RunView) agentScheduleRunView {
+func toAgentScheduleRunView(r chatsvc.RunView) agentScheduleRunView {
 	return agentScheduleRunView{
 		ID: r.ID, Workspace: r.Workspace, ScheduleID: r.ScheduleID, ScheduleName: r.ScheduleName,
 		ScheduledFor: r.ScheduledFor, StartedAt: r.StartedAt, Reason: r.Reason, Status: r.Status,
@@ -148,7 +148,7 @@ func (ctrl *Controller) AgentSchedulePreview(w http.ResponseWriter, r *http.Requ
 	if err != nil {
 		return err
 	}
-	preview, err := ctrl.core.Schedules.Preview(r.Context(), app.PreviewRequest{
+	preview, err := ctrl.core.Schedules.Preview(r.Context(), chatsvc.PreviewRequest{
 		Workspace: body.Workspace, Cron: body.Cron, Prompt: body.Prompt,
 	})
 	if err != nil {

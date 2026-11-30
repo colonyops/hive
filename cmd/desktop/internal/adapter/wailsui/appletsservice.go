@@ -3,6 +3,8 @@ package wailsui
 import (
 	"context"
 
+	chatsvc "github.com/colonyops/hive/internal/hive/chats"
+
 	"github.com/colonyops/hive/cmd/desktop/internal/app"
 )
 
@@ -34,7 +36,7 @@ type AppletChat struct {
 	PinnedAt  int64  `json:"pinnedAt"`
 }
 
-func toAppletChat(v app.SessionView) AppletChat {
+func toAppletChat(v chatsvc.SessionView) AppletChat {
 	return AppletChat{ID: v.ID, Workspace: v.Workspace, Name: v.Name, Slug: v.Slug, PinnedAt: v.PinnedAt}
 }
 
@@ -44,7 +46,7 @@ func (s *AppletsService) StartChat(ctx context.Context, id string, req AppletCha
 	if err := s.applets.CheckBridge(id); err != nil {
 		return AppletChat{}, err
 	}
-	view, err := s.chats.CreateChat(ctx, app.CreateChat{
+	view, err := s.chats.CreateChat(ctx, chatsvc.CreateChat{
 		Workspace: req.Workspace, Name: req.Name, Prompt: req.Prompt, PinToCode: req.PinToCode,
 	})
 	if err != nil {
