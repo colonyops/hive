@@ -79,7 +79,7 @@ Hive.app.
 - **Never add `init()`.** `gochecknoinits` is on; use package-variable
   initialization (`var _ = registerEvents()`).
 - **Never put flow-node execution in the frontend.** Execution is Go's
-  (`cmd/desktop/internal/app/runtime`); the frontend lint fails if a
+  (`internal/hive/pipeline/runtime`); the frontend lint fails if a
   `nodes/*/runtime.ts` reappears or a node module imports one.
 - **Never call an `emit*` helper from the core.** They are unexported and
   `forbidigo` fails the build.
@@ -134,7 +134,7 @@ it.
 use real SQLite.
 
 Engine behaviour changes — routing, sink tagging, node-run accounting — belong
-in a fixture under `cmd/desktop/internal/app/runtime/testdata/parity/*.json`: a flow, a
+in a fixture under `internal/hive/pipeline/runtime/testdata/parity/*.json`: a flow, a
 batch of messages, and the exact `CommitBatch` they are worth.
 
 ## Frontend lint and format

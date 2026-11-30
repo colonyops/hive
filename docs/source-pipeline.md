@@ -15,7 +15,7 @@ The pipeline has three cooperating parts:
    corresponding `inbox_item`; noteworthy classifications also append an
    `inbox_event`. Ingestion owns item identity, payload, revision, lifecycle,
    unread state, and archive state.
-2. **The flow engine** (`cmd/desktop/internal/app/runtime`) evaluates each enabled flow.
+2. **The flow engine** (`internal/hive/pipeline/runtime`) evaluates each enabled flow.
    Its ordinary event-log pass advances a durable consumer offset, records
    node-run diagnostics, and can enqueue deduplicated actions. On startup and
    deploy, its synthetic replay evaluates each source node's latest
@@ -231,7 +231,7 @@ applies to manual triage, not to an item’s source identity or event history.
 
 ## Engine and membership replay
 
-The engine runs in Go (`cmd/desktop/internal/app/runtime`, ADRs goja-script-runtime and flow-engine-in-go) and walks
+The engine runs in Go (`internal/hive/pipeline/runtime`, ADRs goja-script-runtime and flow-engine-in-go) and walks
 the flow as a DAG, evaluating `function` nodes through goja. `runtime.Engine`
 drives it: it installs a runner per enabled flow at startup, reinstalls them
 when the flow set changes, and drains on every append. Nothing about execution
@@ -302,7 +302,7 @@ behavior. Frontend Vitest tests cover the flow editor, node
 registries, views, keybindings, and triage state. Docker Playwright tests
 exercise the desktop UI against isolated fixtures.
 
-The engine's own fixtures are `cmd/desktop/internal/app/runtime/testdata/parity/*.json`: a
+The engine's own fixtures are `internal/hive/pipeline/runtime/testdata/parity/*.json`: a
 flow, a batch, and the exact `CommitBatch` it is worth. They began as the proof
 that the port off the browser engine was faithful — both engines executed them
 and had to agree — and remain the place a change to routing, sink tagging or
@@ -339,13 +339,13 @@ Remaining work is intentionally outside this pipeline’s persistence model:
 | Concern | Path |
 | --- | --- |
 | Pipeline database and retention | `internal/hive/pipeline/store/` |
-| Ingestion and source classification | `cmd/desktop/internal/app/ingest/producer.go`, `internal/hive/pipeline/sources/github/classify.go`, `internal/hive/pipeline/sources/canonical/` (the shared user-shaped-payload contract), `internal/hive/pipeline/sources/webhook/`, `internal/hive/pipeline/sources/exec/` |
+| Ingestion and source classification | `internal/hive/pipeline/ingest/producer.go`, `internal/hive/pipeline/sources/github/classify.go`, `internal/hive/pipeline/sources/canonical/` (the shared user-shaped-payload contract), `internal/hive/pipeline/sources/webhook/`, `internal/hive/pipeline/sources/exec/` |
 | Flow schema and loader | `internal/hive/pipeline/flow/` |
-| Output-command dispatch and executors | `cmd/desktop/internal/app/dispatch/` |
+| Output-command dispatch and executors | `internal/hive/pipeline/dispatch/` |
 | Inbox orchestration | `cmd/desktop/internal/app/inbox_service.go` |
 | Wails pipeline API | `cmd/desktop/internal/adapter/wailsui/pipelineservice.go` |
 | Subsystem wiring and lifecycle | `cmd/desktop/internal/app/app.go` |
 | Sidebar and triage UI | `cmd/desktop/frontend/src/components/SideBar.vue`, `FeedList.vue`, `DetailPane.vue` |
-| Flow engine | `cmd/desktop/internal/app/runtime/` |
+| Flow engine | `internal/hive/pipeline/runtime/` |
 | Flow editor | `cmd/desktop/frontend/src/pipeline/` |
 | Keybinding catalog | `cmd/desktop/frontend/src/keybindings/catalog.ts` |

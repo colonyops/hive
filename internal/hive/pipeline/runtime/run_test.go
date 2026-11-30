@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
 	"github.com/colonyops/hive/internal/hive/pipeline/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/runtime"
 	whsource "github.com/colonyops/hive/internal/hive/pipeline/sources/webhook"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 	"github.com/colonyops/hive/pkg/duration"

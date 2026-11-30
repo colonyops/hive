@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/ingest"
+	"github.com/colonyops/hive/internal/hive/pipeline/ingest"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"
 )

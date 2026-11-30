@@ -12,7 +12,7 @@ import type {
   SessionCreateFailure,
   SessionDraft,
   SessionLaunchOptions as SessionLaunchOptionsView,
-} from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/dispatch/models'
+} from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/dispatch/models'
 import { useTerminalPinnedChats } from '../stores/useTerminalPinnedChats'
 import { useNewSessionServer } from '../stores/useNewSessionServer'
 import { useTerminalSessions } from '../stores/useTerminalSessions'

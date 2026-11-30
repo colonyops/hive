@@ -30,7 +30,7 @@ import type {
   ItemChatView,
   ItemSessionView,
 } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/models'
-import type { ActionRunView } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/dispatch/models'
+import type { ActionRunView } from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/dispatch/models'
 import FeedKindPill from './FeedKindPill.vue'
 import FeedSourceBadge from './FeedSourceBadge.vue'
 

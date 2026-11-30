@@ -6,7 +6,7 @@ import (
 
 	"github.com/dop251/goja"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
+	"github.com/colonyops/hive/internal/hive/pipeline/runtime"
 )
 
 // buildKVObject builds the stable `kv` façade once per instance. Each method

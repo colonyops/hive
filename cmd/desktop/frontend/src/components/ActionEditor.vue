@@ -11,7 +11,7 @@ import DrawerSheet from '@hive/ui/components/ui/DrawerSheet.vue'
 import { GlobListField, SelectField, TextareaField, TextField } from '../pipeline/fields'
 import { launcherIconOptions } from '../lib/launcherIcons'
 import type { EditableAction } from '../composables/useActionsSettings'
-import type { SessionLaunchWorkspace } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/dispatch/models'
+import type { SessionLaunchWorkspace } from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/dispatch/models'
 import { seedRef } from '@hive/ui/lib/seedRef'
 
 const props = withDefaults(

@@ -3,7 +3,7 @@ package app
 import (
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 )
 
 // outputExecutors builds the dispatch executor map: one Executor per action

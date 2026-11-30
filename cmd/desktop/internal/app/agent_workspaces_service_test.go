@@ -16,8 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/agentws"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/configmigrate"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/queries"

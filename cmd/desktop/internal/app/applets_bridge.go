@@ -23,7 +23,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/applets"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/dispatch"
+	"github.com/colonyops/hive/internal/hive/pipeline/dispatch"
 	"github.com/colonyops/hive/pkg/atomicfile"
 	"github.com/colonyops/hive/pkg/executil"
 	"github.com/colonyops/hive/pkg/pathutil"

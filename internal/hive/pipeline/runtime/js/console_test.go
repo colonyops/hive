@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
+	"github.com/colonyops/hive/internal/hive/pipeline/runtime"
 )
 
 func collectConsole(t *testing.T, src string) []runtime.ConsoleLine {

@@ -6,9 +6,9 @@ import (
 	"fmt"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/profileimg"
-	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
 	"github.com/colonyops/hive/internal/hive/pipeline/events"
 	"github.com/colonyops/hive/internal/hive/pipeline/flow"
+	"github.com/colonyops/hive/internal/hive/pipeline/runtime"
 	"github.com/colonyops/hive/internal/hive/pipeline/settings"
 	"github.com/colonyops/hive/internal/hive/pipeline/sourcemark"
 	ghsource "github.com/colonyops/hive/internal/hive/pipeline/sources/github"

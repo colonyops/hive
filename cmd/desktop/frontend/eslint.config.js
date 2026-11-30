@@ -148,7 +148,7 @@ export default defineConfig(
     rules: {
       'no-restricted-syntax': [
         'error',
-        { selector: 'Program', message: 'Node execution lives in Go (cmd/desktop/internal/app/runtime).' },
+        { selector: 'Program', message: 'Node execution lives in Go (internal/hive/pipeline/runtime).' },
       ],
     },
   },

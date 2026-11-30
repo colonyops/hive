@@ -26,7 +26,7 @@ import (
 	"github.com/dop251/goja"
 	"github.com/dop251/goja/parser"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/runtime"
+	"github.com/colonyops/hive/internal/hive/pipeline/runtime"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
 )
 

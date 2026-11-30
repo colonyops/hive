@@ -24,7 +24,7 @@ individual choices; this document describes the shape everything fits into.
 > fails a stored request context, and `mise run desktop:check:bindings` fails a
 > service that moved without regenerating its bindings.
 >
-> The flow engine runs in Go: `cmd/desktop/internal/app/runtime` owns graph execution,
+> The flow engine runs in Go: `internal/hive/pipeline/runtime` owns graph execution,
 > `runtime/js` implements the `ScriptRuntime` port with goja, and
 > `runtime.Engine` — constructed by and driven from `App` — runs it: a runner
 > per enabled flow, reinstalled on a flows change, draining the log on every
@@ -3060,7 +3060,7 @@ A flow that cannot be built keeps its predecessor in service and reports the
 failure to the activity log — taking a working flow offline for an authoring
 mistake would lose messages the last-known-good version handles.
 
-`cmd/desktop/internal/app/runtime/testdata/parity/*.json` are the engine's fixtures: a
+`internal/hive/pipeline/runtime/testdata/parity/*.json` are the engine's fixtures: a
 flow, a batch, and the exact commit it is worth. They began as the proof the
 port off the browser engine was faithful, and a change to routing, sink tagging
 or accounting still belongs in one. ADR flow-engine-in-go.
@@ -3145,7 +3145,7 @@ The target is reached in this order; each step is independently shippable.
 3. **Go flow engine + goja**, with parity tests against the TypeScript engine
    before cutover. The largest step. **Done.** ADRs goja-script-runtime and flow-engine-in-go. The shared
    fixtures both engines had to satisfy live on in
-   `cmd/desktop/internal/app/runtime/testdata/parity/` as the engine's own regression
+   `internal/hive/pipeline/runtime/testdata/parity/` as the engine's own regression
    suite.
 4. **Delete the frontend engine** — `engine/`, `driver.ts`, the runtime
    pump — and collapse the six frontend-only RPCs into internal calls.

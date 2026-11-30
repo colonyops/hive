@@ -23,7 +23,7 @@ import type { InputSpec } from '../../bindings/github.com/colonyops/hive/interna
 import type {
   SessionCreateFailure,
   SessionLaunchOptions,
-} from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/dispatch/models'
+} from '../../bindings/github.com/colonyops/hive/internal/hive/pipeline/dispatch/models'
 import { useAutofocus } from '@hive/ui/composables/useAutofocus'
 import { formatCombo } from '../composables/useKeybindings'
 import { useSubmitShortcut } from '../composables/useSubmitShortcut'
