@@ -4,9 +4,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/colonyops/hive/internal/platform/promptfile"
 	"github.com/rs/zerolog"
-
-	"github.com/colonyops/hive/cmd/desktop/internal/app/ptyterm"
 )
 
 type sessionAgentWindows interface {
@@ -40,7 +39,7 @@ func (s *SessionsService) NewAgentWindow(ctx context.Context, slug, agent string
 	if err != nil {
 		return "", err
 	}
-	id, err := s.agentWindows.NewCommandWindow(ctx, slug, dir, agent, command, []string{ptyterm.ImageProtocolEnv})
+	id, err := s.agentWindows.NewCommandWindow(ctx, slug, dir, agent, command, []string{promptfile.ImageProtocolEnv})
 	if err != nil {
 		return "", terminalError(err, "starting agent %q in session %q", agent, slug)
 	}

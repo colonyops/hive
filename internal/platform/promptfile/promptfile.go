@@ -7,6 +7,13 @@ import (
 	"os"
 )
 
+// ImageProtocolEnv tells Pi to draw images with the Kitty graphics protocol.
+// Pi disables images under $TMUX unless told otherwise, and Hive's terminal
+// renderer draws them. Set it only in the environment of an agent that Hive
+// Desktop starts, never in tmux's global environment: the same session may be
+// viewed from a terminal that cannot draw them.
+const ImageProtocolEnv = "PI_IMAGE_PROTOCOL=kitty"
+
 // ThresholdBytes is the largest prompt Hive passes directly as a process
 // argument. Larger prompts use a temporary file so they stay below platform
 // argument limits.

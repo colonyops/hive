@@ -7,7 +7,6 @@ import (
 
 	"github.com/rs/zerolog"
 
-	"github.com/colonyops/hive/cmd/desktop/internal/app/ptyterm"
 	"github.com/colonyops/hive/internal/domain/session"
 	"github.com/colonyops/hive/internal/hive/pipeline/activity"
 	"github.com/colonyops/hive/internal/hive/pipeline/store/models"
@@ -65,7 +64,7 @@ func (l *RepositoryLauncher) LaunchSession(ctx context.Context, req LaunchSessio
 		Repo:            req.Repo,
 		CollisionSuffix: req.CollisionSuffix,
 		Tags:            req.Tags,
-		Env:             []string{ptyterm.ImageProtocolEnv},
+		Env:             []string{promptfile.ImageProtocolEnv},
 	})
 	if err != nil {
 		return SessionExecutionOutcome{}, err
