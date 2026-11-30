@@ -75,6 +75,16 @@ prompt, which you can edit before launch. A `launch-session` action with a fixed
 `workspace` can do the same from a manual item action or a flow. See
 [Actions](../inbox/actions.md#action-types).
 
+## Chats on a server
+
+Chats lists the workspaces and chats of each server under `servers:` in the hive `config.yaml` after your local ones, with a server icon in that server's color. The server's own `config.yaml` must set `experimental.daemon: true`, because the server's hive daemon hosts its chats. To set up a server, follow [Servers](../code/servers.md).
+
+To create a workspace on a server, pick it in the **Host** field of **New workspace**. The command presets, MCP servers, and skill packages in the form are the server's own. **New chat** lists the workspaces of every connected server too.
+
+A server's workspace and chats have every action a local one has: start, stop, rename, pin to Code, delete, edit the workspace, schedules, MCP servers, and skill packages. The chat's agent runs on the server, and its terminal runs over ssh. **Open in editor**, **Show over SSH**, and the skill library buttons open the path on the server in your editor over SSH. This works with VS Code, Cursor, and Zed, and not for a server that sets `ssh_config`.
+
+When a server goes offline, its rows stay in place without actions, and a line at the bottom of the sidebar names the server. Click its red dot to try again.
+
 ## Scheduled jobs
 
 Add a schedule from the workspace editor to start a chat automatically. Schedules can run hourly, daily, weekly, monthly, or from a five-field cron expression in your local time.

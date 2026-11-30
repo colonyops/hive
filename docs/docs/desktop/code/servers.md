@@ -10,6 +10,8 @@ description: Show, create, and open sessions on other machines in the Code area.
 
 Code lists the sessions of each server under `servers:` in the hive `config.yaml` with your local sessions. A server is another machine that runs hive and that Hive Desktop reaches over ssh.
 
+Chats lists each server's agent workspaces and chats too. See [Chats on a server](../chats/agent-workspaces.md#chats-on-a-server).
+
 To set up a server and add it to `config.yaml`, follow [Remote servers](../../cli/getting-started/remote-servers.md). Hive Desktop and the hive CLI read the same list.
 
 ## Sessions on a server
