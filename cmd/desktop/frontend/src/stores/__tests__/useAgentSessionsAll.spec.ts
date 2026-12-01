@@ -43,6 +43,23 @@ describe('useAgentSessionsAll', () => {
     await vi.waitFor(() => expect(all.recents.value.map((row) => row.id)).toEqual(['1', 'box:c1']))
   })
 
+  it('waits for the servers when asked, as a route to a server chat needs', async () => {
+    mocks.servers.mockResolvedValue([
+      {
+        server: 'box',
+        ssh: 'box',
+        state: 'connected',
+        error: '',
+        workspaces: [],
+        chats: [{ id: 'box:c1', server: 'box' }],
+      },
+    ])
+    const all = useAgentSessionsAll()
+
+    await all.reload({ awaitServers: true })
+    expect(all.recents.value.map((row) => row.id)).toEqual(['1', 'box:c1'])
+  })
+
   it("does not hold this machine's chats on a server that fails", async () => {
     mocks.servers.mockRejectedValue(new Error('ssh: connect to host box'))
     const all = useAgentSessionsAll()

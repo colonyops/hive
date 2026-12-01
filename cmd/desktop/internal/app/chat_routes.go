@@ -189,9 +189,15 @@ func listServerChats(ctx context.Context, cfg config.ServerConfig, backend chats
 	return list
 }
 
+// chatServerState is the state a failed read finds. A refusal came from a
+// daemon that answered, so the server is connected and the error says what
+// failed there.
 func chatServerState(err error) server.State {
 	if errors.Is(err, daemonclient.ErrChatCallUnsupported) {
 		return server.StateIncompatible
+	}
+	if _, ok := errors.AsType[*refusal.Error](err); ok {
+		return server.StateConnected
 	}
 	return serverStateOf(err)
 }
@@ -224,6 +230,9 @@ func qualifySession(server string, v chats.SessionView) chats.SessionView {
 	}
 	v.Server = server
 	v.ID = qualify(server, v.ID)
+	// A legacy id is this machine's, from before chat ids were UUIDs. A route
+	// that names one must not reach a server's chat.
+	v.LegacyID = ""
 	v.Workspace = qualify(server, v.Workspace)
 	v.Slug = qualify(server, v.Slug)
 	v.TerminalID = qualify(server, v.TerminalID)

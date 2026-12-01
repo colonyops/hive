@@ -379,3 +379,30 @@ func TestChatRoutes_AServerPathOpensInTheEditorOverSSH(t *testing.T) {
 	err := f.svc.OpenWorkspaceInEditor(t.Context(), "jump:demo")
 	assert.Equal(t, KindUnavailable, KindOf(err), "refused before the server is asked")
 }
+
+func TestChatRoutes_ARefusingServerIsConnected(t *testing.T) {
+	t.Parallel()
+	f := newChatRoutesFixture(t)
+	f.box.err = refusal.Errorf(ops.KindInternal, "the chat store is closed")
+
+	box := f.svc.ServerChats(t.Context())[0]
+	assert.Equal(t, server.StateConnected, box.State, "the daemon answered")
+	assert.Contains(t, box.Error, "the chat store is closed")
+}
+
+func TestChatRoutes_AResizeReadsNoChatOnTheServer(t *testing.T) {
+	t.Parallel()
+	f := newChatRoutesFixture(t)
+	_, err := f.svc.StartSession(t.Context(), StartSession{Workspace: "box:demo", Name: "First", Cols: 100, Rows: 30})
+	require.NoError(t, err)
+	f.svc.ServerChats(t.Context())
+
+	require.NoError(t, f.svc.ResizeSession(t.Context(), "box:c1", 120, 40))
+	assert.NotContains(t, f.box.called(), "Chat c1", "the slug comes from the last list")
+}
+
+func TestChatRoutes_AServerChatHasNoLegacyID(t *testing.T) {
+	t.Parallel()
+	got := qualifySession("box", chats.SessionView{ID: "c1", LegacyID: "42"})
+	assert.Empty(t, got.LegacyID, "a legacy route names a chat on this machine")
+}

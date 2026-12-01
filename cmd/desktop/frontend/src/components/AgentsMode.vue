@@ -123,6 +123,10 @@ const { recents, recentsLoaded, recentsError, reload: reloadRecents } = useAgent
 const agentServers = useAgentServers()
 // This machine's workspaces and each server's, for every lookup by dir.
 const allWorkspaces = computed(() => [...workspaces.value, ...agentServers.workspaces.value])
+// The ones a chat can start in now: a server's offline or broken workspace is not one.
+const launchableWorkspaces = computed(() =>
+  allWorkspaces.value.filter((workspace) => !workspace.server || (!workspace.offline && !workspace.problem)),
+)
 
 // An enabled name skills.yml does not define has two causes that produce the
 // same bare warning: a manifest written before packages were the enablement
@@ -446,7 +450,7 @@ const { openBlank: openNewSession, prefetch: prefetchNewSession } = useNewSessio
 onMounted(prefetchNewSession)
 
 const defaultWorkspaceDir = computed(
-  () => selectedWorkspace.value || recents.value[0]?.workspace || allWorkspaces.value[0]?.dir || '',
+  () => selectedWorkspace.value || recents.value[0]?.workspace || launchableWorkspaces.value[0]?.dir || '',
 )
 
 const DEFAULT_CHAT_NAME = 'New Chat'
@@ -533,7 +537,7 @@ async function resumeChatFromRoute(id: string): Promise<void> {
   await ready()
   if (!available.value) return
   // A server's chats list apart from this machine's, and the route can name one.
-  await Promise.all([reloadRecents(), refServer(id) ? agentServers.reload() : undefined])
+  await reloadRecents({ awaitServers: !!refServer(id) })
   if (routeChatId.value !== id || paneHoldsChat(id) || paneStatus.value === 'opening') return
   const session = recents.value.find((row) => row.id === id || row.legacyId === id)
   if (!session?.terminalId) {
@@ -1226,7 +1230,7 @@ onBeforeUnmount(() => {
                 />
                 <BaseButton
                   size="sm"
-                  :disabled="!allWorkspaces.length"
+                  :disabled="!launchableWorkspaces.length"
                   data-testid="agents-new-session-open"
                   @click="handleNewSessionRequest"
                   >New chat</BaseButton

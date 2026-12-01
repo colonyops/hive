@@ -145,17 +145,29 @@ const headerSubtitle = computed(() => {
 })
 
 const actionError = ref('')
+const presetsError = ref('')
 
 watch(
   host,
-  async (server) => {
+  async (server, previous) => {
+    presetsError.value = ''
     serverPresets.value = server ? [] : null
+    // A new workspace's MCP servers and skill packages name entries in its
+    // host's catalogue, so another host starts the picks over.
+    if (creating.value && previous !== undefined) {
+      selectedMCPs.value = []
+      selectedSkills.value = []
+    }
     if (!server) return
     try {
       const rows = await hostPresets(server)
       if (host.value === server) serverPresets.value = rows
     } catch (failure) {
-      actionError.value = failure instanceof Error ? failure.message : `The presets of ${server} could not be read.`
+      if (host.value !== server) return
+      presetsError.value = failure instanceof Error ? failure.message : `The presets of ${server} could not be read.`
+      // A command the form seeded from another host's presets is no default
+      // for this one.
+      if (command.value === seededCommand) command.value = seededCommand = ''
     }
   },
   { immediate: true },
@@ -328,6 +340,12 @@ onMounted(async () => {
             :disabled="busy"
             aria-label="Host"
             testid="agent-workspace-editor-host"
+          />
+          <InlineError
+            v-if="presetsError"
+            testid="agent-workspace-editor-host-error"
+            variant="line"
+            :message="presetsError"
           />
         </FormField>
         <FormField

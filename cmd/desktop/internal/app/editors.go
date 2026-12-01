@@ -44,16 +44,26 @@ func editorTitle(command string) string {
 // server over SSH. Only VS Code, Cursor and Zed take a remote path. None of
 // them passes -F to ssh, so a server with its own ssh config is refused.
 func remoteEditorArgs(command, name string, host server.Host, path string) ([]string, error) {
-	if host.ConfigFile != "" {
-		return nil, Errorf(KindUnavailable, "server %q sets ssh_config, and no editor can open a path over SSH with its own ssh config; open %s on the server", name, path)
+	if err := checkRemoteEditor(command, name, host); err != nil {
+		return nil, err
 	}
-	switch filepath.Base(command) {
-	case "code", "cursor":
-		return []string{"--remote", "ssh-remote+" + host.Name, path}, nil
-	case "zed":
+	if filepath.Base(command) == "zed" {
 		return []string{"ssh://" + host.Name + path}, nil
 	}
-	return nil, Errorf(KindUnavailable, "%s cannot open a path on server %q over SSH; choose VS Code, Cursor or Zed in Settings › General", editorTitle(command), name)
+	return []string{"--remote", "ssh-remote+" + host.Name, path}, nil
+}
+
+// checkRemoteEditor refuses an editor or a server that remoteEditorArgs
+// cannot build a launch for.
+func checkRemoteEditor(command, name string, host server.Host) error {
+	if host.ConfigFile != "" {
+		return Errorf(KindUnavailable, "server %q sets ssh_config, and no editor can open a path over SSH with its own ssh config", name)
+	}
+	switch filepath.Base(command) {
+	case "code", "cursor", "zed":
+		return nil
+	}
+	return Errorf(KindUnavailable, "%s cannot open a path on server %q over SSH; choose VS Code, Cursor or Zed in Settings › General", editorTitle(command), name)
 }
 
 // launchEditor runs the configured editor with args and returns without

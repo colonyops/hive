@@ -668,7 +668,7 @@ func (s *AgentWorkspacesService) openOnServer(ctx context.Context, name, dir str
 	}
 	// Refuse an editor that cannot open a remote path before asking the server.
 	host := srv.Config().Host()
-	if _, err := remoteEditorArgs(command, name, host, "/"); err != nil {
+	if err := checkRemoteEditor(command, name, host); err != nil {
 		return err
 	}
 	paths, err := s.hosts.remoteOf(srv).EditPaths(ctx, dir)
@@ -682,25 +682,52 @@ func (s *AgentWorkspacesService) openOnServer(ctx context.Context, name, dir str
 	return launchEditor(ctx, s.execEnv, command, args...)
 }
 
-// ResizeSession resizes the attached pane of a live chat.
+// ResizeSession resizes the attached pane of a live chat. A pane resizes many
+// times a second while a window is dragged, so the slug comes from the chat
+// record here, or from the last ServerChats for a server, and not from a
+// read that lists tmux or crosses ssh.
 func (s *AgentWorkspacesService) ResizeSession(ctx context.Context, id string, cols, rows int) error {
 	r, err := s.hosts.route(id)
 	if err != nil {
 		return err
 	}
-	view, err := r.backend.Chat(ctx, r.id)
+	slug, name, err := s.chatSlug(ctx, r)
 	if err != nil {
-		return r.fail(err)
+		return err
 	}
 	manager, err := s.hosts.manager(ctx, s.terminals, r.server)
 	if err != nil {
 		return err
 	}
-	client, ok := manager.Client(view.Slug)
+	client, ok := manager.Client(slug)
 	if !ok {
-		return Errorf(KindNotFound, "session %q has no attached terminal", view.Name)
+		return Errorf(KindNotFound, "session %q has no attached terminal", name)
 	}
-	return terminalError(client.Resize(ctx, cols, rows), "resizing session %q", view.Name)
+	return terminalError(client.Resize(ctx, cols, rows), "resizing session %q", name)
+}
+
+// chatSlug is a chat's tmux session name on its host, and its name.
+func (s *AgentWorkspacesService) chatSlug(ctx context.Context, r chatRoute) (slug, name string, err error) {
+	if r.local() {
+		rec, err := s.chats.Get(ctx, r.id)
+		if err != nil {
+			return "", "", fromRefusal(err)
+		}
+		return chats.SessionName(rec), rec.Name, nil
+	}
+	qualified := qualify(r.server, r.id)
+	for _, chat := range s.hosts.listedChats()[r.server] {
+		if chat.ID == qualified {
+			return strings.TrimPrefix(chat.Slug, r.server+":"), chat.Name, nil
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, serverReadTimeout)
+	defer cancel()
+	view, err := r.backend.Chat(ctx, r.id)
+	if err != nil {
+		return "", "", r.fail(err)
+	}
+	return view.Slug, view.Name, nil
 }
 
 // SessionActivityItem is one live chat's detected activity, keyed by chat id.

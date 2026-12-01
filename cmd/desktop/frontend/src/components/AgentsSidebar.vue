@@ -151,6 +151,17 @@ useServerConnectionNotices(
   () => offlineServers.value,
   () => agentServers.error.value,
 )
+// The footer adds a connected server whose daemon refused the list: it can be
+// reached, and its error is what failed there.
+const serverIssues = computed(() => [
+  ...offlineServers.value,
+  ...agentServers.servers.value
+    .filter((server) => server.state === 'connected' && server.error)
+    .map((server) => ({
+      ...server,
+      sessions: agentServers.chats.value.filter((c) => c.server === server.name).length,
+    })),
+])
 
 function hostTitle(node: WorkspaceNode): string {
   const ssh = agentServers.servers.value.find((server) => server.name === node.server)?.ssh
@@ -879,19 +890,23 @@ defineExpose({
       </template>
     </div>
     <div
-      v-if="offlineServers.length || agentServers.error.value"
+      v-if="serverIssues.length || agentServers.error.value"
       class="flex shrink-0 items-center gap-1 border-t border-border px-1.5 py-0.5 text-caption text-text-3"
       data-testid="agents-sidebar-servers"
     >
       <ServerConnectionStatus
-        :servers="offlineServers"
+        :servers="serverIssues"
         :list-error="agentServers.error.value"
         @retry="agentServers.reload"
       />
       <span class="min-w-0 truncate">
         {{
-          offlineServers.length
-            ? offlineServers.map((server) => `${server.name} ${server.state}`).join(', ')
+          serverIssues.length
+            ? serverIssues
+                .map((server) =>
+                  server.state === 'connected' ? `${server.name}: error` : `${server.name} ${server.state}`,
+                )
+                .join(', ')
             : 'Could not reach your servers'
         }}
       </span>

@@ -1008,6 +1008,21 @@ describe('AgentWorkspaceEditor', () => {
       expect(saved.command).toBe('codex {{ .Prompt }}')
     })
 
+    it("says when a server's presets cannot be read and drops the seeded command", async () => {
+      const client = await seedServer()
+      client.hostPresets.mockRejectedValue(new Error('ssh: connect to host box: Connection refused'))
+      const wrapper = mountEditor(null)
+      await flushPromises()
+
+      await chooseOption(wrapper, 'agent-workspace-editor-host', 'box')
+      await flushPromises()
+      expect(el<HTMLElement>('agent-workspace-editor-host-error')!.textContent).toContain('Connection refused')
+      typeInto('agent-workspace-editor-dir', 'fresh')
+      typeInto('agent-workspace-editor-name', 'Fresh')
+      await flushPromises()
+      expect(el<HTMLButtonElement>('agent-workspace-editor-save')!.disabled).toBe(true)
+    })
+
     it('labels the open and show actions of a server workspace as over SSH', async () => {
       await seedServer()
       mountEditor({ ...demo, server: 'box', dir: 'box:demo' })

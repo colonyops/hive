@@ -21,15 +21,18 @@ export const useAgentSessionsAll = defineStore('agentSessionsAll', () => {
   const recentsLoaded = ref(false)
   const recentsError = ref<string | null>(null)
 
-  async function reload(): Promise<void> {
+  /**
+   * Reads this machine's chats and starts a read of the servers'. A server's
+   * read never holds up this machine's, so it is awaited only when asked: a
+   * route that names a server chat needs it.
+   */
+  async function reload(options: { awaitServers?: boolean } = {}): Promise<void> {
     const { client, ready } = useAgentWorkspaces()
     await ready()
     if (!client.value) return
     recentsLoading.value = true
     recentsError.value = null
-    // A server's read reports itself in useAgentServers and never holds up
-    // this machine's.
-    void servers.reload()
+    const serverRead = servers.reload()
     try {
       local.value = await client.value.allSessions()
     } catch (e) {
@@ -39,6 +42,7 @@ export const useAgentSessionsAll = defineStore('agentSessionsAll', () => {
       recentsLoading.value = false
       recentsLoaded.value = true
     }
+    if (options.awaitServers) await serverRead
   }
 
   useWailsEvent('chats:updated', () => {

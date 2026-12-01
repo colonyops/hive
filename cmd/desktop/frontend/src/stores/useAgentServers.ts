@@ -1,6 +1,5 @@
 import { computed, readonly } from 'vue'
 import type { AgentServerChats, AgentSession, AgentWorkspace } from '../lib/agentWorkspacesClient'
-import { useWailsEvent } from '../composables/useWailsEvent'
 import { carryOffline } from '../lib/servers'
 import { defineStore } from './defineStore'
 import { useAgentWorkspaces } from './useAgentWorkspaces'
@@ -25,7 +24,8 @@ interface ServerRows {
 // slow or offline server never holds up the local list. A server that stops
 // answering keeps the rows it last listed, marked offline, as Code keeps an
 // offline server's sessions. The store does not load itself: the Chats view
-// polls it while it is open, and the palette and the Code pins reload it.
+// polls it while it is open, and useAgentSessionsAll reloads it with the
+// local chats, chats:updated included.
 export const useAgentServers = defineStore('agentServers', () => {
   const lists = useResource(
     async (): Promise<ServerRows[]> => {
@@ -35,8 +35,13 @@ export const useAgentServers = defineStore('agentServers', () => {
       const previous = new Map(lists.data.value.map((rows) => [rows.server.name, rows]))
       return (await client.value.servers()).map((list: AgentServerChats): ServerRows => {
         const last = previous.get(list.server)
+        const server = { name: list.server, ssh: list.ssh, state: list.state, error: list.error }
+        // A daemon that answered with a refusal is reachable: its last rows
+        // stay as they were, and the error says what failed there.
+        if (list.state === 'connected' && list.error && last)
+          return { server, workspaces: last.workspaces, chats: last.chats }
         return {
-          server: { name: list.server, ssh: list.ssh, state: list.state, error: list.error },
+          server,
           workspaces: carryOffline(list.state, list.workspaces, last?.workspaces),
           chats: carryOffline(list.state, list.chats, last?.chats),
         }
@@ -44,13 +49,6 @@ export const useAgentServers = defineStore('agentServers', () => {
     },
     { initial: [] as ServerRows[], errorFallback: 'Could not list the chats on servers.' },
   )
-
-  // A server's chats change outside this window too, but only this machine
-  // publishes chats:updated. A loaded list follows it, so a chat this window
-  // started on a server shows without waiting for the next poll.
-  useWailsEvent('chats:updated', () => {
-    if (lists.loaded.value) void lists.reload()
-  })
 
   return {
     /** The servers under servers:, in config order. */
