@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick, ref } from 'vue'
 import type { NotifyEvent } from '../../../composables/useNotify'
-import { useServerConnectionNotices } from '../useServerConnectionNotices'
+import { resetServerConnectionNoticesForTests, useServerConnectionNotices } from '../useServerConnectionNotices'
 
 function setup() {
   const servers = ref<{ name: string; state: string; error: string }[]>([])
@@ -18,6 +18,43 @@ function setup() {
 const down = { name: 'box', state: 'offline', error: 'ssh: connect refused' }
 
 describe('useServerConnectionNotices', () => {
+  beforeEach(resetServerConnectionNoticesForTests)
+
+  it('notifies once when Code and Chats both find a server offline', async () => {
+    const code = setup()
+    const chats = setup()
+    code.servers.value = [down]
+    chats.servers.value = [{ ...down }]
+    await nextTick()
+    expect(code.notify.mock.calls.length + chats.notify.mock.calls.length).toBe(1)
+  })
+
+  it('notifies again after the only view that listed a server unmounts and it fails again', async () => {
+    const scope = effectScope()
+    const first = scope.run(setup)!
+    first.servers.value = [down]
+    await nextTick()
+    scope.stop()
+
+    const again = setup()
+    again.servers.value = [down]
+    await nextTick()
+    expect(again.notify).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not notify twice when one view sees a recovery the other has not read yet', async () => {
+    const code = setup()
+    const chats = setup()
+    code.servers.value = [down]
+    chats.servers.value = [down]
+    await nextTick()
+    code.servers.value = []
+    await nextTick()
+    chats.servers.value = [{ ...down }]
+    await nextTick()
+    expect(code.notify.mock.calls.length + chats.notify.mock.calls.length).toBe(1)
+  })
+
   it('notifies once while a server stays offline', async () => {
     const { servers, notify } = setup()
     servers.value = [down]

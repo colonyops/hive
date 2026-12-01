@@ -39,6 +39,8 @@ import { appletIdOf, appletTab, appletTabOfId } from '../lib/appletTabs'
 import { useApplets } from '../stores/useApplets'
 import { useAgentWorkspaces } from '../stores/useAgentWorkspaces'
 import { useAgentSessionsAll } from '../stores/useAgentSessionsAll'
+import { refServer } from '../lib/servers'
+import { useAgentServers } from '../stores/useAgentServers'
 import { useDriveRoute } from '../composables/useDriveRoute'
 import { useWailsEvent } from '../composables/useWailsEvent'
 import { useChatPanels } from './agents/useChatPanels'
@@ -118,6 +120,13 @@ const {
   workspacesLoaded,
 } = useAgentWorkspaces()
 const { recents, recentsLoaded, recentsError, reload: reloadRecents } = useAgentSessionsAll()
+const agentServers = useAgentServers()
+// This machine's workspaces and each server's, for every lookup by dir.
+const allWorkspaces = computed(() => [...workspaces.value, ...agentServers.workspaces.value])
+// The ones a chat can start in now: a server's offline or broken workspace is not one.
+const launchableWorkspaces = computed(() =>
+  allWorkspaces.value.filter((workspace) => !workspace.server || (!workspace.offline && !workspace.problem)),
+)
 
 // An enabled name skills.yml does not define has two causes that produce the
 // same bare warning: a manifest written before packages were the enablement
@@ -304,7 +313,7 @@ watch(
 )
 
 function setupDrive(): void {
-  const workspace = workspaces.value.find((candidate) => candidate.dir === paneWorkspaceDir.value)
+  const workspace = allWorkspaces.value.find((candidate) => candidate.dir === paneWorkspaceDir.value)
   if (workspace) openEditWorkspace(workspace)
 }
 
@@ -441,7 +450,7 @@ const { openBlank: openNewSession, prefetch: prefetchNewSession } = useNewSessio
 onMounted(prefetchNewSession)
 
 const defaultWorkspaceDir = computed(
-  () => selectedWorkspace.value || recents.value[0]?.workspace || workspaces.value[0]?.dir || '',
+  () => selectedWorkspace.value || recents.value[0]?.workspace || launchableWorkspaces.value[0]?.dir || '',
 )
 
 const DEFAULT_CHAT_NAME = 'New Chat'
@@ -527,7 +536,8 @@ watch(
 async function resumeChatFromRoute(id: string): Promise<void> {
   await ready()
   if (!available.value) return
-  await reloadRecents()
+  // A server's chats list apart from this machine's, and the route can name one.
+  await reloadRecents({ awaitServers: !!refServer(id) })
   if (routeChatId.value !== id || paneHoldsChat(id) || paneStatus.value === 'opening') return
   const session = recents.value.find((row) => row.id === id || row.legacyId === id)
   if (!session?.terminalId) {
@@ -603,6 +613,8 @@ async function saveWorkspace(request: WorkspaceEditRequest): Promise<void> {
       await createWorkspace(request)
       void selectWorkspace(request.dir)
     }
+    // A server's workspace lists through useAgentServers, which this reads.
+    if (refServer(request.dir)) void reloadRecents()
     workspaceEditorOpen.value = false
   } catch (failure) {
     workspaceEditorError.value = failure instanceof Error ? failure.message : 'The workspace could not be saved.'
@@ -1206,7 +1218,7 @@ onBeforeUnmount(() => {
                   A chat is an agent attached to a workspace's directory. It launches with the workspace's command and
                   MCP servers.
                 </p>
-                <p v-if="!workspaces.length" class="text-xs leading-relaxed text-text-3">
+                <p v-if="!allWorkspaces.length" class="text-xs leading-relaxed text-text-3">
                   No workspaces yet. Author one under {{ root }}.
                 </p>
                 <InlineError
@@ -1218,7 +1230,7 @@ onBeforeUnmount(() => {
                 />
                 <BaseButton
                   size="sm"
-                  :disabled="!workspaces.length"
+                  :disabled="!launchableWorkspaces.length"
                   data-testid="agents-new-session-open"
                   @click="handleNewSessionRequest"
                   >New chat</BaseButton

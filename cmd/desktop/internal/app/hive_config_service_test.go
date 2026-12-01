@@ -123,7 +123,7 @@ func TestSaveUpdatesTheWorkspacePresets(t *testing.T) {
 	require.NoError(t, err)
 
 	var found bool
-	for _, preset := range core.AgentWorkspaces.Presets(t.Context()) {
+	for _, preset := range core.AgentWorkspaces.Presets(t.Context(), "") {
 		if preset.ID == "hive-my-agent" {
 			found = true
 		}

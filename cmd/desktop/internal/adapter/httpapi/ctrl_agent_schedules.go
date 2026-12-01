@@ -15,6 +15,9 @@ import (
 // view; there is no per-schedule list or write route.
 
 type agentScheduleView struct {
+	// Server is the server that hosts the workspace, absent for this
+	// machine. Workspace is then "<server>:<dir>".
+	Server    string                `json:"server,omitempty"`
 	Workspace string                `json:"workspace"`
 	ID        string                `json:"id"`
 	Name      string                `json:"name"`
@@ -43,7 +46,7 @@ type agentScheduleRunView struct {
 
 func toAgentScheduleView(s chatsvc.ScheduleView) agentScheduleView {
 	view := agentScheduleView{
-		Workspace: s.Workspace, ID: s.ID, Name: s.Name, Cron: s.Cron, Prompt: s.Prompt,
+		Server: s.Server, Workspace: s.Workspace, ID: s.ID, Name: s.Name, Cron: s.Cron, Prompt: s.Prompt,
 		Disabled: s.Disabled, OnMissed: s.OnMissed, NextRunAt: s.NextRunAt,
 	}
 	if s.LastRun != nil {

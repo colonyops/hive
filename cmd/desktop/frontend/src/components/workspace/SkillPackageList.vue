@@ -2,7 +2,7 @@
 // A workspace enables packages, not skills (ADR
 // skill-packages-are-the-unit-a-workspace-enables): skills.yml defines each
 // package as glob patterns, and the rows show what those patterns select now.
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import IconChevronDown from '~icons/lucide/chevron-down'
 import IconFolderOpen from '~icons/lucide/folder-open'
 import IconPencil from '~icons/lucide/pencil'
@@ -15,7 +15,14 @@ import ListFooterButton from './ListFooterButton.vue'
 import { useAgentWorkspaces } from '../../stores/useAgentWorkspaces'
 import type { SkillPackageMember } from '../../lib/agentWorkspacesClient'
 
-defineProps<{ busy?: boolean }>()
+const props = withDefaults(
+  defineProps<{
+    busy?: boolean
+    /** The host whose packages this lists: a server name, or '' for this machine. */
+    server?: string
+  }>(),
+  { busy: false, server: '' },
+)
 const selected = defineModel<string[]>({ required: true })
 
 const {
@@ -27,7 +34,11 @@ const {
   revealSharedSkills,
 } = useAgentWorkspaces()
 
-onMounted(() => void reloadSkillPackages())
+watch(
+  () => props.server,
+  (server) => void reloadSkillPackages(server),
+  { immediate: true },
+)
 
 interface PackageRow {
   name: string
@@ -86,10 +97,10 @@ function toggleExpanded(name: string): void {
 
 const error = ref('')
 
-async function reveal(open: () => Promise<void>, fallback: string): Promise<void> {
+async function reveal(open: (server: string) => Promise<void>, fallback: string): Promise<void> {
   error.value = ''
   try {
-    await open()
+    await open(props.server)
   } catch (failure) {
     error.value = failure instanceof Error ? failure.message : fallback
   }
@@ -161,14 +172,14 @@ async function reveal(open: () => Promise<void>, fallback: string): Promise<void
           data-testid="agent-workspace-editor-skills-packages"
           @click="reveal(revealSkillPackages, 'skills.yml could not be opened.')"
         >
-          <IconPencil class="size-3.5" />Edit skills.yml…
+          <IconPencil class="size-3.5" />Edit skills.yml{{ server ? ' over SSH' : '' }}…
         </ListFooterButton>
         <ListFooterButton
           :disabled="busy"
           data-testid="agent-workspace-editor-skills-shared"
           @click="reveal(revealSharedSkills, 'The skills folder could not be opened.')"
         >
-          <IconFolderOpen class="size-3.5" />Open the skills folder…
+          <IconFolderOpen class="size-3.5" />Open the skills folder{{ server ? ' over SSH' : '' }}…
         </ListFooterButton>
       </div>
     </div>

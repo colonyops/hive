@@ -203,12 +203,18 @@ func (s *Service) catalogue(ctx context.Context) []agentws.CatalogueEntry {
 // not where it was configured (spec §7.2) — and with a free-form command the
 // only honest way to say it is to show the command.
 type WorkspaceView struct {
+	// Server is the server under servers: that hosts the workspace, set by
+	// a desktop that lists it, and empty for the host's own.
+	Server  string   `json:"server,omitempty"`
 	Dir     string   `json:"dir"`
 	Name    string   `json:"name"`
 	Command string   `json:"command"`
 	MCPs    []string `json:"mcps"`
 	Skills  []string `json:"skills"`
 	Problem string   `json:"problem"`
+	// SupportsPrompt reports that Command passes .Prompt, so a chat can open
+	// on a message. False for a manifest that failed to parse.
+	SupportsPrompt bool `json:"supportsPrompt"`
 	// Danger reports that Command carries a known permission bypass. It
 	// replaces the posture enum's self-labelling: `full` used to name itself,
 	// a free-form command has to be read
@@ -226,6 +232,8 @@ type WorkspaceView struct {
 
 // SessionView is one row of a workspace's session list.
 type SessionView struct {
+	// Server is as on WorkspaceView.
+	Server       string `json:"server,omitempty"`
 	ID           string `json:"id"`
 	LegacyID     string `json:"legacyId"`
 	Workspace    string `json:"workspace"`
@@ -1610,9 +1618,10 @@ func (s *Service) workspaceView(ctx context.Context, st agentws.WorkspaceStatus)
 		Dir: st.Dir, Name: st.Workspace.Name,
 		Command: st.Workspace.Command, MCPs: st.Workspace.MCPs,
 		Skills: st.Workspace.Skills, Problem: problem,
-		Danger:    agentws.CommandIsDangerous(st.Workspace.Command),
-		Notice:    notice,
-		Schedules: s.history.rows(ctx, st.Workspace.Schedules, time.Now()),
+		Danger:         agentws.CommandIsDangerous(st.Workspace.Command),
+		SupportsPrompt: st.Valid && agentws.SupportsPrompt(st.Workspace.Command),
+		Notice:         notice,
+		Schedules:      s.history.rows(ctx, st.Workspace.Schedules, time.Now()),
 	}
 }
 

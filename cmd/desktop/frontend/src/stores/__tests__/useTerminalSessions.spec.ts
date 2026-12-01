@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { serverHue } from '../../lib/servers'
 import {
   groupTerminalSessions,
-  serverHue,
   terminalSessionGroups,
   useTerminalSessions,
   type TerminalSessionRow,

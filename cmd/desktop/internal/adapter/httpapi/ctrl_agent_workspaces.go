@@ -30,12 +30,19 @@ const AgentWorkspacesPathPrefix = TerminalPathPrefix + "agents/"
 // so where it is opened, not where it was configured (spec §7.2,
 // ADR the-workspace-command-is-a-template).
 type agentWorkspaceView struct {
+	// Server is the server under servers: that hosts the workspace, absent
+	// for this machine. Dir is then "<server>:<dir>", the form every route
+	// takes.
+	Server  string   `json:"server,omitempty"`
 	Dir     string   `json:"dir"`
 	Name    string   `json:"name"`
 	Command string   `json:"command"`
 	MCPs    []string `json:"mcps"`
 	Skills  []string `json:"skills"`
 	Problem string   `json:"problem"`
+	// SupportsPrompt reports that Command passes .Prompt, so a chat can open
+	// on a message.
+	SupportsPrompt bool `json:"supportsPrompt"`
 	// Danger reports that Command carries a permission bypass this build
 	// recognizes, so the row can warn without the user reading the flags.
 	Danger bool `json:"danger"`
@@ -50,6 +57,9 @@ type agentWorkspaceView struct {
 
 // agentSessionView is one row of a workspace's session list.
 type agentSessionView struct {
+	// Server is as on agentWorkspaceView. ID, Workspace, Slug and TerminalID
+	// are then "<server>:<...>".
+	Server       string `json:"server,omitempty"`
 	ID           string `json:"id"`
 	LegacyID     string `json:"legacyId"`
 	Workspace    string `json:"workspace"`
@@ -94,9 +104,9 @@ func toAgentWorkspaceView(w chatsvc.WorkspaceView) agentWorkspaceView {
 		schedules = append(schedules, toAgentScheduleView(s))
 	}
 	return agentWorkspaceView{
-		Dir: w.Dir, Name: w.Name, Command: w.Command,
+		Server: w.Server, Dir: w.Dir, Name: w.Name, Command: w.Command,
 		MCPs: nonNilStrings(w.MCPs), Skills: nonNilStrings(w.Skills), Problem: w.Problem,
-		Danger: w.Danger, Notice: w.Notice, Schedules: schedules,
+		Danger: w.Danger, SupportsPrompt: w.SupportsPrompt, Notice: w.Notice, Schedules: schedules,
 	}
 }
 
@@ -122,7 +132,7 @@ func toAgentWorkspaceViews(in []chatsvc.WorkspaceView) []agentWorkspaceView {
 
 func toAgentSessionView(s chatsvc.SessionView) agentSessionView {
 	return agentSessionView{
-		ID: s.ID, LegacyID: s.LegacyID, Workspace: s.Workspace, Name: s.Name, Agent: s.Agent, LastOpenedAt: s.LastOpenedAt,
+		Server: s.Server, ID: s.ID, LegacyID: s.LegacyID, Workspace: s.Workspace, Name: s.Name, Agent: s.Agent, LastOpenedAt: s.LastOpenedAt,
 		Slug: s.Slug, TerminalID: s.TerminalID, WindowID: s.WindowID, PaneID: s.PaneID, Cols: s.Cols, Rows: s.Rows,
 		ResumeAttempted: s.ResumeAttempted, Notice: s.Notice, ScheduleID: s.ScheduleID, PinnedAt: s.PinnedAt,
 	}
@@ -179,10 +189,10 @@ func (ctrl *Controller) AgentWorkspaces(w http.ResponseWriter, r *http.Request) 
 		available, errMsg = false, agentErrorMessage(avErr)
 	}
 	editorCommand, editorTitle := ctrl.core.AgentWorkspaces.Editor(r.Context())
-	presets := ctrl.core.AgentWorkspaces.Presets(r.Context())
+	presets := ctrl.core.AgentWorkspaces.Presets(r.Context(), "")
 	return server.JSON(w, http.StatusOK, agentWorkspacesResponse{
 		Root:        ctrl.core.RuntimePaths().AgentWorkspacesDir,
-		RootProblem: ctrl.core.AgentWorkspaces.RootProblem(r.Context()),
+		RootProblem: ctrl.core.AgentWorkspaces.RootProblem(r.Context(), ""),
 		Available:   available,
 		Error:       errMsg,
 		Workspaces:  toAgentWorkspaceViews(workspaces),
@@ -393,8 +403,16 @@ type agentMCPServerView struct {
 	Problem string `json:"problem"`
 }
 
-func (ctrl *Controller) mcpCatalogueViews(r *http.Request) []agentMCPServerView {
-	items := ctrl.core.AgentWorkspaces.MCPCatalogue(r.Context())
+// agentHostRequest names the host of a call that is about one host, not
+// one workspace: a server under servers:, or empty for this machine.
+type agentHostRequest struct {
+	Server string `json:"server"`
+}
+
+func (agentHostRequest) Validate() error { return nil }
+
+func (ctrl *Controller) mcpCatalogueViews(r *http.Request, host string) []agentMCPServerView {
+	items := ctrl.core.AgentWorkspaces.MCPCatalogue(r.Context(), host)
 	out := make([]agentMCPServerView, 0, len(items))
 	for _, item := range items {
 		out = append(out, agentMCPServerView{
@@ -413,13 +431,17 @@ type agentMCPCatalogueResponse struct {
 // AgentMCPCatalogue lists the merged MCP catalogue: shipped entries plus the
 // user's mcps.yaml, a user id shadowing a shipped one of the same name.
 func (ctrl *Controller) AgentMCPCatalogue(w http.ResponseWriter, r *http.Request) error {
-	if _, err := terminalBody[struct{}](ctrl, w, r); err != nil {
+	body, err := terminalBody[agentHostRequest](ctrl, w, r)
+	if err != nil {
 		return err
 	}
-	return server.JSON(w, http.StatusOK, agentMCPCatalogueResponse{Servers: ctrl.mcpCatalogueViews(r)})
+	return server.JSON(w, http.StatusOK, agentMCPCatalogueResponse{Servers: ctrl.mcpCatalogueViews(r, body.Server)})
 }
 
 type agentMCPImportRequest struct {
+	// Server is the host whose mcps.yaml takes the import, empty for this
+	// machine.
+	Server string `json:"server"`
 	// JSON is a pasted MCP configuration: claude's {"mcpServers": {...}}
 	// wrapper or a bare {"<id>": {...}} map of servers.
 	JSON string `json:"json"`
@@ -442,15 +464,17 @@ func (ctrl *Controller) AgentMCPImport(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return err
 	}
-	added, err := ctrl.core.AgentWorkspaces.ImportMCPServers(r.Context(), body.JSON)
+	added, err := ctrl.core.AgentWorkspaces.ImportMCPServers(r.Context(), body.Server, body.JSON)
 	if err != nil {
 		return err
 	}
-	return server.JSON(w, http.StatusOK, agentMCPImportResponse{Added: nonNilStrings(added), Servers: ctrl.mcpCatalogueViews(r)})
+	return server.JSON(w, http.StatusOK, agentMCPImportResponse{Added: nonNilStrings(added), Servers: ctrl.mcpCatalogueViews(r, body.Server)})
 }
 
 type agentMCPRemoveRequest struct {
-	ID string `json:"id"`
+	// Server is as on agentMCPImportRequest.
+	Server string `json:"server"`
+	ID     string `json:"id"`
 }
 
 func (b agentMCPRemoveRequest) Validate() error {
@@ -465,10 +489,10 @@ func (ctrl *Controller) AgentMCPRemove(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return err
 	}
-	if err := ctrl.core.AgentWorkspaces.RemoveMCPServer(r.Context(), body.ID); err != nil {
+	if err := ctrl.core.AgentWorkspaces.RemoveMCPServer(r.Context(), body.Server, body.ID); err != nil {
 		return err
 	}
-	return server.JSON(w, http.StatusOK, agentMCPCatalogueResponse{Servers: ctrl.mcpCatalogueViews(r)})
+	return server.JSON(w, http.StatusOK, agentMCPCatalogueResponse{Servers: ctrl.mcpCatalogueViews(r, body.Server)})
 }
 
 // agentSkillPackageView is one row of the package catalogue: a package from
@@ -510,10 +534,12 @@ type agentSkillPackagesResponse struct {
 // AgentSkillPackages lists the skill packages a workspace can enable, each
 // with the names its glob patterns currently select.
 func (ctrl *Controller) AgentSkillPackages(w http.ResponseWriter, r *http.Request) error {
-	if _, err := terminalBody[struct{}](ctrl, w, r); err != nil {
+	body, err := terminalBody[agentHostRequest](ctrl, w, r)
+	if err != nil {
 		return err
 	}
-	items, names, problem := ctrl.core.AgentWorkspaces.SkillPackages(r.Context())
+	library := ctrl.core.AgentWorkspaces.SkillPackages(r.Context(), body.Server)
+	items, names, problem := library.Packages, library.Names, library.Problem
 	out := make([]agentSkillPackageView, 0, len(items))
 	for _, item := range items {
 		members := make([]agentSkillMemberView, 0, len(item.Members))
@@ -535,10 +561,11 @@ func (ctrl *Controller) AgentSkillPackages(w http.ResponseWriter, r *http.Reques
 
 // AgentSkillPackagesReveal opens skills.yml, where packages are defined.
 func (ctrl *Controller) AgentSkillPackagesReveal(w http.ResponseWriter, r *http.Request) error {
-	if _, err := terminalBody[struct{}](ctrl, w, r); err != nil {
+	body, err := terminalBody[agentHostRequest](ctrl, w, r)
+	if err != nil {
 		return err
 	}
-	if err := ctrl.core.AgentWorkspaces.RevealSkillPackages(r.Context()); err != nil {
+	if err := ctrl.core.AgentWorkspaces.RevealSkillPackages(r.Context(), body.Server); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -548,10 +575,11 @@ func (ctrl *Controller) AgentSkillPackagesReveal(w http.ResponseWriter, r *http.
 // AgentSharedSkillsReveal opens the shared skills directory, where a skill a
 // package can select is authored.
 func (ctrl *Controller) AgentSharedSkillsReveal(w http.ResponseWriter, r *http.Request) error {
-	if _, err := terminalBody[struct{}](ctrl, w, r); err != nil {
+	body, err := terminalBody[agentHostRequest](ctrl, w, r)
+	if err != nil {
 		return err
 	}
-	if err := ctrl.core.AgentWorkspaces.RevealSharedSkills(r.Context()); err != nil {
+	if err := ctrl.core.AgentWorkspaces.RevealSharedSkills(r.Context(), body.Server); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -859,4 +887,54 @@ func agentErrorMessage(err error) string {
 		return appErr.Msg
 	}
 	return err.Error()
+}
+
+// agentServerChatsView is one server's workspaces and chats, with the state
+// this read found. A server that did not answer has none and an error.
+type agentServerChatsView struct {
+	Server     string               `json:"server"`
+	SSH        string               `json:"ssh"`
+	State      string               `json:"state"`
+	Error      string               `json:"error,omitempty"`
+	Workspaces []agentWorkspaceView `json:"workspaces"`
+	Chats      []agentSessionView   `json:"chats"`
+}
+
+type agentServerChatsResponse struct {
+	Servers []agentServerChatsView `json:"servers"`
+}
+
+// AgentServerChats lists the workspaces and chats of every server under
+// servers:, in config order.
+func (ctrl *Controller) AgentServerChats(w http.ResponseWriter, r *http.Request) error {
+	if _, err := terminalBody[struct{}](ctrl, w, r); err != nil {
+		return err
+	}
+	lists := ctrl.core.AgentWorkspaces.ServerChats(r.Context())
+	out := make([]agentServerChatsView, 0, len(lists))
+	for _, list := range lists {
+		out = append(out, agentServerChatsView{
+			Server: list.Server, SSH: list.SSH, State: string(list.State), Error: list.Error,
+			Workspaces: toAgentWorkspaceViews(list.Workspaces), Chats: toAgentSessionViews(list.Chats),
+		})
+	}
+	return server.JSON(w, http.StatusOK, agentServerChatsResponse{Servers: out})
+}
+
+type agentHostPresetsResponse struct {
+	RootProblem string           `json:"rootProblem"`
+	Presets     []agentws.Preset `json:"presets"`
+}
+
+// AgentHostPresets answers the workspace presets and the root problem of
+// one host, for the new-workspace form on a server.
+func (ctrl *Controller) AgentHostPresets(w http.ResponseWriter, r *http.Request) error {
+	body, err := terminalBody[agentHostRequest](ctrl, w, r)
+	if err != nil {
+		return err
+	}
+	return server.JSON(w, http.StatusOK, agentHostPresetsResponse{
+		RootProblem: ctrl.core.AgentWorkspaces.RootProblem(r.Context(), body.Server),
+		Presets:     ctrl.core.AgentWorkspaces.Presets(r.Context(), body.Server),
+	})
 }

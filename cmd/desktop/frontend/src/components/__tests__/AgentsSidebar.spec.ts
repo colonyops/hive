@@ -86,6 +86,7 @@ const mocks = vi.hoisted(() => ({
   Available: vi.fn(),
   workspaces: vi.fn(),
   allSessions: vi.fn(),
+  servers: vi.fn(),
 }))
 
 vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/agentsservice', () => ({
@@ -105,6 +106,7 @@ vi.mock('../../lib/agentWorkspacesClient', async (importOriginal) => {
       deleteWorkspace: vi.fn(),
       sessions: vi.fn(),
       allSessions: mocks.allSessions,
+      servers: mocks.servers,
       startSession: vi.fn(),
       resumeSession: vi.fn(),
       closeSession: vi.fn(),
@@ -148,6 +150,7 @@ describe('AgentsSidebar', () => {
       workspaces: workspaceFixtures,
     })
     mocks.allSessions.mockResolvedValue(recentFixtures)
+    mocks.servers.mockResolvedValue([])
   })
 
   it('keeps the agents-workspace-sidebar testid for AgentsMode.spec.ts back-compat', async () => {
@@ -813,5 +816,62 @@ describe('AgentsSidebar', () => {
     const focusSpy = vi.spyOn(aside, 'focus')
     ;(wrapper.vm as unknown as { focus: () => void }).focus()
     expect(focusSpy).toHaveBeenCalled()
+  })
+
+  describe('server workspaces', () => {
+    const boxWorkspace: AgentWorkspace = { ...workspaceFixtures[0], server: 'box', dir: 'box:demo', name: 'Box demo' }
+    const boxChat: AgentSession = {
+      ...recentFixtures[1],
+      server: 'box',
+      id: 'box:c1',
+      workspace: 'box:demo',
+      name: 'box-chat',
+      slug: 'box:agentws-c1',
+    }
+    function box(state: string) {
+      return {
+        server: 'box',
+        ssh: 'me@box',
+        state,
+        error: state === 'connected' ? '' : 'ssh: Connection refused',
+        workspaces: state === 'connected' ? [boxWorkspace] : [],
+        chats: state === 'connected' ? [boxChat] : [],
+      }
+    }
+    const withBox = { ...BOTH_OPEN, 'box:demo': true }
+
+    it("lists them in the one list after this machine's, each with a host badge", async () => {
+      mocks.servers.mockResolvedValue([box('connected')])
+      const wrapper = await mountSidebar({}, withBox)
+
+      const rows = wrapper.findAll('[data-testid="agents-sidebar-workspace-row"]')
+      expect(rows.map((row) => row.attributes('data-dir'))).toEqual(['demo-a', 'demo-b', 'box:demo'])
+      const badges = wrapper.findAll('[data-testid="agents-workspace-host"]')
+      expect(badges.map((badge) => badge.attributes('data-server'))).toEqual(['box'])
+      expect(rows[2].find('[data-testid="agents-workspace-host"]').exists()).toBe(true)
+
+      const chat = wrapper.find('[data-testid="agents-sidebar-session-row"][data-session-id="box:c1"]')
+      expect(chat.attributes('data-server')).toBe('box')
+      await chat.trigger('click')
+      expect(wrapper.emitted('select-session')?.at(-1)?.[0]).toMatchObject({ id: 'box:c1' })
+      expect(wrapper.find('[data-testid="agents-sidebar-servers"]').exists()).toBe(false)
+    })
+
+    it("keeps an offline server's rows, inert, and says the server is offline", async () => {
+      mocks.servers.mockResolvedValue([box('connected')])
+      const wrapper = await mountSidebar({}, withBox)
+      mocks.servers.mockResolvedValue([box('offline')])
+      await wrapper.find('[data-testid="agents-sidebar-reload"]').trigger('click')
+      await flushPromises()
+
+      const row = wrapper.find('[data-testid="agents-sidebar-workspace-row"][data-dir="box:demo"]')
+      expect(row.attributes('data-offline')).toBe('true')
+      expect(row.find('[data-testid="agents-sidebar-workspace-edit"]').exists()).toBe(false)
+      const chat = wrapper.find('[data-testid="agents-sidebar-session-row"][data-session-id="box:c1"]')
+      expect(chat.attributes('aria-disabled')).toBe('true')
+      await chat.trigger('click')
+      expect(wrapper.emitted('select-session')).toBeUndefined()
+      expect(wrapper.get('[data-testid="agents-sidebar-servers"]').text()).toContain('box offline')
+    })
   })
 })

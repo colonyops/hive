@@ -12,11 +12,10 @@ import { useAgentSessionsAll } from '../../stores/useAgentSessionsAll'
 import { usePanelLayouts } from '../../stores/usePanelLayouts'
 import { useTerminalAvailability } from '../../stores/useTerminalAvailability'
 import { useTerminalPinnedChats } from '../../stores/useTerminalPinnedChats'
+import { serverHue, type ServerHue } from '../../lib/servers'
 import {
-  serverHue,
   terminalSessionGroups,
   useTerminalSessions,
-  type ServerHue,
   type TerminalSessionGroup,
   type TerminalSessionRow,
 } from '../../stores/useTerminalSessions'
@@ -109,7 +108,10 @@ export function useTerminalTree(options: { pool: TerminalPool; active: () => boo
   // An offline row is out of `attachable` but not gone: only a server that
   // answers without the session says it is gone.
   function isOfflineSlug(slug: string): boolean {
-    return servers.value.some((list) => list.sessions.some((row) => row.offline && row.slug === slug))
+    return (
+      chatRows.value.some((row) => row.offline && row.slug === slug) ||
+      servers.value.some((list) => list.sessions.some((row) => row.offline && row.slug === slug))
+    )
   }
 
   // Whether a slug on a server can be judged yet. A server that has not
@@ -126,8 +128,11 @@ export function useTerminalTree(options: { pool: TerminalPool; active: () => boo
   // beside it: the pool, the window sweep and the watcher that lets go of a
   // session the listing stopped carrying all read it. Unpinning a chat is
   // exactly that removal, which is what detaches it.
+  // A pinned chat on an offline server stays in the tree, like its server's
+  // sessions, but out of this set.
+  const liveChatRows = computed(() => chatRows.value.filter((row) => !row.offline))
   const attachable = computed(() => [
-    ...chatRows.value,
+    ...liveChatRows.value,
     ...(scratchRow.value ? [scratchRow.value] : []),
     ...activeSessions.value,
     ...serverSessions.value,
@@ -143,7 +148,7 @@ export function useTerminalTree(options: { pool: TerminalPool; active: () => boo
   // server that fails it, so it cannot tell a stopped terminal from an
   // unanswered poll, and the sweep is the only source of a server row's liveness.
   const alwaysSwept = computed(() => [
-    ...chatRows.value,
+    ...liveChatRows.value,
     ...(scratchRow.value ? [scratchRow.value] : []),
     ...serverSessions.value,
   ])

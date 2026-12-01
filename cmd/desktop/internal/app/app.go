@@ -490,6 +490,8 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		HiveDataDir:     func() string { return a.hiveDataDir },
 		EndDelay:        a.Settings,
 		Events:          a.Events,
+		Servers:         a.hiveServers.Load,
+		ServerTerminals: a.serverTerminals,
 		Logger:          cfg.Logger,
 	})
 	a.Jobs.setCommandCanceller(a.pipeline.Worker().Cancel)
@@ -562,7 +564,8 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 			run.ScheduleName, run.Workspace, string(run.Status), chats.ScheduleRunDetail(run)))
 	})
 	schedules := a.AgentWorkspaces.Chats().Schedules(a.scheduler)
-	a.Schedules = &SchedulesService{schedules: schedules}
+	a.AgentWorkspaces.useSchedules(schedules)
+	a.Schedules = &SchedulesService{hosts: a.AgentWorkspaces.hosts}
 	a.chatsAPI = chatapi.NewLocal(a.AgentWorkspaces.Chats(), schedules)
 	// Schedules are saved with the manifest, so the write that reaches the
 	// running loop is the workspace editor's, not a route of its own.

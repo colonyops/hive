@@ -21,6 +21,8 @@ const (
 )
 
 type ScheduleView struct {
+	// Server is as on WorkspaceView.
+	Server    string `json:"server,omitempty"`
 	Workspace string `json:"workspace"`
 	ID        string `json:"id"`
 	// Name is empty when the entry has none; the reader falls back to the id.

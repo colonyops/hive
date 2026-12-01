@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import AgentWorkspaceEditor from '../AgentWorkspaceEditor.vue'
+import { useAgentServers } from '../../stores/useAgentServers'
 import { useAgentWorkspaces } from '../../stores/useAgentWorkspaces'
 import type {
   AgentPreset,
@@ -948,5 +949,88 @@ describe('AgentWorkspaceEditor', () => {
     el<HTMLButtonElement>('agent-workspace-editor-save')!.click()
     expect(savedSchedules(wrapper)).toEqual([])
     wrapper.unmount()
+  })
+
+  describe('on a server', () => {
+    const serverPreset: AgentPreset = {
+      id: 'box-codex',
+      agent: 'codex',
+      label: 'Codex',
+      command: 'codex {{ .Prompt }}',
+      danger: false,
+      source: 'hive',
+    }
+
+    async function seedServer(): Promise<Record<string, ReturnType<typeof vi.fn>>> {
+      const client = {
+        workspaces: vi.fn().mockResolvedValue({
+          root: '/root',
+          rootProblem: '',
+          available: true,
+          error: '',
+          editor: { command: '', title: '' },
+          presets: [{ ...serverPreset, id: 'local', command: 'claude' }],
+          workspaces: [],
+        }),
+        servers: vi
+          .fn()
+          .mockResolvedValue([
+            { server: 'box', ssh: 'me@box', state: 'connected', error: '', workspaces: [], chats: [] },
+          ]),
+        hostPresets: vi.fn().mockResolvedValue({ rootProblem: '', presets: [serverPreset] }),
+        mcpCatalogue: vi.fn().mockResolvedValue([]),
+        skillPackages: vi.fn().mockResolvedValue({ packages: [], skills: [], problem: '' }),
+      }
+      mocks.client = client
+      await useAgentWorkspaces().reloadWorkspaces()
+      await useAgentServers().reload()
+      return client
+    }
+
+    it('creates a workspace on the picked server from its own presets and catalogue', async () => {
+      const client = await seedServer()
+      const wrapper = mountEditor(null)
+      await flushPromises()
+
+      await chooseOption(wrapper, 'agent-workspace-editor-host', 'box')
+      await flushPromises()
+      expect(client.hostPresets).toHaveBeenCalledWith('box')
+      expect(client.mcpCatalogue).toHaveBeenLastCalledWith('box')
+      expect(client.skillPackages).toHaveBeenLastCalledWith('box')
+
+      typeInto('agent-workspace-editor-dir', 'fresh')
+      typeInto('agent-workspace-editor-name', 'Fresh')
+      await flushPromises()
+      el<HTMLButtonElement>('agent-workspace-editor-save')!.click()
+
+      const saved = (wrapper.emitted('save') as unknown[][])[0][0] as { dir: string; command: string }
+      expect(saved.dir).toBe('box:fresh')
+      expect(saved.command).toBe('codex {{ .Prompt }}')
+    })
+
+    it("says when a server's presets cannot be read and drops the seeded command", async () => {
+      const client = await seedServer()
+      client.hostPresets.mockRejectedValue(new Error('ssh: connect to host box: Connection refused'))
+      const wrapper = mountEditor(null)
+      await flushPromises()
+
+      await chooseOption(wrapper, 'agent-workspace-editor-host', 'box')
+      await flushPromises()
+      expect(el<HTMLElement>('agent-workspace-editor-host-error')!.textContent).toContain('Connection refused')
+      typeInto('agent-workspace-editor-dir', 'fresh')
+      typeInto('agent-workspace-editor-name', 'Fresh')
+      await flushPromises()
+      expect(el<HTMLButtonElement>('agent-workspace-editor-save')!.disabled).toBe(true)
+    })
+
+    it('labels the open and show actions of a server workspace as over SSH', async () => {
+      await seedServer()
+      mountEditor({ ...demo, server: 'box', dir: 'box:demo' })
+      await flushPromises()
+
+      expect(el('agent-workspace-editor-host')).toBeNull()
+      expect(el<HTMLElement>('agent-workspace-editor-reveal')!.textContent).toContain('Show over SSH')
+      expect(document.body.textContent).toContain('demo on box')
+    })
   })
 })

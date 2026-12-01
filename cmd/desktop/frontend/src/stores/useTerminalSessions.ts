@@ -5,6 +5,7 @@ import {
 } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/sessionservice'
 import { Scratch } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/terminalservice'
 import { repoDisplayName } from '../lib/repositories'
+import { carryOffline } from '../lib/servers'
 import { defineStore } from './defineStore'
 import { useResource } from './useResource'
 
@@ -109,34 +110,6 @@ export function groupTerminalSessions(
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-// `badge` overrides BaseBadge's own tone colors.
-const SERVER_HUES = [
-  { mark: 'bg-node-blue-tint text-node-blue', fill: 'bg-node-blue', badge: '!bg-node-blue-tint !text-node-blue' },
-  {
-    mark: 'bg-node-purple-tint text-node-purple',
-    fill: 'bg-node-purple',
-    badge: '!bg-node-purple-tint !text-node-purple',
-  },
-  { mark: 'bg-node-teal-tint text-node-teal', fill: 'bg-node-teal', badge: '!bg-node-teal-tint !text-node-teal' },
-  {
-    mark: 'bg-node-orange-tint text-node-orange',
-    fill: 'bg-node-orange',
-    badge: '!bg-node-orange-tint !text-node-orange',
-  },
-  { mark: 'bg-node-green-tint text-node-green', fill: 'bg-node-green', badge: '!bg-node-green-tint !text-node-green' },
-] as const
-
-export type ServerHue = (typeof SERVER_HUES)[number]
-
-/**
- * A server's color, by its place in `servers`, so it stays put while the
- * server is offline. Colors repeat after five servers.
- */
-export function serverHue(servers: readonly string[], name: string): ServerHue {
-  const index = Math.max(servers.indexOf(name), 0)
-  return SERVER_HUES[index % SERVER_HUES.length]
-}
-
 function groupDisplayName(remote: string): string {
   return repoDisplayName(remote) || '(no remote)'
 }
@@ -200,9 +173,10 @@ export const useTerminalSessions = defineStore('terminalSessions', () => {
       const previous = new Map(servers.data.value.map((list) => [list.server.name, list.sessions]))
       return ((await ListServerSessions()) ?? []).map((list): TerminalServerSessions => {
         const server = { name: list.server, ssh: list.ssh, state: list.state, error: list.error }
-        if (list.state === 'connected') return { server, sessions: list.sessions ?? [] }
-        const lastKnown = previous.get(list.server) ?? []
-        return { server, sessions: lastKnown.map((row) => ({ ...row, offline: true })) }
+        return {
+          server,
+          sessions: carryOffline<TerminalSessionRow>(list.state, list.sessions ?? [], previous.get(list.server)),
+        }
       })
     },
     { initial: [] as TerminalServerSessions[], errorFallback: 'Could not list the sessions on servers.' },
