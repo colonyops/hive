@@ -90,15 +90,8 @@ func newReviewRecorder(d reviewRecorderDeps) *reviewRecorder {
 	}
 }
 
-func (r *reviewRecorder) keep(ctx context.Context) (settings.KeepSent, error) {
-	if r.deps.Keep == nil {
-		return settings.DefaultKeepSent, nil
-	}
-	return r.deps.Keep(ctx)
-}
-
 func (r *reviewRecorder) enabled(ctx context.Context) (bool, error) {
-	keep, err := r.keep(ctx)
+	keep, err := r.deps.Keep(ctx)
 	if err != nil {
 		return false, Wrap(err, KindInternal, "reading review.keep_sent")
 	}
@@ -303,7 +296,7 @@ func (r *reviewRecorder) Prune(ctx context.Context) error {
 	}
 	r.writeMu.Lock()
 	defer r.writeMu.Unlock()
-	keep, err := r.keep(ctx)
+	keep, err := r.deps.Keep(ctx)
 	if err != nil {
 		return Wrap(err, KindInternal, "reading review.keep_sent")
 	}
