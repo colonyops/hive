@@ -125,6 +125,22 @@ func TestCodeViewsValidation(t *testing.T) {
 	require.NoError(t, cfg.Validate(), "an empty match reads as all")
 }
 
+func TestTaskViewsValidation(t *testing.T) {
+	cfg := DefaultSettings()
+	for name, views := range map[string][]TaskView{
+		"needs an id":   {{Name: "A"}},
+		"is reserved":   {{ID: "all", Name: "Mine"}},
+		"is used twice": {{ID: "a", Name: "A"}, {ID: "a", Name: "B"}},
+		"needs a name":  {{ID: "a", Name: " "}},
+	} {
+		cfg.Views.Tasks = views
+		require.ErrorContains(t, cfg.Validate(), "views.tasks", name)
+	}
+
+	cfg.Views.Tasks = []TaskView{{ID: "running", Name: "Running", Query: "tag:wip auth"}}
+	require.NoError(t, cfg.Validate(), "only the tasks built-ins are reserved")
+}
+
 func TestReviewLabelsLoadFromYAML(t *testing.T) {
 	path := isolateSettings(t)
 	require.NoError(t, os.WriteFile(path, []byte("review:\n  labels:\n    - title: Nit\n      icon: tag\n"), 0o600))

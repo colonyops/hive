@@ -6,17 +6,15 @@
 // the selection through the same useTasks() singleton.
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { onKeyStroke, useElementSize } from '@vueuse/core'
-import IconEraser from '~icons/lucide/eraser'
 import IconKanban from '~icons/lucide/square-kanban'
 import IconList from '~icons/lucide/list'
-import IconRefreshCw from '~icons/lucide/refresh-cw'
 import IconX from '~icons/lucide/x'
+import IconLayers from '~icons/lucide/layers'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
-import AppSelect from '@hive/ui/components/ui/AppSelect.vue'
+import RenameDialog from '@hive/ui/components/ui/RenameDialog.vue'
 import ConfirmationHost from '@hive/ui/components/ui/ConfirmationHost.vue'
 import DrawerSheet from '@hive/ui/components/ui/DrawerSheet.vue'
 import ViewHeader from '@hive/ui/components/ui/ViewHeader.vue'
-import SearchField from '@hive/ui/components/ui/SearchField.vue'
 import SegmentedControl from '@hive/ui/components/ui/SegmentedControl.vue'
 import { useClipboard } from '@hive/ui/composables/useClipboard'
 import { useConfirmation } from '@hive/ui/composables/useConfirmation'
@@ -25,6 +23,8 @@ import { useOpenModalCount } from '@hive/ui/composables/useOpenModalCount'
 import type { TaskItem } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
 import { useToasts } from '../../composables/useToasts'
 import { useTasks } from '../../stores/useTasks'
+import { useTaskViews } from '../../stores/useTaskViews'
+import { matchesTaskQuery } from '../../lib/taskViews'
 import { useTerminalSessions } from '../../stores/useTerminalSessions'
 import { useSessionStatuses } from '../../composables/useSessionStatuses'
 import { taskAgent, type TaskAgent } from '../../lib/taskAgent'
@@ -44,10 +44,16 @@ import {
   type TaskTreeNode,
   type TaskViewMode,
 } from '../../lib/tasksPresentation'
+import TaskActionsMenu from './TaskActionsMenu.vue'
 import TaskBoard from './TaskBoard.vue'
 import TaskDetail from './TaskDetail.vue'
 import TaskDetailPane from './TaskDetailPane.vue'
 import TaskRow from './TaskRow.vue'
+import TaskQueryInput from './TaskQueryInput.vue'
+import TaskFilterButton from './TaskFilterButton.vue'
+import TaskViewSwitcher from './TaskViewSwitcher.vue'
+import TaskViewsDrawer from './TaskViewsDrawer.vue'
+import { useTaskViewMenus } from './useTaskViewMenus'
 import { useTaskDelete } from './useTaskDelete'
 import { useTaskStatusChange } from './useTaskStatusChange'
 
@@ -67,7 +73,6 @@ const {
   filter,
   view,
   items,
-  repoKeys,
   selectedId,
   loading,
   loaded,
@@ -87,11 +92,34 @@ const {
 
 const counts = computed(() => filterCounts(items.value))
 const filterOptions = TASK_FILTERS.map((taskFilter) => ({ value: taskFilter.id, label: taskFilter.label }))
-const viewOptions: { value: TaskViewMode; label: string }[] = [
-  { value: 'list', label: 'List' },
-  { value: 'board', label: 'Board' },
+const viewOptions: { value: TaskViewMode; label: string; title: string }[] = [
+  { value: 'list', label: 'List', title: 'List' },
+  { value: 'board', label: 'Board', title: 'Board' },
 ]
-const search = ref('')
+const taskViews = useTaskViews()
+const viewMenus = useTaskViewMenus(items)
+const query = computed({
+  get: () => taskViews.query.value,
+  set: (text: string) => taskViews.setQuery(text),
+})
+const matchesView = (item: TaskItem) => matchesTaskQuery(item, taskViews.parsed.value)
+
+// The repository is the list's scope (useTasks reads one repository from the
+// backend) and also a qualifier in the query, so the two follow each other.
+// The scope wins on mount: opening Tasks from a Code session sets it.
+watch(
+  repoKey,
+  (key) => {
+    if ((taskViews.parsed.value.repo ?? '') !== key) taskViews.setRepo(key)
+  },
+  { immediate: true },
+)
+watch(
+  () => taskViews.parsed.value.repo ?? '',
+  (repo) => {
+    if (repo !== repoKey.value) setRepoKey(repo)
+  },
+)
 
 // TerminalMode keeps the session list loaded (it mounts once at app start),
 // so this reads the singleton rather than fetching. An id with no loaded row
@@ -133,7 +161,7 @@ function flatten(nodes: TaskTreeNode[], depth: number, out: TreeRow[]): void {
 
 const treeRows = computed(() => {
   const out: TreeRow[] = []
-  flatten(buildTaskTree(items.value, filter.value, search.value), 0, out)
+  flatten(buildTaskTree(items.value, filter.value, matchesView), 0, out)
   return out
 })
 
@@ -144,7 +172,7 @@ const treeRows = computed(() => {
 const BOARD_PAGE = 50
 const boardLimits = reactive<Partial<Record<TaskStatus, number>>>({})
 const boardColumns = computed<TaskBoardColumn[]>(() =>
-  groupByStatus(items.value, search.value).map((group) => ({
+  groupByStatus(items.value, matchesView).map((group) => ({
     status: group.status,
     items: group.items.slice(0, boardLimits[group.status] ?? BOARD_PAGE),
     total: group.items.length,
@@ -184,20 +212,10 @@ watch(navIds, (ids, previous) => {
   const id = selectedId.value
   if (view.value !== 'list' || !id || !ids.length || ids.includes(id)) return
   const item = items.value.find((candidate) => candidate.id === id)
-  if (!item || matchesTaskFilter(item, filter.value)) return
+  if (!item || (matchesTaskFilter(item, filter.value) && matchesView(item))) return
   const index = previous.indexOf(id)
   if (index !== -1) select(ids[Math.min(index, ids.length - 1)])
 })
-
-// A scope pointing at a repo with no items — opened from a session whose
-// repo has none yet, or persisted and since pruned empty — must stay a
-// visible, re-selectable choice: TaskRepoKeys() only lists repos that still
-// hold items, and AppSelect renders an unmatched model value as blank.
-const repoOptions = computed(() => [
-  { value: '', label: 'All repositories' },
-  ...repoKeys.value.map((key) => ({ value: key, label: key })),
-  ...(repoKey.value && !repoKeys.value.includes(repoKey.value) ? [{ value: repoKey.value, label: repoKey.value }] : []),
-])
 
 // ── Board moves ─────────────────────────────────────────────────────────────
 const { showToast } = useToasts()
@@ -408,12 +426,10 @@ onUnmounted(() => {
 
 <template>
   <div ref="root" class="flex h-full min-h-0 flex-1 flex-col" data-testid="tasks-view">
-    <ViewHeader :class="embedded ? 'overflow-x-auto' : ''">
+    <!-- Scrolls sideways when narrow; the views and Filter menus anchor to
+         the page, so the scroll box never clips them. -->
+    <ViewHeader class="overflow-x-auto">
       <template #title>
-        <span class="text-body font-semibold text-text">Tasks</span>
-        <span class="font-mono text-caption text-text-4" data-testid="tasks-count"
-          >{{ items.length }} {{ items.length === 1 ? 'item' : 'items' }}</span
-        >
         <SegmentedControl
           :model-value="view"
           variant="compact"
@@ -421,77 +437,49 @@ onUnmounted(() => {
           :options="viewOptions"
           aria-label="Layout"
           testid="tasks-view-mode"
-          class="ml-2"
+          class="shrink-0"
           @update:model-value="setView"
         >
           <template #option="{ option }">
             <component :is="option.value === 'board' ? IconKanban : IconList" class="size-3.5" aria-hidden="true" />
-            {{ option.label }}
           </template>
         </SegmentedControl>
-        <div class="flex-1" />
-        <IconButton
-          label="Refresh"
-          :icon="IconRefreshCw"
-          size="lg"
-          :busy="loading"
-          data-testid="tasks-refresh"
-          @click="reload"
-        />
-        <IconButton
-          label="Prune old tasks"
-          :icon="IconEraser"
-          size="lg"
-          data-testid="tasks-prune"
-          @click="requestPrune"
-        />
+        <!-- gap-2.5 is the header's own gap, so the spacing stays even. min-w-max
+             keeps the row whole when narrow; the header scrolls instead. -->
+        <div class="flex min-w-max flex-1 items-center gap-2.5" data-testid="tasks-filters">
+          <TaskViewSwitcher :menus="viewMenus" />
+          <TaskQueryInput
+            v-model="query"
+            placeholder="Search, or tag:name is:assigned…"
+            aria-label="Search tasks"
+            testid="tasks-search"
+            class="h-7 min-w-40 max-w-xl flex-1"
+          />
+          <TaskFilterButton :menus="viewMenus" />
+          <div class="flex-1" />
+          <SegmentedControl
+            v-if="view === 'list'"
+            class="shrink-0"
+            :model-value="filter"
+            variant="compact"
+            size="sm"
+            :options="filterOptions"
+            aria-label="Filter tasks"
+            testid="tasks-filter"
+            @update:model-value="setFilter"
+          >
+            <template #option="{ option }">
+              {{ option.label }}
+              <span class="font-mono text-caption text-text-4">{{ counts[option.value] }}</span>
+            </template>
+          </SegmentedControl>
+        </div>
+        <TaskActionsMenu :loading="loading" @refresh="reload" @prune="requestPrune" />
         <template v-if="!embedded">
-          <span class="mx-1 h-4 w-px bg-strong" aria-hidden="true" />
           <IconButton label="Close" :icon="IconX" size="lg" data-testid="tasks-close" @click="emit('close')" />
         </template>
       </template>
     </ViewHeader>
-
-    <div
-      class="flex shrink-0 flex-wrap items-center gap-2 border-b border-row bg-pane px-4 py-2"
-      data-testid="tasks-filters"
-    >
-      <SearchField
-        v-model="search"
-        placeholder="Search by title or ID…"
-        aria-label="Search tasks"
-        testid="tasks-search"
-        class="h-7.75 w-65 max-w-full"
-      />
-      <div class="w-55 max-w-full">
-        <AppSelect
-          :model-value="repoKey"
-          :options="repoOptions"
-          size="sm"
-          searchable
-          search-placeholder="Find a repository…"
-          aria-label="Repository"
-          testid="tasks-repo-select"
-          @update:model-value="setRepoKey($event)"
-        />
-      </div>
-      <div class="flex-1" />
-      <SegmentedControl
-        v-if="view === 'list'"
-        class="max-w-full overflow-x-auto"
-        :model-value="filter"
-        variant="compact"
-        :options="filterOptions"
-        aria-label="Filter tasks"
-        testid="tasks-filter"
-        @update:model-value="setFilter"
-      >
-        <template #option="{ option }">
-          {{ option.label }}
-          <span class="font-mono text-caption text-text-4">{{ counts[option.value] }}</span>
-        </template>
-      </SegmentedControl>
-    </div>
 
     <!-- A transient load failure keeps the last-seen items on screen (see
          useTasks.ts) rather than blanking the list, so this is a banner, not
@@ -555,7 +543,7 @@ onUnmounted(() => {
           class="flex h-full items-center justify-center font-mono text-xs text-text-4"
           data-testid="tasks-empty-filter"
         >
-          {{ search.trim() ? 'No tasks match this search.' : 'No tasks match this filter.' }}
+          No tasks match this search.
         </div>
 
         <TaskBoard
@@ -603,6 +591,18 @@ onUnmounted(() => {
     >
       <TaskDetail closable @close="peekOpen = false" />
     </DrawerSheet>
+
+    <RenameDialog
+      v-if="viewMenus.saving.value"
+      title="Save view"
+      label="Name"
+      confirm-label="Save"
+      :icon="IconLayers"
+      testid="tasks-view-save-dialog"
+      @close="viewMenus.saving.value = false"
+      @save="viewMenus.onSaveAs"
+    />
+    <TaskViewsDrawer v-if="viewMenus.managing.value" @close="viewMenus.managing.value = false" />
 
     <ConfirmationHost :confirmation="pruneConfirmation" />
     <ConfirmationHost :confirmation="statusChange.confirmation" />

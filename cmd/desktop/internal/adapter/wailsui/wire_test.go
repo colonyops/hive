@@ -41,7 +41,7 @@ func sorted(keys ...string) []string {
 // The frontend reads these names, so they must not drift with the domain
 // types behind the wire types.
 func TestFrontendTypesKeepTheirFieldNames(t *testing.T) {
-	taskKeys := []string{"id", "repoKey", "epicId", "parentId", "sessionId", "title", "type", "status", "blocked", "depth", "createdAt", "updatedAt"}
+	taskKeys := []string{"id", "repoKey", "epicId", "parentId", "sessionId", "title", "type", "status", "tags", "blocked", "depth", "createdAt", "updatedAt"}
 	for _, tt := range []struct {
 		name string
 		v    any

@@ -340,6 +340,48 @@ func TestSettingsServiceSetCodeViews(t *testing.T) {
 	require.NotContains(t, string(data), "views:", "no views are stored as no key")
 }
 
+func TestSettingsServiceSetTaskViews(t *testing.T) {
+	t.Setenv(settings.EnvConfigDir, filepath.Join(t.TempDir(), "config"))
+	service := NewSettingsService(settings.NewStore(settings.SettingsPath()))
+	ctx := t.Context()
+
+	views := []settings.TaskView{{ID: "orch", Name: "Orchestrator", Query: "tag:orchestrator is:assigned auth"}}
+	require.NoError(t, service.SetTaskViews(ctx, views))
+	reopened := NewSettingsService(settings.NewStore(settings.SettingsPath()))
+	got, err := reopened.TaskViews(ctx)
+	require.NoError(t, err)
+	require.Equal(t, views, got, "the query round-trips")
+
+	err = service.SetTaskViews(ctx, []settings.TaskView{{ID: "all", Name: "Mine"}})
+	require.Equal(t, KindInvalid, KindOf(err))
+
+	require.NoError(t, service.SetTaskViews(ctx, nil))
+	data, err := os.ReadFile(settings.SettingsPath())
+	require.NoError(t, err)
+	require.NotContains(t, string(data), "views:", "no views are stored as no key")
+}
+
+func TestSettingsServiceViewSurfacesKeepEachOther(t *testing.T) {
+	t.Setenv(settings.EnvConfigDir, filepath.Join(t.TempDir(), "config"))
+	service := NewSettingsService(settings.NewStore(settings.SettingsPath()))
+	ctx := t.Context()
+
+	code := []settings.SessionView{{ID: "c", Name: "Code", Filter: settings.SessionFilter{Match: "all"}}}
+	tasks := []settings.TaskView{{ID: "t", Name: "Tasks", Query: "is:blocked"}}
+	require.NoError(t, service.SetCodeViews(ctx, code))
+	require.NoError(t, service.SetTaskViews(ctx, tasks))
+	require.NoError(t, service.SetCodeViews(ctx, code))
+
+	gotTasks, err := service.TaskViews(ctx)
+	require.NoError(t, err)
+	require.Equal(t, tasks, gotTasks, "saving the Code views keeps the task views")
+
+	require.NoError(t, service.SetTaskViews(ctx, nil))
+	gotCode, err := service.CodeViews(ctx)
+	require.NoError(t, err)
+	require.Equal(t, code, gotCode, "clearing the task views keeps the Code views")
+}
+
 func TestSettingsServiceTerminalScrollbarsPersistAndRespectEnvironment(t *testing.T) {
 	t.Setenv(settings.EnvConfigDir, filepath.Join(t.TempDir(), "config"))
 	service := newSettingsService(SettingsDeps{Store: settings.NewStore(settings.SettingsPath())})

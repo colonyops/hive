@@ -152,6 +152,7 @@ export type {
     SystemInfo,
     TaskDetail,
     TaskItem,
+    TaskView,
     TerminalAvailability,
     TerminalEndpoint,
     TerminalFilesDropped,

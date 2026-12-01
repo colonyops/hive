@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -233,6 +234,9 @@ func (d *devtools) prepare(fresh bool) error {
 				return err
 			}
 			if err := d.seedConfig(sourcePaths.ConfigDir, configDir); err != nil {
+				return err
+			}
+			if err := d.seedTasks(context.Background()); err != nil {
 				return err
 			}
 		}

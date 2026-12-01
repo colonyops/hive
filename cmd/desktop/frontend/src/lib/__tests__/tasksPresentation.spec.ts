@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskItem } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
 import type { TaskComment } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/models'
+import { matchesTaskQuery, parseTaskQuery } from '../taskViews'
 import {
   buildTaskTree,
   cascadeCount,
@@ -23,6 +24,7 @@ function task(partial: Partial<TaskItem> & { id: string }): TaskItem {
     title: partial.id,
     type: 'task',
     status: 'open',
+    tags: [],
     blocked: false,
     depth: 0,
     createdAt: '2026-08-01T00:00:00.000Z',
@@ -134,6 +136,12 @@ describe('buildTaskTree counts', () => {
   })
 })
 
+// What the search box hands the tree and the board: a query predicate.
+function searchFor(text: string): (item: TaskItem) => boolean {
+  const query = parseTaskQuery(text)
+  return (item) => matchesTaskQuery(item, query)
+}
+
 describe('buildTaskTree search', () => {
   const items = [
     task({ id: 'e1', type: 'epic', title: 'Epic Alpha', createdAt: day(1) }),
@@ -142,7 +150,7 @@ describe('buildTaskTree search', () => {
   ]
 
   it('narrows visibility to matches while keeping ancestors of a match', () => {
-    const tree = buildTaskTree(items, 'all', 'parser')
+    const tree = buildTaskTree(items, 'all', searchFor('parser'))
     const epic = tree.find((n) => n.item.id === 'e1')!
     expect(epic.visible).toBe(true) // ancestor of the match
     expect(epic.children[0].visible).toBe(true) // the match itself
@@ -150,13 +158,13 @@ describe('buildTaskTree search', () => {
   })
 
   it('matches case-insensitively, on ids too, and ignores surrounding whitespace', () => {
-    expect(buildTaskTree(items, 'all', '  FIX  ').find((n) => n.item.id === 'e1')!.visible).toBe(true)
-    expect(buildTaskTree(items, 'all', 't2').find((n) => n.item.id === 't2')!.visible).toBe(true)
+    expect(buildTaskTree(items, 'all', searchFor('  FIX  ')).find((n) => n.item.id === 'e1')!.visible).toBe(true)
+    expect(buildTaskTree(items, 'all', searchFor('t2')).find((n) => n.item.id === 't2')!.visible).toBe(true)
   })
 
   it('requires filter and search to agree on the same item', () => {
     // t2 matches the query but not a 'done' filter — nothing should be visible.
-    const tree = buildTaskTree(items, 'done', 'docs')
+    const tree = buildTaskTree(items, 'done', searchFor('docs'))
     expect(tree.every((n) => !n.visible)).toBe(true)
   })
 })
@@ -261,7 +269,7 @@ describe('groupByStatus', () => {
   it('files an unknown status under open and narrows by the search', () => {
     const groups = groupByStatus(
       [task({ id: 'a', status: 'mystery', title: 'Fix login' }), task({ id: 'b', title: 'Write docs' })],
-      'LOGIN',
+      searchFor('LOGIN'),
     )
     expect(groups.find((group) => group.status === 'open')?.items.map((item) => item.id)).toEqual(['a'])
   })

@@ -887,6 +887,7 @@ export interface TaskDetail {
     "title": string;
     "type": string;
     "status": string;
+    "tags": string[] | null;
     "blocked": boolean;
     "depth": number;
     "createdAt": string;
@@ -909,10 +910,21 @@ export interface TaskItem {
     "title": string;
     "type": string;
     "status": string;
+    "tags": string[] | null;
     "blocked": boolean;
     "depth": number;
     "createdAt": string;
     "updatedAt": string;
+}
+
+/**
+ * TaskView is a saved Tasks search. The query passes through unchecked; the
+ * frontend owns its syntax.
+ */
+export interface TaskView {
+    "id": string;
+    "name": string;
+    "query": string;
 }
 
 /**

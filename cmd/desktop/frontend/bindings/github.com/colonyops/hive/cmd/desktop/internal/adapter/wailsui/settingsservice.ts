@@ -124,6 +124,10 @@ export function SetReviewLabels(labels: $models.ReviewLabel[] | null): $Cancella
     return $Call.ByID(678699441, labels);
 }
 
+export function SetTaskViews(views: $models.TaskView[] | null): $CancellablePromise<void> {
+    return $Call.ByID(995502323, views);
+}
+
 export function SetTerminalFontFamily(family: string): $CancellablePromise<void> {
     return $Call.ByID(2172269859, family);
 }
@@ -174,4 +178,8 @@ export function SetTerminalShowWindows(show: boolean): $CancellablePromise<void>
  */
 export function SetTheme(theme: string): $CancellablePromise<void> {
     return $Call.ByID(4185056443, theme);
+}
+
+export function TaskViews(): $CancellablePromise<$models.TaskView[] | null> {
+    return $Call.ByID(2975996467);
 }

@@ -150,6 +150,14 @@ type SessionFilter struct {
 	Conditions []SessionCondition `json:"conditions"`
 }
 
+// TaskView is a saved Tasks search. The query passes through unchecked; the
+// frontend owns its syntax.
+type TaskView struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Query string `json:"query"`
+}
+
 type SessionCondition struct {
 	Field  string   `json:"field"`
 	Op     string   `json:"op"`
@@ -196,6 +204,26 @@ func (s *SettingsService) SetCodeViews(ctx context.Context, views []SessionView)
 		})
 	}
 	return s.settings.SetCodeViews(ctx, in)
+}
+
+func (s *SettingsService) TaskViews(ctx context.Context) ([]TaskView, error) {
+	views, err := s.settings.TaskViews(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TaskView, 0, len(views))
+	for _, view := range views {
+		out = append(out, TaskView(view))
+	}
+	return out, nil
+}
+
+func (s *SettingsService) SetTaskViews(ctx context.Context, views []TaskView) error {
+	in := make([]settings.TaskView, 0, len(views))
+	for _, view := range views {
+		in = append(in, settings.TaskView(view))
+	}
+	return s.settings.SetTaskViews(ctx, in)
 }
 
 func (s *SettingsService) AppearanceSettings(ctx context.Context) (AppearanceSettings, error) {

@@ -153,16 +153,37 @@ An agent in the session can arrange these tabs too, from MCP or from `hive dt`. 
 
 Open the **Tasks** page from the title bar's **+** menu, the command palette, or its configured shortcut, or add a **Tasks** tab to a session with its `+` button. Opening it from a Code session picks that session's repository. The shortcut brings the page forward, and pressed again returns to where you were. It reads the same `hive hc` task tree used by coding agents and the CLI. See the hive CLI [task tracking guide](../../cli/getting-started/task-tracking.md) for the shared task model.
 
-Switch between two layouts at the top of the view:
+Switch between two layouts with the list and board icons at the left of the toolbar:
 
-- **List** shows epics with their subtasks nested under them. Filter it by status with the tabs on the right of the toolbar.
+- **List** shows epics with their subtasks nested under them. Filter it by status with the tabs on the right of the toolbar, or with a [task view](#task-views).
 - **Board** shows a column for every status (Open, In Progress, Done, Cancelled). Drag a card to another column to change its status. Click a card to open its details in a drawer over the columns. Press <kbd>Esc</kbd> or click outside the drawer to go back to the board.
 
-Search by title or ID, pick a repository (type in the picker to find one), and inspect epics, subtasks, blockers, comments, checkpoints, and linked sessions. You can change task status, follow blocker links, and prune completed work from the Tasks toolbar. Cancelling a task, or closing an epic that still has open subtasks, asks you to confirm first.
+Search by title or ID, pick a repository from **Filter** ▸ **Repository**, and inspect epics, subtasks, blockers, comments, checkpoints, and linked sessions. You can change task status, follow blocker links, and refresh the list or prune completed work from the toolbar's **…** menu. Cancelling a task, or closing an epic that still has open subtasks, asks you to confirm first.
 
 Each list row has its own actions. Click the status icon to pick a status, or hover the row for **Mark done** (**Reopen** on a closed task) and a menu with every status, **Copy ID**, and **Delete**. Right-clicking a row opens the same menu.
 
 Use <kbd>J</kbd> and <kbd>K</kbd> (or the arrow keys) to move the selection. On the board, <kbd>H</kbd> and <kbd>L</kbd> move between columns. In the list, they fold and unfold epics. <kbd>D</kbd> marks the selected task done, or reopens it if it is closed. <kbd>Y</kbd> copies the selected task's ID.
+
+### Task views
+
+The search box holds the whole filter, GitHub style. Plain words match a task's title or ID, and qualifiers narrow by field. Every word and qualifier must match:
+
+| Qualifier | Matches |
+| --- | --- |
+| `tag:orchestrator` | tasks with that tag; `tag:a,b` is any of them, `tag:a+b` is all of them |
+| `is:assigned`, `is:unassigned` | tasks with or without an agent session |
+| `status:open,in_progress` | tasks with one of those statuses |
+| `type:epic`, `type:task` | epics or tasks |
+| `is:blocked` | blocked tasks |
+| `repo:owner/name` | tasks in one repository |
+
+A leading `-` means "not", as in `-tag:wip` or `-is:blocked`. A qualifier's name is colored; a word shaped like a qualifier that Hive does not read is underlined and searched as plain text. In the list, an epic stays visible when one of its subtasks matches, and the status tabs still apply on top of the search.
+
+**Filter**, after the search box, writes qualifiers for you. It checks the values already in the search, and picking a checked value takes it out. Its number counts the qualifiers in use. **Repository** in that menu, like `repo:`, scopes the list to one repository; opening Tasks from a Code session puts that session's repository there.
+
+A view is a saved search. The views button at the left of the row opens the list. It shows a view's name only while the search is exactly that view's search. When the search matches no view, the menu offers **Save as new view…**. To change a view's search, save the new search as a view and delete the old one in **Manage views…**, which also renames and reorders views.
+
+Saved views live in `settings.yaml` under `views.tasks`. The search on screen stays per machine.
 
 ## Changes
 
