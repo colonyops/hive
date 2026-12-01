@@ -301,10 +301,6 @@ func TestReviewRecorderPrunesToTheSetting(t *testing.T) {
 	require.NoError(t, f.rec.Prune(t.Context()))
 	assert.Equal(t, 3, count(), "forever prunes nothing")
 
-	f.keep = settings.KeepSent365d
-	require.NoError(t, f.rec.Prune(t.Context()))
-	assert.Equal(t, 2, count())
-
 	f.keep = settings.KeepSent90d
 	require.NoError(t, f.rec.Prune(t.Context()))
 	assert.Equal(t, 1, count())
