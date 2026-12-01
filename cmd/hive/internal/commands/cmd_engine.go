@@ -35,7 +35,6 @@ var engineNamespaces = map[string][]string{
 	"todo":     {"todo"},
 	"document": {"drive"},
 	"session":  {"session"},
-	"review":   {"review"},
 }
 
 var engineAliases = map[string][]string{
@@ -232,7 +231,7 @@ func (cmd *EngineCmd) run(ctx context.Context, c *cli.Command, info ops.Info, ar
 	if remote {
 		dropLocalCaller(args)
 	}
-	if isDocumentOp(info) {
+	if info.Toolset == driveops.Toolset {
 		if err := refuseSpaceFlags(c); err != nil {
 			return nil, err
 		}
@@ -244,12 +243,6 @@ func (cmd *EngineCmd) run(ctx context.Context, c *cli.Command, info ops.Info, ar
 		return cmd.createSession(ctx, c, args)
 	}
 	return callEngineOn(ctx, cmd.app, info.Name, server, args, c.Root().ErrWriter)
-}
-
-// isDocumentOp reports whether op files a Drive document. The drive toolset
-// also serves the review archive, which picks no space.
-func isDocumentOp(info ops.Info) bool {
-	return info.Toolset == driveops.Toolset && info.Resource == "document"
 }
 
 // dropLocalCaller makes a caller that came from HIVE_AGENT_SESSION global:

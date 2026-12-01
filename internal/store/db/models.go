@@ -102,55 +102,6 @@ type Notification struct {
 	CreatedAt int64  `json:"created_at"`
 }
 
-type ReviewArchive struct {
-	ID          string `json:"id"`
-	Event       string `json:"event"`
-	SessionID   string `json:"session_id"`
-	SessionName string `json:"session_name"`
-	Remote      string `json:"remote"`
-	Branch      string `json:"branch"`
-	BaseRef     string `json:"base_ref"`
-	Head        string `json:"head"`
-	CodeAgent   string `json:"code_agent"`
-	RecordedAt  int64  `json:"recorded_at"`
-}
-
-type ReviewArchiveComment struct {
-	ID            string `json:"id"`
-	ArchiveID     string `json:"archive_id"`
-	Position      int64  `json:"position"`
-	CommentKey    string `json:"comment_key"`
-	Source        string `json:"source"`
-	Outcome       string `json:"outcome"`
-	Author        string `json:"author"`
-	ReviewerAgent string `json:"reviewer_agent"`
-	Severity      string `json:"severity"`
-	Kind          string `json:"kind"`
-	Path          string `json:"path"`
-	Comparison    string `json:"comparison"`
-	Against       string `json:"against"`
-	CommitID      string `json:"commit_id"`
-	StartSide     string `json:"start_side"`
-	StartLine     int64  `json:"start_line"`
-	EndSide       string `json:"end_side"`
-	EndLine       int64  `json:"end_line"`
-	Quote         string `json:"quote"`
-	Text          string `json:"text"`
-	Replies       string `json:"replies"`
-}
-
-type ReviewArchiveFile struct {
-	ArchiveID  string `json:"archive_id"`
-	Path       string `json:"path"`
-	Comparison string `json:"comparison"`
-	Against    string `json:"against"`
-	CommitID   string `json:"commit_id"`
-	Captured   string `json:"captured"`
-	State      string `json:"state"`
-	Diff       string `json:"diff"`
-	Clipped    int64  `json:"clipped"`
-}
-
 type ReviewComment struct {
 	ID          string `json:"id"`
 	SessionID   string `json:"session_id"`

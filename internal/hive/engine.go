@@ -147,7 +147,7 @@ func New(cfg *config.Config, p Ports) (*Engine, error) {
 		kv:            store.NewKVStore(p.DB),
 		notifications: store.NewNotifyStore(p.DB),
 		reviews:       store.NewReviewStore(p.DB),
-		reviewArchive: reviewarchive.NewService(p.Logger, store.NewReviewArchiveStore(p.DB)),
+		reviewArchive: reviewarchive.NewService(p.Logger, cfg.ReviewsDir()),
 	}
 	built, err := e.build(cfg)
 	if err != nil {
@@ -255,7 +255,8 @@ func (e *Engine) Notifications() notify.Store { return e.notifications }
 // Reviews returns the document review sessions and comments. Reload keeps it.
 func (e *Engine) Reviews() review.Store { return e.reviews }
 
-// ReviewArchive returns the review feedback humans gave on agents' code.
+// ReviewArchive returns the review feedback humans gave on agents' code, kept
+// as files under the data dir.
 func (e *Engine) ReviewArchive() *reviewarchive.Service { return e.reviewArchive }
 
 func (e *Engine) Messages() *msgsvc.Service { return e.load().messages }

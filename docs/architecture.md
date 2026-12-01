@@ -1624,11 +1624,12 @@ server's hive.db, where its agents write them; `DiffReviewsService` reads and
 dismisses them through the server's session API (`sessionapi.API.DiffReviews`),
 and the frontend polls them because no event crosses from the server. The
 review archive does not follow the session: what the user sends or dismisses,
-on a server's session too, is recorded in this machine's hive.db, from the
-diffs the view held and session details read through the same session API
-(ADR sent-and-dismissed-diff-review-feedback-is-archived-in-hive-db-for-agents-to-learn-from).
-Unlike the rest of hive.db's review rows it outlives its session and is user
-data that cannot be rebuilt. Start asks the server to open the session's tmux session by its
+on a server's session too, is written as a JSON file under this machine's
+`<data dir>/reviews/`, from the diffs the view held and session details read
+through the same session API
+(ADR sent-and-dismissed-diff-review-feedback-is-archived-as-json-files-in-the-data-dir-for-agents-to-read).
+Unlike hive.db's review rows it outlives its session and is user data that
+cannot be rebuilt; agents read the files directly. Start asks the server to open the session's tmux session by its
 own rules (`sessionapi.API.StartTmuxSession`); the terminal then attaches over
 ssh. A failed list marks a server's rows offline, which is not the
 same as gone: an attached terminal stays until the server answers without the

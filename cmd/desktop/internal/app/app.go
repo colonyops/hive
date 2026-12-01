@@ -888,7 +888,7 @@ func (a *App) Close() error {
 	if fleet := a.hiveServers.Load(); fleet != nil {
 		fleet.Close()
 	}
-	// Before the runtime closes hive.db: Stop waits for queued records.
+	// Stop waits for queued records, so none is cut off by the exit.
 	a.reviewRecorder.Stop()
 	var err error
 	if a.hiveRuntime != nil {

@@ -261,9 +261,9 @@ To ask for a review, tell an agent to review the session. An agent in the sessio
 
 ### Review archive
 
-Hive keeps what you send from Changes so that an agent can learn from it: your comments, the agent comments you send on or dismiss with your replies, and the diff of each commented file as you saw it. Agents read it with the `review_archive_list` tool on the [hive-drive MCP server](agent-layout.md#from-mcp) or with [`hive review archive list`](../../cli/getting-started/context.md#review-archive), for example from a scheduled chat that turns comments you keep repeating into lint rules or tests.
+Hive keeps what you send from Changes so that an agent can learn from it: your comments, the agent comments you send on or dismiss with your replies, and the diff of each commented file as you saw it. Each Send or dismissal is one JSON file under `reviews/<owner>/<repo>/` in hive's data directory (`~/.local/share/hive/reviews` by default). Agents read the files directly, for example from a scheduled chat that turns comments you keep repeating into lint rules or tests.
 
-**Settings ▸ Terminal ▸ Reviews ▸ Keep sent reviews** sets how long records stay: 30, 90 (the default) or 365 days, or forever. **Off** stops keeping them and deletes what is kept. The archive is in hive's database on this Mac, also for a session on a server, and it outlives the session it came from. Sending is no slower with it on: Hive saves the diffs the view already holds and reads any other file afterward.
+**Settings ▸ Terminal ▸ Reviews ▸ Keep sent reviews** sets how long records stay: 30, 90 (the default) or 365 days, or forever. **Off** stops keeping them and deletes what is kept. The files stay on this Mac, also for a session on a server, and outlive the session they came from. Sending is no slower with it on: Hive saves the diffs the view already holds and reads any other file afterward.
 
 Changes never writes to the checkout, so it's safe to use while an agent works in it. It can't stage or commit. These limits apply:
 

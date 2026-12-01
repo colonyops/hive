@@ -286,7 +286,7 @@ onMounted(() => {
     >
       <SettingsRow
         label="Keep sent reviews"
-        hint="Your comments, the agent comments you send on or dismiss, and the diffs they were about. Agents read them with hive review archive list to turn repeated feedback into lint rules and tests. Off stops keeping them and deletes what is kept."
+        hint="Your comments, the agent comments you send on or dismiss, and the diffs they were about. They are JSON files in the reviews folder of hive's data directory, which agents read to turn repeated feedback into lint rules and tests. Off stops keeping them and deletes what is kept."
         testid="settings-review-keep-sent"
       >
         <AppSelect

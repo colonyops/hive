@@ -1,9 +1,6 @@
 package review
 
-import (
-	"context"
-	"time"
-)
+import "time"
 
 // ArchiveEvent says what put a review in the archive.
 type ArchiveEvent string
@@ -33,10 +30,6 @@ const (
 	ArchiveOutcomeDismissed ArchiveOutcome = "dismissed"
 )
 
-func (o ArchiveOutcome) Valid() bool {
-	return o == ArchiveOutcomeSent || o == ArchiveOutcomeAccepted || o == ArchiveOutcomeDismissed
-}
-
 // ArchiveCapture says where an archived file diff came from.
 type ArchiveCapture string
 
@@ -49,25 +42,26 @@ const (
 )
 
 // ArchivedReview is review feedback a human gave on a session's changes, kept
-// for agents that learn from it. It outlives the session: the session fields
-// are copies, and any of them may be empty when they could not be read.
+// as a JSON file for agents that learn from it. The JSON field names are the
+// file format agents read. It outlives the session: the session fields are
+// copies, and any of them may be empty when they could not be read.
 type ArchivedReview struct {
-	ID          string
-	Event       ArchiveEvent
-	SessionID   string
-	SessionName string
-	Remote      string
-	Branch      string
+	ID          string       `json:"id"`
+	Event       ArchiveEvent `json:"event"`
+	SessionID   string       `json:"sessionId"`
+	SessionName string       `json:"sessionName,omitempty"`
+	Remote      string       `json:"remote,omitempty"`
+	Branch      string       `json:"branch,omitempty"`
 	// BaseRef is the ref the branch comparison used, by name.
-	BaseRef string
+	BaseRef string `json:"baseRef,omitempty"`
 	// Head is the session's HEAD commit when the record was made.
-	Head string
+	Head string `json:"head,omitempty"`
 	// CodeAgent is the coding agent of the session (claude, codex, pi): the
 	// one whose code the review is about.
-	CodeAgent  string
-	RecordedAt time.Time
-	Comments   []ArchivedComment
-	Files      []ArchivedFile
+	CodeAgent  string            `json:"codeAgent,omitempty"`
+	RecordedAt time.Time         `json:"recordedAt"`
+	Comments   []ArchivedComment `json:"comments"`
+	Files      []ArchivedFile    `json:"files,omitempty"`
 }
 
 // ArchivedComment is one comment of an archived review. Key is the comment's
@@ -75,26 +69,26 @@ type ArchivedReview struct {
 // its keys. Text is the comment alone; Replies is the thread under an agent
 // comment.
 type ArchivedComment struct {
-	Key           string
-	Source        ArchiveSource
-	Outcome       ArchiveOutcome
-	Author        string
-	ReviewerAgent string
-	Severity      Severity
-	Kind          DiffCommentKind
-	Path          string
+	Key           string          `json:"key"`
+	Source        ArchiveSource   `json:"source"`
+	Outcome       ArchiveOutcome  `json:"outcome"`
+	Author        string          `json:"author,omitempty"`
+	ReviewerAgent string          `json:"reviewerAgent,omitempty"`
+	Severity      Severity        `json:"severity,omitempty"`
+	Kind          DiffCommentKind `json:"kind,omitempty"`
+	Path          string          `json:"path,omitempty"`
 	// Comparison is the gitstatus diff base the comment's lines count in, and
 	// Against the ref a branch comparison chose instead of the default branch.
-	Comparison string
-	Against    string
-	Commit     string
-	StartSide  DiffSide
-	StartLine  int
-	EndSide    DiffSide
-	EndLine    int
-	Quote      string
-	Text       string
-	Replies    []ArchivedReply
+	Comparison string          `json:"comparison,omitempty"`
+	Against    string          `json:"against,omitempty"`
+	Commit     string          `json:"commit,omitempty"`
+	StartSide  DiffSide        `json:"startSide,omitempty"`
+	StartLine  int             `json:"startLine,omitempty"`
+	EndSide    DiffSide        `json:"endSide,omitempty"`
+	EndLine    int             `json:"endLine,omitempty"`
+	Quote      string          `json:"quote,omitempty"`
+	Text       string          `json:"text"`
+	Replies    []ArchivedReply `json:"replies,omitempty"`
 }
 
 type ArchivedReply struct {
@@ -106,39 +100,12 @@ type ArchivedReply struct {
 // the gitstatus file diff state; Diff is empty unless it is text. Clipped says
 // Diff was cut to fit the archive.
 type ArchivedFile struct {
-	Path       string
-	Comparison string
-	Against    string
-	Commit     string
-	Captured   ArchiveCapture
-	State      string
-	Diff       string
-	Clipped    bool
-}
-
-// ArchiveFilter selects archived reviews, newest first. Zero fields select
-// everything. Repo matches any part of the remote. Outcome keeps only reviews
-// with a comment of that outcome, and only those comments.
-type ArchiveFilter struct {
-	Since time.Time
-	// Before, when set, keeps only records made before it, to page back
-	// from the oldest record of the previous page.
-	Before    time.Time
-	Repo      string
-	CodeAgent string
-	Outcome   ArchiveOutcome
-	WithDiffs bool
-	Limit     int
-}
-
-type ArchiveStore interface {
-	// InsertArchivedReview stores r with its comments and files in one
-	// transaction.
-	InsertArchivedReview(ctx context.Context, r ArchivedReview) error
-
-	ListArchivedReviews(ctx context.Context, f ArchiveFilter) ([]ArchivedReview, error)
-
-	// DeleteArchivedReviewsBefore removes every review recorded before the
-	// time and returns how many.
-	DeleteArchivedReviewsBefore(ctx context.Context, before time.Time) (int, error)
+	Path       string         `json:"path"`
+	Comparison string         `json:"comparison"`
+	Against    string         `json:"against,omitempty"`
+	Commit     string         `json:"commit,omitempty"`
+	Captured   ArchiveCapture `json:"captured"`
+	State      string         `json:"state"`
+	Diff       string         `json:"diff,omitempty"`
+	Clipped    bool           `json:"clipped,omitempty"`
 }

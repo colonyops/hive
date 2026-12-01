@@ -344,8 +344,8 @@ func (r *reviewRecorder) Start(ctx context.Context) {
 	}()
 }
 
-// Stop ends the prune loop and waits for queued records, so the caller can
-// close hive.db after it.
+// Stop ends the prune loop and waits for queued records, so none is cut off
+// by the exit.
 func (r *reviewRecorder) Stop() {
 	if r == nil {
 		return

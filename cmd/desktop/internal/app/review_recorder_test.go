@@ -2,7 +2,12 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
 	"sync"
 	"testing"
 	"time"
@@ -17,8 +22,6 @@ import (
 	"github.com/colonyops/hive/internal/hive/gitstatus"
 	"github.com/colonyops/hive/internal/hive/reviewarchive"
 	"github.com/colonyops/hive/internal/platform/git"
-	"github.com/colonyops/hive/internal/store"
-	"github.com/colonyops/hive/internal/store/db"
 )
 
 type fakeSnapshots struct {
@@ -81,7 +84,6 @@ func (f *fakeSnapshots) SessionFileDiffs(_ context.Context, _ string, target git
 
 type recorderFixture struct {
 	rec     *reviewRecorder
-	store   *store.ReviewArchiveStore
 	archive *reviewarchive.Service
 	snaps   *fakeSnapshots
 
@@ -99,11 +101,10 @@ func (f *recorderFixture) setKeep(k settings.KeepSent) {
 func newRecorderFixture(t *testing.T) *recorderFixture {
 	t.Helper()
 	f := &recorderFixture{
-		store: store.NewReviewArchiveStore(db.OpenForTest(t)),
 		snaps: &fakeSnapshots{diffs: map[string]gitstatus.FileDiff{}},
 		keep:  settings.KeepSent90d,
 	}
-	f.archive = reviewarchive.NewService(zerolog.Nop(), f.store)
+	f.archive = reviewarchive.NewService(zerolog.Nop(), filepath.Join(t.TempDir(), "reviews"))
 	f.rec = newReviewRecorder(reviewRecorderDeps{
 		Archive:  func() *reviewarchive.Service { return f.archive },
 		Sessions: f.snaps,
@@ -122,12 +123,43 @@ func newRecorderFixture(t *testing.T) *recorderFixture {
 	return f
 }
 
+// list waits for queued records and reads every archived review file, newest
+// first.
 func (f *recorderFixture) list(t *testing.T) []review.ArchivedReview {
 	t.Helper()
 	f.rec.pending.Wait()
-	got, err := f.archive.List(t.Context(), review.ArchiveFilter{WithDiffs: true})
+	var got []review.ArchivedReview
+	err := filepath.WalkDir(f.archive.Dir(), func(path string, d fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".json" {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		var r review.ArchivedReview
+		if err := json.Unmarshal(data, &r); err != nil {
+			return err
+		}
+		got = append(got, r)
+		return nil
+	})
 	require.NoError(t, err)
+	sort.Slice(got, func(i, j int) bool { return got[i].RecordedAt.After(got[j].RecordedAt) })
 	return got
+}
+
+// seed writes a record made at a time in the past, named as Record names it.
+func (f *recorderFixture) seed(t *testing.T, id string, at time.Time) {
+	t.Helper()
+	dir := filepath.Join(f.archive.Dir(), "_unknown")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	data, err := json.Marshal(review.ArchivedReview{ID: id, Event: review.ArchiveEventSent, SessionID: "s1", RecordedAt: at})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, at.UTC().Format("20060102T150405Z")+"-"+id+".json"), data, 0o600))
 }
 
 func TestReviewRecorderKeepsWhatTheViewShowedAndReadsTheRestLate(t *testing.T) {
@@ -221,7 +253,7 @@ func TestReviewRecorderKeepsTheCommentsWhenTheSessionCannotBeRead(t *testing.T) 
 }
 
 // Record returns before the reads finish, so Send waits on none of them, and
-// Stop waits for the write, so hive.db can close after it.
+// Stop waits for the write, so the app can exit after it.
 func TestReviewRecorderRecordsInTheBackgroundAndStopWaits(t *testing.T) {
 	f := newRecorderFixture(t)
 	f.snaps.block = make(chan struct{})
@@ -250,35 +282,20 @@ func TestReviewRecorderRecordsInTheBackgroundAndStopWaits(t *testing.T) {
 	close(f.snaps.block)
 	<-stopped
 
-	got, err := f.archive.List(t.Context(), review.ArchiveFilter{})
-	require.NoError(t, err)
-	assert.Len(t, got, 1)
+	assert.Len(t, f.list(t), 1)
 
 	f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("late")}, nil)
-	f.rec.pending.Wait()
-	got, err = f.archive.List(t.Context(), review.ArchiveFilter{})
-	require.NoError(t, err)
-	assert.Len(t, got, 1, "nothing is recorded after Stop")
+	assert.Len(t, f.list(t), 1, "nothing is recorded after Stop")
 }
 
 func TestReviewRecorderPrunesToTheSetting(t *testing.T) {
 	f := newRecorderFixture(t)
 	now := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
 	f.rec.now = func() time.Time { return now }
-	record := func(id string, at time.Time) {
-		t.Helper()
-		require.NoError(t, f.store.InsertArchivedReview(t.Context(), review.ArchivedReview{
-			ID: id, Event: review.ArchiveEventSent, SessionID: "s1", RecordedAt: at,
-		}))
-	}
-	count := func() int {
-		got, err := f.archive.List(t.Context(), review.ArchiveFilter{})
-		require.NoError(t, err)
-		return len(got)
-	}
-	record("a", now.AddDate(0, 0, -400))
-	record("b", now.AddDate(0, 0, -100))
-	record("c", now.AddDate(0, 0, -10))
+	count := func() int { return len(f.list(t)) }
+	f.seed(t, "a", now.AddDate(0, 0, -400))
+	f.seed(t, "b", now.AddDate(0, 0, -100))
+	f.seed(t, "c", now.AddDate(0, 0, -10))
 
 	f.keep = settings.KeepSentForever
 	require.NoError(t, f.rec.Prune(t.Context()))
@@ -301,9 +318,7 @@ func TestReviewRecorderKeepsADismissedAgentCommentAsDismissed(t *testing.T) {
 	f := newRecorderFixture(t)
 	f.rec.Record(t.Context(), review.ArchiveEventDismissed, "s1", "", []DiffCommentInput{agentInputComment("c1", ReplyInput{Author: "you", Text: "wrong"})}, nil)
 
-	f.rec.pending.Wait()
-	got, err := f.archive.List(t.Context(), review.ArchiveFilter{Outcome: review.ArchiveOutcomeDismissed})
-	require.NoError(t, err)
+	got := f.list(t)
 	require.Len(t, got, 1)
 	require.Len(t, got[0].Comments, 1)
 	assert.Equal(t, review.ArchiveOutcomeDismissed, got[0].Comments[0].Outcome)
@@ -341,9 +356,7 @@ func TestReviewRecorderKeepsTheChosenAgainstRef(t *testing.T) {
 // record and Forever would be pruned to 90 days.
 func TestReviewRecorderDoesNothingWhenTheSettingCannotBeRead(t *testing.T) {
 	f := newRecorderFixture(t)
-	require.NoError(t, f.store.InsertArchivedReview(t.Context(), review.ArchivedReview{
-		ID: "old", Event: review.ArchiveEventSent, SessionID: "s1", RecordedAt: time.Now().AddDate(-2, 0, 0),
-	}))
+	f.seed(t, "old", time.Now().AddDate(-2, 0, 0))
 	f.keepErr = errors.New("settings.yaml: review.labels: too many")
 
 	require.Error(t, f.rec.Prune(t.Context()))
