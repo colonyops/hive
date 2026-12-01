@@ -22,16 +22,22 @@ import (
 )
 
 type fakeSnapshots struct {
-	mu      sync.Mutex
-	err     error
-	block   chan struct{}
-	diffs   map[string]gitstatus.FileDiff
-	read    []string
-	targets []gitstatus.DiffTarget
+	mu    sync.Mutex
+	err   error
+	block chan struct{}
+	// reached closes when a read first waits on block.
+	reached     chan struct{}
+	reachedOnce sync.Once
+	diffs       map[string]gitstatus.FileDiff
+	read        []string
+	targets     []gitstatus.DiffTarget
 }
 
 func (f *fakeSnapshots) wait(ctx context.Context) {
 	if f.block != nil {
+		if f.reached != nil {
+			f.reachedOnce.Do(func() { close(f.reached) })
+		}
 		select {
 		case <-f.block:
 		case <-ctx.Done():
@@ -135,7 +141,7 @@ func TestReviewRecorderKeepsWhatTheViewShowedAndReadsTheRestLate(t *testing.T) {
 	staged := diffComment("staged one")
 	staged.Path, staged.ID, staged.Base, staged.Staged = "c.go", "h3", "staged", true
 	agent := agentInputComment("c1", ReplyInput{Author: "you", Text: "yes"})
-	overall := DiffCommentInput{Kind: "review", Text: "overall", ID: "h4"}
+	overall := DiffCommentInput{Kind: "review", Text: "overall", ID: "h4", Base: "branch"}
 
 	seen := []SeenDiff{{Path: "a.go", Base: "branch", State: "text", Text: "+seen"}}
 	f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{human, other, staged, agent, overall}, seen)
@@ -186,8 +192,9 @@ func TestReviewRecorderOffRecordsNothing(t *testing.T) {
 
 func TestReviewRecorderDropsARecordQueuedBeforeOff(t *testing.T) {
 	f := newRecorderFixture(t)
-	f.snaps.block = make(chan struct{})
+	f.snaps.block, f.snaps.reached = make(chan struct{}), make(chan struct{})
 	f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("x")}, nil)
+	<-f.snaps.reached
 
 	f.setKeep(settings.KeepSentOff)
 	require.NoError(t, f.rec.Prune(t.Context()))

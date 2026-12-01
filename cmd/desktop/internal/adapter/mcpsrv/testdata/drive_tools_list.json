@@ -956,6 +956,10 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "against": {
+                      "description": "The ref a branch comparison chose, when not the default branch.",
+                      "type": "string"
+                    },
                     "author": {
                       "type": "string"
                     },
@@ -1054,6 +1058,9 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "against": {
+                      "type": "string"
+                    },
                     "captured": {
                       "description": "seen: the diff the human looked at. late: read after delivery.",
                       "type": "string"

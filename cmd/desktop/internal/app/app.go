@@ -216,7 +216,7 @@ type App struct {
 	// keep in step.
 	dispatcher *dispatch.Dispatcher
 	retention  *ingest.Maintenance
-	// reviewRecorder keeps sent Diff view reviews in hive.db's review archive.
+	// reviewRecorder keeps sent and dismissed Diff view feedback in the review archive.
 	reviewRecorder *reviewRecorder
 	webhook        *webhook.Listener
 	webhookHost    string

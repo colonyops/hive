@@ -216,10 +216,10 @@ const reviewUserAuthor = "you"
 // is always on the branch comparison.
 func comparisonOf(c DiffCommentInput) string {
 	switch {
-	case c.Base != "":
-		return c.Base
 	case c.Kind == string(review.DiffCommentReview):
 		return ""
+	case c.Base != "":
+		return c.Base
 	case c.Agent != nil:
 		return string(gitstatus.DiffBaseBranch)
 	case c.Commit != "":
