@@ -359,6 +359,7 @@ func TestAppletsPromptWithoutABriefLeavesTheTaskOpen(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, prompt.Text, "<describe it here>")
 	assert.NotContains(t, prompt.Text, "## Style:")
+	assert.Contains(t, prompt.Text, "--hv-interface-scale")
 }
 
 func TestAppletsPromptSchemaParses(t *testing.T) {

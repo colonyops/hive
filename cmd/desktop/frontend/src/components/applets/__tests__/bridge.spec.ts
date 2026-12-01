@@ -144,15 +144,17 @@ function runBridge(wrapper: ReturnType<typeof mount>, storage: Record<string, st
   const addEventListener = (type: string, listener: Listener) => {
     ;(listeners[type] ??= []).push(listener)
   }
+  const pageDocument = document.implementation.createHTMLDocument('applet')
   // eslint-disable-next-line no-new-func, @typescript-eslint/no-implied-eval -- running the script a page receives is the point
-  new Function('window', 'parent', 'top', 'addEventListener', 'MessageChannel', bridgeSource)(
+  new Function('window', 'parent', 'top', 'addEventListener', 'MessageChannel', 'document', bridgeSource)(
     page,
     parent,
     top ?? parent,
     addEventListener,
     FakeChannel,
+    pageDocument,
   )
-  return { wrapper, page, listeners }
+  return { wrapper, page, listeners, pageRoot: pageDocument.documentElement }
 }
 
 describe('bridge.js', () => {
@@ -175,6 +177,25 @@ describe('bridge.js', () => {
     expect(seen).toEqual([])
     expect(service.Exec).not.toHaveBeenCalled()
     wrapper.unmount()
+  })
+
+  it('gives the page the interface text size, and the new one when it changes', async () => {
+    const root = document.documentElement
+    root.style.setProperty('--interface-scale', '1.1')
+    root.style.fontSize = '17.6px'
+    const { wrapper, pageRoot } = loadPage()
+    await flushPromises()
+    expect(pageRoot.style.getPropertyValue('--hv-interface-scale')).toBe('1.1')
+    expect(pageRoot.style.getPropertyValue('--hv-font-size')).toBe('17.6px')
+
+    root.style.setProperty('--interface-scale', '1.25')
+    root.style.fontSize = '20px'
+    await flushPromises()
+    expect(pageRoot.style.getPropertyValue('--hv-interface-scale')).toBe('1.25')
+    expect(pageRoot.style.getPropertyValue('--hv-font-size')).toBe('20px')
+
+    wrapper.unmount()
+    root.removeAttribute('style')
   })
 
   it('returns a no-op from an event this Hive does not have', () => {

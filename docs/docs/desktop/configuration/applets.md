@@ -166,7 +166,7 @@ The page gets `window.hive`:
 | `hive.on('session', fn)` | Reports the session on screen when it changes |
 | `hive.surface` | `tab`, `page`, `popup`, `titlebar`, or `dropdown`. A `page` has no session |
 
-The page also receives Hive's theme as CSS variables such as `--hv-app`, `--hv-text` and `--hv-accent`, which change when you change theme. `localStorage` works and is kept per applet. Cookies and IndexedDB do not work.
+The page also receives Hive's theme as CSS variables such as `--hv-app`, `--hv-text` and `--hv-accent`, which change when you change theme. It also receives the interface text size as `--hv-interface-scale` (a number, `1.1` at 110%) and `--hv-font-size` (in px), which change when you change the text size. `localStorage` works and is kept per applet. Cookies and IndexedDB do not work.
 
 !!! warning "An applet can do anything you can"
     Applets have no permissions and no allowlist. A page can run any command and change any file, and so can any remote script it loads. A title bar page runs as soon as its file is valid. Anything else runs when you or an agent open it.
