@@ -1678,6 +1678,20 @@ ssh. A failed list marks a server's rows offline, which is not the
 same as gone: an attached terminal stays until the server answers without the
 session.
 
+The Chats view uses the same address. A server's chat id, slug and terminal
+id, and its workspace dir, are `<server>:<...>`; a bare one is this machine's.
+`AgentWorkspacesService` and `SchedulesService` resolve each one to the
+`chats.Backend` of its host (`chatHosts`): `LocalBackend` here, or the
+server's `daemonclient.Client.Chats` over `ChatCall`. They qualify every
+answer and set `server` on it. A call about one host as a whole (presets, the
+MCP catalogue, skill packages) takes a server name instead, because an MCP id
+has no host in it. Attach, resize, activity and the review's running chats use
+the server's `tmuxcc.Manager`, as Code's server sessions do.
+`AgentWorkspacesService.ServerChats` reads every server at once, apart from
+the local list. An open-in-editor on a server opens the path the server
+resolves with `EditPaths` in the editor over SSH. A server has no file manager
+that this machine can open.
+
 **Launches are bounded adapter transactions** (ADR tmux-launches-use-owned-resource-transactions).
 `internal/platform/tmux/exec` shares ownership-based allocation, observation,
 option restoration, and rollback between session creation and window addition.
