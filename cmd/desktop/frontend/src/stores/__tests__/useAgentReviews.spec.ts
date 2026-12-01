@@ -7,12 +7,14 @@ const mocks = vi.hoisted(() => ({
   DiffReviews: vi.fn(),
   DismissDiffComment: vi.fn(),
   DismissDiffReview: vi.fn(),
+  DropDiffComment: vi.fn(),
   On: vi.fn(() => () => {}),
 }))
 vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/reviewservice', () => ({
   DiffReviews: mocks.DiffReviews,
   DismissDiffComment: mocks.DismissDiffComment,
   DismissDiffReview: mocks.DismissDiffReview,
+  DropDiffComment: mocks.DropDiffComment,
 }))
 vi.mock('@wailsio/runtime', () => ({ Events: { On: mocks.On } }))
 
@@ -37,6 +39,20 @@ const review = (id: string, comments: string[]) => ({
   })),
 })
 
+// A comment as agentFeedback builds it, which dismiss takes.
+const dismissed = (commentId: string) => ({
+  path: 'a.go',
+  startSide: 'additions' as const,
+  startLine: 1,
+  endSide: 'additions' as const,
+  endLine: 1,
+  quote: '+x',
+  base: 'branch' as const,
+  version: '',
+  text: `claude (note): ${commentId}`,
+  agent: { commentId, author: 'claude', agent: 'claude', severity: 'note', text: commentId, replies: [] },
+})
+
 function fire(): void {
   const handler = (mocks.On.mock.calls as unknown as [string, (event: { data: unknown }) => void][]).find(
     ([name]) => name === 'diff-reviews:updated',
@@ -49,6 +65,7 @@ describe('useAgentReviews', () => {
     resetStores()
     vi.clearAllMocks()
     mocks.DismissDiffComment.mockResolvedValue(undefined)
+    mocks.DropDiffComment.mockResolvedValue(undefined)
   })
 
   it('reads every watched session again when Go says a review changed, and stops when unwatched', async () => {
@@ -74,11 +91,23 @@ describe('useAgentReviews', () => {
     store.watch('s1')
     await flushPromises()
 
-    expect(await store.dismiss('s1', 'c1')).toBeNull()
-    expect(mocks.DismissDiffComment).toHaveBeenCalledWith('s1', 'c1')
+    expect(await store.dismiss('s1', dismissed('c1'))).toBeNull()
+    expect(mocks.DismissDiffComment).toHaveBeenCalledWith('s1', dismissed('c1'))
     expect(store.reviews('s1')[0].comments?.map((comment) => comment.id)).toEqual(['c2'])
-    await store.dismiss('s1', 'c2')
+    await store.dismiss('s1', dismissed('c2'))
     expect(store.reviews('s1')).toEqual([])
+  })
+
+  it('releases a sent comment without dismissing it, so the archive keeps it as accepted', async () => {
+    mocks.DiffReviews.mockResolvedValue([review('r1', ['c1', 'c2'])])
+    const store = useAgentReviews()
+    store.watch('s1')
+    await flushPromises()
+
+    expect(await store.release('s1', 'c1')).toBeNull()
+    expect(mocks.DropDiffComment).toHaveBeenCalledWith('s1', 'c1')
+    expect(mocks.DismissDiffComment).not.toHaveBeenCalled()
+    expect(store.reviews('s1')[0].comments?.map((comment) => comment.id)).toEqual(['c2'])
   })
 
   it('reads the session again when a dismissal fails, which puts the comment back', async () => {
@@ -88,7 +117,7 @@ describe('useAgentReviews', () => {
     store.watch('s1')
     await flushPromises()
 
-    expect(await store.dismiss('s1', 'c1')).toBe('gone wrong')
+    expect(await store.dismiss('s1', dismissed('c1'))).toBe('gone wrong')
     await flushPromises()
     expect(store.reviews('s1')).toHaveLength(1)
   })
@@ -126,8 +155,8 @@ describe('useAgentReviews', () => {
     store.watch('box:s2')
     await flushPromises()
 
-    expect(await store.dismissReview('box:s2', 'r1')).toBeNull()
-    expect(mocks.DismissDiffReview).toHaveBeenCalledWith('box:s2', 'r1')
+    expect(await store.dismissReview('box:s2', 'r1', [dismissed('c1')])).toBeNull()
+    expect(mocks.DismissDiffReview).toHaveBeenCalledWith('box:s2', 'r1', [dismissed('c1')])
     expect(store.reviews('box:s2')).toEqual([])
   })
 
@@ -144,7 +173,7 @@ describe('useAgentReviews', () => {
       await vi.advanceTimersByTimeAsync(SERVER_REVIEW_POLL_MS)
       expect(mocks.DiffReviews).toHaveBeenCalledTimes(2)
 
-      await store.dismiss('box:s1', 'c1')
+      await store.dismiss('box:s1', dismissed('c1'))
       answer([review('r1', ['c1', 'c2'])])
       await vi.advanceTimersByTimeAsync(0)
       expect(store.reviews('box:s1')[0].comments?.map((comment) => comment.id)).toEqual(['c2'])

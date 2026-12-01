@@ -56,6 +56,14 @@ export function OnboardingSettings(): $CancellablePromise<$models.OnboardingSett
     return $Call.ByID(3457698538);
 }
 
+/**
+ * ReviewKeepSent is how long sent reviews stay in the review archive: off,
+ * 30d, 90d, 365d or forever.
+ */
+export function ReviewKeepSent(): $CancellablePromise<string> {
+    return $Call.ByID(3753756721);
+}
+
 export function ReviewLabels(): $CancellablePromise<$models.ReviewLabel[] | null> {
     return $Call.ByID(2130138097);
 }
@@ -118,6 +126,10 @@ export function SetNotificationSettings($in: $models.NotificationSettings): $Can
 
 export function SetOnboardingCompleted(): $CancellablePromise<void> {
     return $Call.ByID(1041406544);
+}
+
+export function SetReviewKeepSent(keep: string): $CancellablePromise<void> {
+    return $Call.ByID(2058988017, keep);
 }
 
 export function SetReviewLabels(labels: $models.ReviewLabel[] | null): $CancellablePromise<void> {

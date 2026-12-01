@@ -100,7 +100,7 @@ describe('useChangesReview', () => {
     const store = useChangesReview()
     const comment = store.add('s1', { ...span, path: 'a.go', text: 'x' })
     expect(await store.send('s1', '%1')).toBeNull()
-    expect(mocks.SendChanges).toHaveBeenCalledWith('s1', '%1', [comment])
+    expect(mocks.SendChanges).toHaveBeenCalledWith('s1', '%1', [comment], [])
     expect(store.comments('s1')).toEqual([])
   })
 

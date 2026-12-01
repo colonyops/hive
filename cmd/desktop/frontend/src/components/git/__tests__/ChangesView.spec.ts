@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   DiffReviews: vi.fn(),
   DismissDiffComment: vi.fn(),
   DismissDiffReview: vi.fn(),
+  DropDiffComment: vi.fn(),
   items: [] as FakeItem[],
   writeText: vi.fn(),
   lastOptions: null as { loadDiffFiles?: (diff: unknown) => Promise<unknown> } | null,
@@ -49,6 +50,7 @@ vi.mock('../../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/ada
   DiffReviews: mocks.DiffReviews,
   DismissDiffComment: mocks.DismissDiffComment,
   DismissDiffReview: mocks.DismissDiffReview,
+  DropDiffComment: mocks.DropDiffComment,
 }))
 vi.mock('../../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/settingsservice', () => ({
   ReviewLabels: vi.fn().mockResolvedValue([]),
@@ -220,6 +222,7 @@ describe('ChangesView', () => {
     mocks.DiffReviews.mockResolvedValue([])
     mocks.DismissDiffComment.mockResolvedValue(undefined)
     mocks.DismissDiffReview.mockResolvedValue(undefined)
+    mocks.DropDiffComment.mockResolvedValue(undefined)
     mocks.SessionChanges.mockResolvedValue(changes([file('a.go'), file('b.go')]))
     mocks.SessionBranches.mockResolvedValue(['refs/heads/main', 'refs/heads/release', 'refs/remotes/origin/release'])
     mocks.SessionFileDiffs.mockImplementation((_id: string, _target: unknown, paths: string[]) =>
@@ -1175,6 +1178,7 @@ describe('ChangesView', () => {
         expect.objectContaining({ kind: 'review', path: '', text: 'split this up', startLine: 0 }),
         expect.objectContaining({ kind: 'file', path: 'b.go', text: 'needs tests', startLine: 0 }),
       ]),
+      expect.anything(),
     )
     expect(useChangesReview().comments('s1')).toHaveLength(0)
     wrapper.unmount()
@@ -1224,7 +1228,12 @@ describe('ChangesView', () => {
     await comment('rename this')
     await wrapper.get(testid('changes-send')).trigger('click')
     await flushPromises()
-    expect(mocks.SendChanges).toHaveBeenCalledWith('s1', '%1', [expect.objectContaining({ text: 'rename this' })])
+    expect(mocks.SendChanges).toHaveBeenCalledWith(
+      's1',
+      '%1',
+      [expect.objectContaining({ text: 'rename this' })],
+      expect.anything(),
+    )
     expect(wrapper.find(testid('changes-send')).exists()).toBe(false)
     expect(wrapper.find(testid('changes-review')).exists()).toBe(false)
     expect(wrapper.emitted('sent')).toEqual([[agent('%1', 'ready')]])
@@ -1443,12 +1452,18 @@ describe('ChangesView', () => {
       expect(mocks.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ type: 'line', id: 'a.go', lineNumber: 1 }))
 
       await press('d')
-      expect(mocks.DismissDiffComment).toHaveBeenCalledWith('s1', 'c2')
+      expect(mocks.DismissDiffComment).toHaveBeenCalledWith(
+        's1',
+        expect.objectContaining({ agent: expect.objectContaining({ commentId: 'c2' }) }),
+      )
       expect(useChangesReview().comments('s1')).toHaveLength(0)
       expect(wrapper.get(testid('changes-walk-position')).text()).toBe('Comment 1 of 1')
 
       await press('d')
-      expect(mocks.DismissDiffComment).toHaveBeenCalledWith('s1', 'c1')
+      expect(mocks.DismissDiffComment).toHaveBeenCalledWith(
+        's1',
+        expect.objectContaining({ agent: expect.objectContaining({ commentId: 'c1' }) }),
+      )
       expect(wrapper.find(testid('changes-walk')).exists()).toBe(false)
       wrapper.unmount()
     })
@@ -1462,10 +1477,22 @@ describe('ChangesView', () => {
 
       await wrapper.get(testid('changes-send')).trigger('click')
       await flushPromises()
-      expect(mocks.SendChanges).toHaveBeenCalledWith('s1', '%1', [
-        expect.objectContaining({ path: 'a.go', endLine: 1, text: 'claude (issue): comment 1', quote: '+new a.go' }),
-      ])
-      expect(mocks.DismissDiffComment).toHaveBeenCalledWith('s1', 'c1')
+      expect(mocks.SendChanges).toHaveBeenCalledWith(
+        's1',
+        '%1',
+        [
+          expect.objectContaining({
+            path: 'a.go',
+            endLine: 1,
+            text: 'claude (issue): comment 1',
+            quote: '+new a.go',
+            agent: expect.objectContaining({ commentId: 'c1', severity: 'issue', text: 'comment 1' }),
+          }),
+        ],
+        [expect.objectContaining({ path: 'a.go', base: 'branch', state: 'text' })],
+      )
+      expect(mocks.DropDiffComment).toHaveBeenCalledWith('s1', 'c1')
+      expect(mocks.DismissDiffComment).not.toHaveBeenCalled()
       expect(wrapper.find(testid('changes-send')).exists()).toBe(false)
       wrapper.unmount()
     })
@@ -1481,22 +1508,32 @@ describe('ChangesView', () => {
 
       await wrapper.get(testid('changes-send')).trigger('click')
       await flushPromises()
-      expect(mocks.SendChanges).toHaveBeenCalledWith('s1', '%1', [
-        expect.objectContaining({
-          text: 'claude (issue): comment 1\n\nMy reply: the nil check is upstream\n\nMy reply: and it has a test',
-        }),
-      ])
+      expect(mocks.SendChanges).toHaveBeenCalledWith(
+        's1',
+        '%1',
+        [
+          expect.objectContaining({
+            text: 'claude (issue): comment 1\n\nMy reply: the nil check is upstream\n\nMy reply: and it has a test',
+          }),
+        ],
+        expect.anything(),
+      )
       expect(useChangesReview().threads('s1')).toEqual({})
       wrapper.unmount()
     })
 
-    it('drops the thread when its agent comment is dismissed', async () => {
+    it('dismisses an agent comment with its thread, then drops the thread', async () => {
       mocks.DiffReviews.mockResolvedValue([agentReview([{}])])
       useChangesReview().respond('s1', 'c1', 'context')
       const wrapper = await mountView()
       await press('w')
       await press('d')
-      expect(mocks.DismissDiffComment).toHaveBeenCalledWith('s1', 'c1')
+      expect(mocks.DismissDiffComment).toHaveBeenCalledWith(
+        's1',
+        expect.objectContaining({
+          agent: expect.objectContaining({ commentId: 'c1', replies: [{ author: 'you', text: 'context' }] }),
+        }),
+      )
       expect(useChangesReview().threads('s1')).toEqual({})
       wrapper.unmount()
     })
@@ -1538,7 +1575,9 @@ describe('ChangesView', () => {
       await wrapper.get(testid('changes-overview-row')).trigger('click')
       await wrapper.get(testid('agent-review-r1-dismiss-all')).trigger('click')
       await flushPromises()
-      expect(mocks.DismissDiffReview).toHaveBeenCalledWith('s1', 'r1')
+      expect(mocks.DismissDiffReview).toHaveBeenCalledWith('s1', 'r1', [
+        expect.objectContaining({ agent: expect.objectContaining({ commentId: 'c1' }) }),
+      ])
       expect(wrapper.find(testid('agent-review-r1')).exists()).toBe(false)
       expect(wrapper.find(testid('changes-overview-empty')).exists()).toBe(true)
       wrapper.unmount()

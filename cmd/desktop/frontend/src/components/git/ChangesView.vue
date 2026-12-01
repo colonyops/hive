@@ -45,6 +45,7 @@ import { entryRows, useDiffSearch } from '../../composables/useDiffSearch'
 import { useCopyReview } from '../../composables/useCopyReview'
 import { formatCombo } from '../../composables/useKeybindings'
 import { fileVersion, useFileDiffs } from '../../composables/useFileDiffs'
+import { seenDiffs } from '../../lib/seenDiffs'
 import { targetKey, useSessionBranches, useSessionChanges, type DiffBase } from '../../composables/useSessionChanges'
 import { useToasts } from '../../composables/useToasts'
 import {
@@ -585,16 +586,21 @@ function afterRemoving(comment: AgentComment): void {
 
 const agentThreads = computed(() => review.threads(props.sessionId))
 
+// The thread goes with the dismissed comment to the review archive, so it is
+// read before it is cleared.
 async function dismissAgent(comment: AgentComment): Promise<void> {
   afterRemoving(comment)
+  const dismissed = agentFeedback(comment, review.thread(props.sessionId, comment.id))
   review.clearThread(props.sessionId, comment.id)
-  const failure = await agentStore.dismiss(props.sessionId, comment.id)
+  const failure = await agentStore.dismiss(props.sessionId, dismissed)
   if (failure) toasts.showToast(failure, { severity: 'error' })
 }
 
 async function dismissAgentReview(agentReview: DiffReviewWire): Promise<void> {
   if (walkComment.value?.reviewId === agentReview.id) stopWalk()
-  const failure = await agentStore.dismissReview(props.sessionId, agentReview.id)
+  const threads = agentThreads.value
+  const dismissed = agentComments([agentReview]).map((comment) => agentFeedback(comment, threads[comment.id]))
+  const failure = await agentStore.dismissReview(props.sessionId, agentReview.id, dismissed)
   if (failure) toasts.showToast(failure, { severity: 'error' })
 }
 
@@ -677,7 +683,17 @@ async function deliver(target: AgentTarget): Promise<string | null> {
     ...(note ? [noteComment(note)] : []),
     ...agents.map((comment) => agentFeedback(comment, threads[comment.id])),
   ]
-  const failure = await review.send(props.sessionId, target.pane, extra)
+  const seen = seenDiffs(
+    [...comments.value, ...extra],
+    {
+      base: shownBase.value,
+      against: shownBase.value === 'branch' ? (changes.value?.against ?? '') : '',
+      commit: shownBase.value === 'commit' ? (changes.value?.commit ?? '') : '',
+    },
+    files.value,
+    entries.value,
+  )
+  const failure = await review.send(props.sessionId, target.pane, extra, seen)
   if (failure) {
     offerCopy(failure)
     return failure
@@ -701,7 +717,7 @@ async function dropSent(
       comment.id,
       (threads[comment.id] ?? []).map((response) => response.id),
     )
-    const dropped = await agentStore.dismiss(props.sessionId, comment.id)
+    const dropped = await agentStore.release(props.sessionId, comment.id)
     if (dropped) log.warn('a sent agent comment stayed in hive.db', { id: comment.id, reason: dropped })
   }
 }

@@ -62,18 +62,26 @@ export function DiffReviews(sessionID: string): $CancellablePromise<$models.Diff
 }
 
 /**
- * DismissDiffComment removes one agent comment of the session. The frontend calls it after Send
- * delivers the comment too.
+ * DismissDiffComment removes an agent comment the user rejected, and keeps it
+ * in the review archive.
  */
-export function DismissDiffComment(sessionID: string, commentID: string): $CancellablePromise<void> {
-    return $Call.ByID(2930048103, sessionID, commentID);
+export function DismissDiffComment(sessionID: string, comment: app$0.DiffCommentInput): $CancellablePromise<void> {
+    return $Call.ByID(2930048103, sessionID, comment);
 }
 
 /**
- * DismissDiffReview removes one agent review of the session with all its comments.
+ * DismissDiffReview removes one agent review of the session with all its
+ * comments. comments are those the view shows, for the review archive.
  */
-export function DismissDiffReview(sessionID: string, reviewID: string): $CancellablePromise<void> {
-    return $Call.ByID(3011899394, sessionID, reviewID);
+export function DismissDiffReview(sessionID: string, reviewID: string, comments: app$0.DiffCommentInput[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3011899394, sessionID, reviewID, comments);
+}
+
+/**
+ * DropDiffComment removes an agent comment that Send delivered.
+ */
+export function DropDiffComment(sessionID: string, commentID: string): $CancellablePromise<void> {
+    return $Call.ByID(60977654, sessionID, commentID);
 }
 
 /**
@@ -97,10 +105,10 @@ export function Send(space: string, path: string, note: string, to: app$0.AgentT
 
 /**
  * SendChanges pastes feedback on a session's changes into its agent's pane and
- * submits it.
+ * submits it. seen is the diffs the view showed of the commented files.
  */
-export function SendChanges(sessionID: string, pane: string, comments: app$0.DiffCommentInput[] | null): $CancellablePromise<void> {
-    return $Call.ByID(2127863494, sessionID, pane, comments);
+export function SendChanges(sessionID: string, pane: string, comments: app$0.DiffCommentInput[] | null, seen: app$0.SeenDiff[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2127863494, sessionID, pane, comments, seen);
 }
 
 export function UpdateComment(space: string, path: string, id: string, text: string): $CancellablePromise<void> {
