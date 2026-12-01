@@ -513,10 +513,8 @@ describe('installKittyGraphics', () => {
     )
     const { write, context } = harness()
     await write(apc('a=T,f=100,o=z,c=1,r=1,i=1', btoa(String.fromCharCode(...compressed))))
-    await settle()
-    await settle()
 
-    expect(labels(context)).toEqual(['zipped'])
+    await vi.waitFor(() => expect(labels(context)).toEqual(['zipped']))
   })
 
   it('ignores media other than direct data', async () => {
