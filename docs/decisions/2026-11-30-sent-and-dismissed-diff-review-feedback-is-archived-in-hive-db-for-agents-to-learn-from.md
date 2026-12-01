@@ -39,7 +39,10 @@ feedback back.
 
 5. **`review.keep_sent` bounds it**: off, 30d, 90d (the default), 365d or
    forever, read live. Off stops recording and deletes what is kept. The
-   desktop prunes at start, every hour, and when the setting changes.
+   desktop prunes at start, every hour, and when the app's setting pane
+   changes it; a hand edit of `settings.yaml` deletes at the next hourly
+   prune. A setting that cannot be read records and prunes nothing, so a
+   broken file never shortens Forever.
 
 6. **Agents read it through one engine op**, `review_archive.list`, on the
    drive toolset, which also generates `hive review archive list`.

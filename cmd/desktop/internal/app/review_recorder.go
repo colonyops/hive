@@ -55,8 +55,10 @@ type reviewRecorderDeps struct {
 	// CodeAgent is the tool of the session's agent pane, for a record that
 	// has no pane of its own.
 	CodeAgent func(ctx context.Context, sessionID string) string
-	Keep      func(ctx context.Context) settings.KeepSent
-	Logger    zerolog.Logger
+	// Keep reads review.keep_sent. On an error the recorder neither records
+	// nor prunes: a fallback preset could delete what Forever keeps.
+	Keep   func(ctx context.Context) (settings.KeepSent, error)
+	Logger zerolog.Logger
 }
 
 // reviewRecorder keeps what the user sends from the Diff view and the agent
@@ -67,6 +69,10 @@ type reviewRecorder struct {
 	deps reviewRecorderDeps
 	now  func() time.Time
 	log  zerolog.Logger
+
+	// writeMu holds the setting check and the write of a record against
+	// Prune, so a record queued before Off cannot land after Off's delete.
+	writeMu sync.Mutex
 
 	mu       sync.Mutex
 	started  bool
@@ -84,19 +90,28 @@ func newReviewRecorder(d reviewRecorderDeps) *reviewRecorder {
 	}
 }
 
-func (r *reviewRecorder) keep(ctx context.Context) settings.KeepSent {
+func (r *reviewRecorder) keep(ctx context.Context) (settings.KeepSent, error) {
 	if r.deps.Keep == nil {
-		return settings.DefaultKeepSent
+		return settings.DefaultKeepSent, nil
 	}
 	return r.deps.Keep(ctx)
 }
 
+func (r *reviewRecorder) enabled(ctx context.Context) (bool, error) {
+	keep, err := r.keep(ctx)
+	if err != nil {
+		return false, Wrap(err, KindInternal, "reading review.keep_sent")
+	}
+	return keep.Enabled(), nil
+}
+
 // Record queues one record. codeAgent may be empty; the recorder then looks it
-// up. Nothing is recorded with the setting off or after Stop. The record
-// outlives ctx's cancellation, because the request that triggered it has
-// already returned by the time it runs.
+// up. Nothing is recorded with the setting off or after Stop. The setting is
+// read in the background too, because it is a file read and Send waits on
+// nothing new. The record outlives ctx's cancellation, because the request
+// that triggered it has already returned by the time it runs.
 func (r *reviewRecorder) Record(ctx context.Context, event review.ArchiveEvent, sessionID, codeAgent string, comments []DiffCommentInput, seen []SeenDiff) {
-	if len(comments) == 0 || !r.keep(ctx).Enabled() {
+	if len(comments) == 0 {
 		return
 	}
 	r.mu.Lock()
@@ -117,6 +132,9 @@ func (r *reviewRecorder) Record(ctx context.Context, event review.ArchiveEvent, 
 }
 
 func (r *reviewRecorder) record(ctx context.Context, event review.ArchiveEvent, sessionID, codeAgent string, comments []DiffCommentInput, seen []SeenDiff) error {
+	if on, err := r.enabled(ctx); !on {
+		return err
+	}
 	archive := r.deps.Archive()
 	if archive == nil {
 		return Errorf(KindUnavailable, "the Hive runtime is not open")
@@ -134,7 +152,7 @@ func (r *reviewRecorder) record(ctx context.Context, event review.ArchiveEvent, 
 	if err != nil {
 		r.log.Debug().Err(err).Str("session", sessionID).Msg("archiving a review without its branch")
 	}
-	rec.Branch, rec.BaseRef = changes.Branch, changes.Against
+	rec.Branch, rec.BaseRef = changes.Branch, chosenAgainst(comments)
 	if rec.BaseRef == "" {
 		rec.BaseRef = changes.DefaultBranch
 	}
@@ -144,8 +162,25 @@ func (r *reviewRecorder) record(ctx context.Context, event review.ArchiveEvent, 
 	if rec.CodeAgent == "" && r.deps.CodeAgent != nil {
 		rec.CodeAgent = r.deps.CodeAgent(ctx, sessionID)
 	}
+
+	r.writeMu.Lock()
+	defer r.writeMu.Unlock()
+	if on, err := r.enabled(ctx); !on {
+		return err
+	}
 	_, err = archive.Record(ctx, rec)
 	return err
+}
+
+// chosenAgainst is the ref the user compared the branch with, when they chose
+// one over the default branch. The branch read above uses the default.
+func chosenAgainst(comments []DiffCommentInput) string {
+	for _, c := range comments {
+		if c.Against != "" {
+			return c.Against
+		}
+	}
+	return ""
 }
 
 func archivedComments(event review.ArchiveEvent, comments []DiffCommentInput) []review.ArchivedComment {
@@ -153,7 +188,7 @@ func archivedComments(event review.ArchiveEvent, comments []DiffCommentInput) []
 	for _, c := range comments {
 		ac := review.ArchivedComment{
 			Key: c.ID, Source: review.ArchiveSourceHuman, Outcome: review.ArchiveOutcomeSent, Author: reviewUserAuthor,
-			Kind: review.DiffCommentKind(c.Kind), Path: c.Path, Comparison: comparisonOf(c), Commit: c.Commit,
+			Kind: review.DiffCommentKind(c.Kind), Path: c.Path, Comparison: comparisonOf(c), Against: c.Against, Commit: c.Commit,
 			StartSide: review.DiffSide(c.StartSide), StartLine: c.StartLine,
 			EndSide: review.DiffSide(c.EndSide), EndLine: c.EndLine, Quote: c.Quote, Text: c.Text,
 		}
@@ -256,7 +291,7 @@ func archivedFile(path string, k diffKey, captured review.ArchiveCapture, state,
 	if state != string(gitstatus.FileDiffStateText) {
 		text = ""
 	}
-	return review.ArchivedFile{Path: path, Comparison: k.base, Commit: k.commit, Captured: captured, State: state, Diff: text}
+	return review.ArchivedFile{Path: path, Comparison: k.base, Against: k.against, Commit: k.commit, Captured: captured, State: state, Diff: text}
 }
 
 // Prune deletes what the setting no longer keeps: everything when it is off,
@@ -266,11 +301,17 @@ func (r *reviewRecorder) Prune(ctx context.Context) error {
 	if archive == nil {
 		return nil
 	}
-	before, prune := r.keep(ctx).PruneBefore(r.now())
+	r.writeMu.Lock()
+	defer r.writeMu.Unlock()
+	keep, err := r.keep(ctx)
+	if err != nil {
+		return Wrap(err, KindInternal, "reading review.keep_sent")
+	}
+	before, prune := keep.PruneBefore(r.now())
 	if !prune {
 		return nil
 	}
-	_, err := archive.Prune(ctx, before)
+	_, err = archive.Prune(ctx, before)
 	return err
 }
 
@@ -357,14 +398,7 @@ func (a *App) buildReviewRecorder(logger zerolog.Logger) *reviewRecorder {
 			}
 			return ""
 		},
-		Keep: func(ctx context.Context) settings.KeepSent {
-			keep, err := a.Settings.ReviewKeepSent(ctx)
-			if err != nil {
-				logger.Warn().Err(err).Msg("reading review.keep_sent; keeping the default")
-				return settings.DefaultKeepSent
-			}
-			return keep
-		},
+		Keep:   a.Settings.ReviewKeepSent,
 		Logger: logger,
 	})
 }

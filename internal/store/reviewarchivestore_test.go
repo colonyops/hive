@@ -87,6 +87,10 @@ func TestReviewArchiveStoreFilters(t *testing.T) {
 	assert.Equal(t, []string{"recent", "old"}, ids(review.ArchiveFilter{Repo: "colonyops/hive"}))
 	assert.Equal(t, []string{"other"}, ids(review.ArchiveFilter{CodeAgent: "codex"}))
 	assert.Equal(t, []string{"recent"}, ids(review.ArchiveFilter{Limit: 1}))
+	assert.Equal(t, []string{"other"}, ids(review.ArchiveFilter{Before: time.Unix(30, 0), Limit: 1}), "before pages back past the limit")
+	assert.Equal(t, []string{"recent", "old"}, ids(review.ArchiveFilter{Repo: "ColonyOps/Hive"}), "repo ignores case")
+	assert.Empty(t, ids(review.ArchiveFilter{Repo: "colonyops_hive"}), "repo is literal text, not a LIKE pattern")
+	assert.Empty(t, ids(review.ArchiveFilter{Repo: "%"}))
 }
 
 // The outcome filter runs before LIMIT, so newer records without a match do not

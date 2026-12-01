@@ -78,7 +78,16 @@ type recorderFixture struct {
 	store   *store.ReviewArchiveStore
 	archive *reviewarchive.Service
 	snaps   *fakeSnapshots
+
+	keepMu  sync.Mutex
 	keep    settings.KeepSent
+	keepErr error
+}
+
+func (f *recorderFixture) setKeep(k settings.KeepSent) {
+	f.keepMu.Lock()
+	defer f.keepMu.Unlock()
+	f.keep = k
 }
 
 func newRecorderFixture(t *testing.T) *recorderFixture {
@@ -96,8 +105,12 @@ func newRecorderFixture(t *testing.T) *recorderFixture {
 			return changes.Commits[0].ID
 		},
 		CodeAgent: func(context.Context, string) string { return "codex" },
-		Keep:      func(context.Context) settings.KeepSent { return f.keep },
-		Logger:    zerolog.Nop(),
+		Keep: func(context.Context) (settings.KeepSent, error) {
+			f.keepMu.Lock()
+			defer f.keepMu.Unlock()
+			return f.keep, f.keepErr
+		},
+		Logger: zerolog.Nop(),
 	})
 	t.Cleanup(f.rec.Stop)
 	return f
@@ -169,6 +182,18 @@ func TestReviewRecorderOffRecordsNothing(t *testing.T) {
 	f.keep = settings.KeepSentOff
 	f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("x")}, nil)
 	assert.Empty(t, f.list(t))
+}
+
+func TestReviewRecorderDropsARecordQueuedBeforeOff(t *testing.T) {
+	f := newRecorderFixture(t)
+	f.snaps.block = make(chan struct{})
+	f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("x")}, nil)
+
+	f.setKeep(settings.KeepSentOff)
+	require.NoError(t, f.rec.Prune(t.Context()))
+	close(f.snaps.block)
+
+	assert.Empty(t, f.list(t), "Off deletes a record still being read")
 }
 
 func TestReviewRecorderKeepsTheCommentsWhenTheSessionCannotBeRead(t *testing.T) {
@@ -263,4 +288,61 @@ func TestReviewRecorderPrunesToTheSetting(t *testing.T) {
 	f.keep = settings.KeepSentOff
 	require.NoError(t, f.rec.Prune(t.Context()))
 	assert.Equal(t, 0, count(), "off deletes what is kept")
+}
+
+func TestReviewRecorderKeepsADismissedAgentCommentAsDismissed(t *testing.T) {
+	f := newRecorderFixture(t)
+	f.rec.Record(t.Context(), review.ArchiveEventDismissed, "s1", "", []DiffCommentInput{agentInputComment("c1", ReplyInput{Author: "you", Text: "wrong"})}, nil)
+
+	f.rec.pending.Wait()
+	got, err := f.archive.List(t.Context(), review.ArchiveFilter{Outcome: review.ArchiveOutcomeDismissed})
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	require.Len(t, got[0].Comments, 1)
+	assert.Equal(t, review.ArchiveOutcomeDismissed, got[0].Comments[0].Outcome)
+	assert.Equal(t, []review.ArchivedReply{{Author: "you", Text: "wrong"}}, got[0].Comments[0].Replies)
+}
+
+// A user comment against a chosen ref and an agent comment on the default
+// branch can name the same file: both diffs are kept, each under its ref.
+func TestReviewRecorderKeepsTheChosenAgainstRef(t *testing.T) {
+	f := newRecorderFixture(t)
+	f.snaps.diffs["a.go"] = gitstatus.FileDiff{Path: "a.go", State: gitstatus.FileDiffStateText, Text: "+default"}
+	human := diffComment("against release")
+	human.ID, human.Base, human.Against = "h1", "branch", "origin/release"
+	agent := agentInputComment("c1")
+	seen := []SeenDiff{{Path: "a.go", Base: "branch", Against: "origin/release", State: "text", Text: "+release"}}
+	f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{human, agent}, seen)
+
+	got := f.list(t)
+	require.Len(t, got, 1)
+	assert.Equal(t, "origin/release", got[0].BaseRef)
+	assert.Equal(t, "origin/release", got[0].Comments[0].Against)
+	assert.Empty(t, got[0].Comments[1].Against)
+	require.Len(t, got[0].Files, 2)
+	files := map[string]review.ArchivedFile{}
+	for _, file := range got[0].Files {
+		files[file.Against] = file
+	}
+	assert.Equal(t, review.ArchiveCaptureSeen, files["origin/release"].Captured)
+	assert.Equal(t, "+release", files["origin/release"].Diff)
+	assert.Equal(t, review.ArchiveCaptureLate, files[""].Captured)
+	assert.Equal(t, "+default", files[""].Diff)
+}
+
+// An unreadable settings.yaml must not fall back to a preset: Off would
+// record and Forever would be pruned to 90 days.
+func TestReviewRecorderDoesNothingWhenTheSettingCannotBeRead(t *testing.T) {
+	f := newRecorderFixture(t)
+	require.NoError(t, f.store.InsertArchivedReview(t.Context(), review.ArchivedReview{
+		ID: "old", Event: review.ArchiveEventSent, SessionID: "s1", RecordedAt: time.Now().AddDate(-2, 0, 0),
+	}))
+	f.keepErr = errors.New("settings.yaml: review.labels: too many")
+
+	require.Error(t, f.rec.Prune(t.Context()))
+	f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("x")}, nil)
+
+	got := f.list(t)
+	require.Len(t, got, 1)
+	assert.Equal(t, "old", got[0].ID)
 }

@@ -128,6 +128,7 @@ type ReviewArchiveComment struct {
 	Kind          string `json:"kind"`
 	Path          string `json:"path"`
 	Comparison    string `json:"comparison"`
+	Against       string `json:"against"`
 	CommitID      string `json:"commit_id"`
 	StartSide     string `json:"start_side"`
 	StartLine     int64  `json:"start_line"`
@@ -142,6 +143,7 @@ type ReviewArchiveFile struct {
 	ArchiveID  string `json:"archive_id"`
 	Path       string `json:"path"`
 	Comparison string `json:"comparison"`
+	Against    string `json:"against"`
 	CommitID   string `json:"commit_id"`
 	Captured   string `json:"captured"`
 	State      string `json:"state"`

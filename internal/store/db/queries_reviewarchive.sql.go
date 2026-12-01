@@ -62,8 +62,8 @@ func (q *Queries) InsertReviewArchive(ctx context.Context, arg InsertReviewArchi
 const insertReviewArchiveComment = `-- name: InsertReviewArchiveComment :exec
 INSERT INTO review_archive_comments (
     id, archive_id, position, comment_key, source, outcome, author, reviewer_agent, severity,
-    kind, path, comparison, commit_id, start_side, start_line, end_side, end_line, quote, text, replies
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    kind, path, comparison, against, commit_id, start_side, start_line, end_side, end_line, quote, text, replies
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertReviewArchiveCommentParams struct {
@@ -79,6 +79,7 @@ type InsertReviewArchiveCommentParams struct {
 	Kind          string `json:"kind"`
 	Path          string `json:"path"`
 	Comparison    string `json:"comparison"`
+	Against       string `json:"against"`
 	CommitID      string `json:"commit_id"`
 	StartSide     string `json:"start_side"`
 	StartLine     int64  `json:"start_line"`
@@ -103,6 +104,7 @@ func (q *Queries) InsertReviewArchiveComment(ctx context.Context, arg InsertRevi
 		arg.Kind,
 		arg.Path,
 		arg.Comparison,
+		arg.Against,
 		arg.CommitID,
 		arg.StartSide,
 		arg.StartLine,
@@ -116,15 +118,16 @@ func (q *Queries) InsertReviewArchiveComment(ctx context.Context, arg InsertRevi
 }
 
 const insertReviewArchiveFile = `-- name: InsertReviewArchiveFile :exec
-INSERT OR REPLACE INTO review_archive_files (
-    archive_id, path, comparison, commit_id, captured, state, diff, clipped
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO review_archive_files (
+    archive_id, path, comparison, against, commit_id, captured, state, diff, clipped
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertReviewArchiveFileParams struct {
 	ArchiveID  string `json:"archive_id"`
 	Path       string `json:"path"`
 	Comparison string `json:"comparison"`
+	Against    string `json:"against"`
 	CommitID   string `json:"commit_id"`
 	Captured   string `json:"captured"`
 	State      string `json:"state"`
@@ -137,6 +140,7 @@ func (q *Queries) InsertReviewArchiveFile(ctx context.Context, arg InsertReviewA
 		arg.ArchiveID,
 		arg.Path,
 		arg.Comparison,
+		arg.Against,
 		arg.CommitID,
 		arg.Captured,
 		arg.State,
@@ -149,18 +153,20 @@ func (q *Queries) InsertReviewArchiveFile(ctx context.Context, arg InsertReviewA
 const listReviewArchive = `-- name: ListReviewArchive :many
 SELECT id, event, session_id, session_name, remote, branch, base_ref, head, code_agent, recorded_at FROM review_archive a
 WHERE a.recorded_at >= ?1
-  AND (CAST(?2 AS TEXT) = '' OR a.remote LIKE '%' || CAST(?2 AS TEXT) || '%')
-  AND (CAST(?3 AS TEXT) = '' OR a.code_agent = CAST(?3 AS TEXT))
-  AND (CAST(?4 AS TEXT) = '' OR EXISTS (
+  AND (CAST(?2 AS INTEGER) = 0 OR a.recorded_at < CAST(?2 AS INTEGER))
+  AND (CAST(?3 AS TEXT) = '' OR instr(lower(a.remote), lower(CAST(?3 AS TEXT))) > 0)
+  AND (CAST(?4 AS TEXT) = '' OR a.code_agent = CAST(?4 AS TEXT))
+  AND (CAST(?5 AS TEXT) = '' OR EXISTS (
       SELECT 1 FROM review_archive_comments c
-      WHERE c.archive_id = a.id AND c.outcome = CAST(?4 AS TEXT)
+      WHERE c.archive_id = a.id AND c.outcome = CAST(?5 AS TEXT)
   ))
 ORDER BY a.recorded_at DESC, a.id
-LIMIT ?5
+LIMIT ?6
 `
 
 type ListReviewArchiveParams struct {
 	Since     int64  `json:"since"`
+	Before    int64  `json:"before"`
 	Repo      string `json:"repo"`
 	CodeAgent string `json:"code_agent"`
 	Outcome   string `json:"outcome"`
@@ -170,6 +176,7 @@ type ListReviewArchiveParams struct {
 func (q *Queries) ListReviewArchive(ctx context.Context, arg ListReviewArchiveParams) ([]ReviewArchive, error) {
 	rows, err := q.db.QueryContext(ctx, listReviewArchive,
 		arg.Since,
+		arg.Before,
 		arg.Repo,
 		arg.CodeAgent,
 		arg.Outcome,
@@ -208,7 +215,7 @@ func (q *Queries) ListReviewArchive(ctx context.Context, arg ListReviewArchivePa
 }
 
 const listReviewArchiveComments = `-- name: ListReviewArchiveComments :many
-SELECT id, archive_id, position, comment_key, source, outcome, author, reviewer_agent, severity, kind, path, comparison, commit_id, start_side, start_line, end_side, end_line, quote, text, replies FROM review_archive_comments
+SELECT id, archive_id, position, comment_key, source, outcome, author, reviewer_agent, severity, kind, path, comparison, against, commit_id, start_side, start_line, end_side, end_line, quote, text, replies FROM review_archive_comments
 WHERE archive_id IN (/*SLICE:archive_ids*/?)
 ORDER BY archive_id, position
 `
@@ -245,6 +252,7 @@ func (q *Queries) ListReviewArchiveComments(ctx context.Context, archiveIds []st
 			&i.Kind,
 			&i.Path,
 			&i.Comparison,
+			&i.Against,
 			&i.CommitID,
 			&i.StartSide,
 			&i.StartLine,
@@ -268,9 +276,9 @@ func (q *Queries) ListReviewArchiveComments(ctx context.Context, archiveIds []st
 }
 
 const listReviewArchiveFiles = `-- name: ListReviewArchiveFiles :many
-SELECT archive_id, path, comparison, commit_id, captured, state, diff, clipped FROM review_archive_files
+SELECT archive_id, path, comparison, against, commit_id, captured, state, diff, clipped FROM review_archive_files
 WHERE archive_id IN (/*SLICE:archive_ids*/?)
-ORDER BY archive_id, path, comparison, commit_id
+ORDER BY archive_id, path, comparison, against, commit_id
 `
 
 func (q *Queries) ListReviewArchiveFiles(ctx context.Context, archiveIds []string) ([]ReviewArchiveFile, error) {
@@ -296,6 +304,7 @@ func (q *Queries) ListReviewArchiveFiles(ctx context.Context, archiveIds []strin
 			&i.ArchiveID,
 			&i.Path,
 			&i.Comparison,
+			&i.Against,
 			&i.CommitID,
 			&i.Captured,
 			&i.State,

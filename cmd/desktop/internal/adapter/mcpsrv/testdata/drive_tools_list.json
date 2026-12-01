@@ -893,10 +893,14 @@
       "idempotentHint": false,
       "readOnlyHint": true
     },
-    "description": "Read the review feedback humans gave on agents' code. List the review feedback Hive Desktop kept from its Diff view, newest first, to find what humans correct again and again in agent-written code and turn it into lint rules, tests or tooling. A sent record is a review the human sent to the session's agent: their own comments (outcome sent) and the agent review comments they passed on (accepted). A dismissed record holds agent review comments the human rejected, with any replies. Each record names the repository, branch and the coding agent whose code it reviewed. With withDiffs, files hold each commented file's diff: captured seen is the diff the human looked at, late was read after the agent got the review and may include its fixes. Hive Desktop records on its own machine, kept for as long as its Keep sent reviews setting says, so the list is empty elsewhere or with the setting off. Page back with since.",
+    "description": "Read the review feedback humans gave on agents' code. List the review feedback Hive Desktop kept from its Diff view, newest first, to find what humans correct again and again in agent-written code and turn it into lint rules, tests or tooling. A sent record is a review the human sent to the session's agent: their own comments (outcome sent) and the agent review comments they passed on (accepted). A dismissed record holds agent review comments the human rejected, with any replies. Each record names the repository, branch and the coding agent whose code it reviewed. With withDiffs, files hold each commented file's diff: captured seen is the diff the human looked at, late was read after the agent got the review and may include its fixes. Hive Desktop records on its own machine, kept for as long as its Keep sent reviews setting says, so the list is empty elsewhere or with the setting off. Page back with before.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "before": {
+          "description": "Only records before this time, in the same forms as since. Set it to the oldest recordedAt of the previous page to page back.",
+          "type": "string"
+        },
         "codeAgent": {
           "description": "Only records about code written by this agent, such as claude, codex or pi.",
           "type": "string"
@@ -915,7 +919,7 @@
           "type": "string"
         },
         "repo": {
-          "description": "Only records whose repository remote contains this text, such as colonyops/hive.",
+          "description": "Only records whose repository remote contains this text, ignoring case, such as colonyops/hive.",
           "type": "string"
         },
         "since": {

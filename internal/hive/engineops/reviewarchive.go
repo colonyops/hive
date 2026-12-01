@@ -11,7 +11,12 @@ import (
 )
 
 func (h *Handlers) ReviewArchiveList(ctx context.Context, in reviews.ReviewArchiveListIn) (reviews.ReviewArchiveListOut, error) {
-	since, err := parseSince(in.Since, time.Now())
+	now := time.Now()
+	since, err := parseTimeBack("since", in.Since, now)
+	if err != nil {
+		return reviews.ReviewArchiveListOut{}, err
+	}
+	before, err := parseTimeBack("before", in.Before, now)
 	if err != nil {
 		return reviews.ReviewArchiveListOut{}, err
 	}
@@ -29,7 +34,7 @@ func (h *Handlers) ReviewArchiveList(ctx context.Context, in reviews.ReviewArchi
 		limit = reviews.MaxArchiveLimit
 	}
 	list, err := h.engine.ReviewArchive().List(ctx, review.ArchiveFilter{
-		Since: since, Repo: strings.TrimSpace(in.Repo), CodeAgent: strings.TrimSpace(in.CodeAgent),
+		Since: since, Before: before, Repo: strings.TrimSpace(in.Repo), CodeAgent: strings.TrimSpace(in.CodeAgent),
 		Outcome: outcome, WithDiffs: in.WithDiffs, Limit: limit,
 	})
 	if err != nil {
@@ -42,8 +47,8 @@ func (h *Handlers) ReviewArchiveList(ctx context.Context, in reviews.ReviewArchi
 	return out, nil
 }
 
-// parseSince reads an RFC 3339 time, or a duration back from now.
-func parseSince(value string, now time.Time) (time.Time, error) {
+// parseTimeBack reads an RFC 3339 time, or a duration back from now.
+func parseTimeBack(field, value string, now time.Time) (time.Time, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return time.Time{}, nil
@@ -53,7 +58,7 @@ func parseSince(value string, now time.Time) (time.Time, error) {
 	}
 	d, err := time.ParseDuration(value)
 	if err != nil || d < 0 {
-		return time.Time{}, ops.Errorf(ops.KindInvalid, "since %q is neither an RFC 3339 time nor a duration such as 168h", value)
+		return time.Time{}, ops.Errorf(ops.KindInvalid, "%s %q is neither an RFC 3339 time nor a duration such as 168h", field, value)
 	}
 	return now.Add(-d), nil
 }

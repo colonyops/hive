@@ -45,7 +45,7 @@ func (s *ReviewArchiveStore) InsertArchivedReview(ctx context.Context, r review.
 				ID: fmt.Sprintf("%s-%d", r.ID, i), ArchiveID: r.ID, Position: int64(i), CommentKey: c.Key,
 				Source: string(c.Source), Outcome: string(c.Outcome), Author: c.Author,
 				ReviewerAgent: c.ReviewerAgent, Severity: string(c.Severity), Kind: string(c.Kind),
-				Path: c.Path, Comparison: c.Comparison, CommitID: c.Commit,
+				Path: c.Path, Comparison: c.Comparison, Against: c.Against, CommitID: c.Commit,
 				StartSide: string(c.StartSide), StartLine: int64(c.StartLine),
 				EndSide: string(c.EndSide), EndLine: int64(c.EndLine),
 				Quote: c.Quote, Text: c.Text, Replies: string(encoded),
@@ -56,7 +56,7 @@ func (s *ReviewArchiveStore) InsertArchivedReview(ctx context.Context, r review.
 		}
 		for _, f := range r.Files {
 			err := tx.InsertReviewArchiveFile(ctx, db.InsertReviewArchiveFileParams{
-				ArchiveID: r.ID, Path: f.Path, Comparison: f.Comparison, CommitID: f.Commit,
+				ArchiveID: r.ID, Path: f.Path, Comparison: f.Comparison, Against: f.Against, CommitID: f.Commit,
 				Captured: string(f.Captured), State: f.State, Diff: f.Diff, Clipped: boolInt(f.Clipped),
 			})
 			if err != nil {
@@ -70,6 +70,10 @@ func (s *ReviewArchiveStore) InsertArchivedReview(ctx context.Context, r review.
 func (s *ReviewArchiveStore) ListArchivedReviews(ctx context.Context, f review.ArchiveFilter) ([]review.ArchivedReview, error) {
 	q := s.db.Ctx(ctx)
 	var since int64
+	var before int64
+	if !f.Before.IsZero() {
+		before = f.Before.UnixNano()
+	}
 	if !f.Since.IsZero() {
 		since = f.Since.UnixNano()
 	}
@@ -78,7 +82,7 @@ func (s *ReviewArchiveStore) ListArchivedReviews(ctx context.Context, f review.A
 		limit = math.MaxInt64
 	}
 	rows, err := q.ListReviewArchive(ctx, db.ListReviewArchiveParams{
-		Since: since, Repo: f.Repo, CodeAgent: f.CodeAgent, Outcome: string(f.Outcome), Lim: limit,
+		Since: since, Before: before, Repo: f.Repo, CodeAgent: f.CodeAgent, Outcome: string(f.Outcome), Lim: limit,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list archived reviews: %w", err)
@@ -110,7 +114,7 @@ func (s *ReviewArchiveStore) ListArchivedReviews(ctx context.Context, f review.A
 		comments[c.ArchiveID] = append(comments[c.ArchiveID], review.ArchivedComment{
 			Key: c.CommentKey, Source: review.ArchiveSource(c.Source), Outcome: review.ArchiveOutcome(c.Outcome),
 			Author: c.Author, ReviewerAgent: c.ReviewerAgent, Severity: review.Severity(c.Severity),
-			Kind: review.DiffCommentKind(c.Kind), Path: c.Path, Comparison: c.Comparison, Commit: c.CommitID,
+			Kind: review.DiffCommentKind(c.Kind), Path: c.Path, Comparison: c.Comparison, Against: c.Against, Commit: c.CommitID,
 			StartSide: review.DiffSide(c.StartSide), StartLine: int(c.StartLine),
 			EndSide: review.DiffSide(c.EndSide), EndLine: int(c.EndLine),
 			Quote: c.Quote, Text: c.Text, Replies: replies,
@@ -125,7 +129,7 @@ func (s *ReviewArchiveStore) ListArchivedReviews(ctx context.Context, f review.A
 		}
 		for _, fr := range fileRows {
 			files[fr.ArchiveID] = append(files[fr.ArchiveID], review.ArchivedFile{
-				Path: fr.Path, Comparison: fr.Comparison, Commit: fr.CommitID,
+				Path: fr.Path, Comparison: fr.Comparison, Against: fr.Against, Commit: fr.CommitID,
 				Captured: review.ArchiveCapture(fr.Captured), State: fr.State, Diff: fr.Diff, Clipped: fr.Clipped != 0,
 			})
 		}

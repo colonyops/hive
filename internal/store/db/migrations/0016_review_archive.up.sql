@@ -29,6 +29,7 @@ CREATE TABLE review_archive_comments (
     kind TEXT NOT NULL,
     path TEXT NOT NULL,
     comparison TEXT NOT NULL,
+    against TEXT NOT NULL,
     commit_id TEXT NOT NULL,
     start_side TEXT NOT NULL,
     start_line INTEGER NOT NULL,
@@ -48,10 +49,11 @@ CREATE TABLE review_archive_files (
     archive_id TEXT NOT NULL REFERENCES review_archive(id) ON DELETE CASCADE,
     path TEXT NOT NULL,
     comparison TEXT NOT NULL,
+    against TEXT NOT NULL,
     commit_id TEXT NOT NULL,
     captured TEXT NOT NULL,
     state TEXT NOT NULL,
     diff TEXT NOT NULL,
     clipped INTEGER NOT NULL,
-    PRIMARY KEY (archive_id, path, comparison, commit_id)
+    PRIMARY KEY (archive_id, path, comparison, against, commit_id)
 );

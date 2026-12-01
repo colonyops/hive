@@ -83,8 +83,10 @@ type ArchivedComment struct {
 	Severity      Severity
 	Kind          DiffCommentKind
 	Path          string
-	// Comparison is the gitstatus diff base the comment's lines count in.
+	// Comparison is the gitstatus diff base the comment's lines count in, and
+	// Against the ref a branch comparison chose instead of the default branch.
 	Comparison string
+	Against    string
 	Commit     string
 	StartSide  DiffSide
 	StartLine  int
@@ -106,6 +108,7 @@ type ArchivedReply struct {
 type ArchivedFile struct {
 	Path       string
 	Comparison string
+	Against    string
 	Commit     string
 	Captured   ArchiveCapture
 	State      string
@@ -117,7 +120,10 @@ type ArchivedFile struct {
 // everything. Repo matches any part of the remote. Outcome keeps only reviews
 // with a comment of that outcome, and only those comments.
 type ArchiveFilter struct {
-	Since     time.Time
+	Since time.Time
+	// Before, when set, keeps only records made before it, to page back
+	// from the oldest record of the previous page.
+	Before    time.Time
 	Repo      string
 	CodeAgent string
 	Outcome   ArchiveOutcome

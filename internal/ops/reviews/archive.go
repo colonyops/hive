@@ -14,7 +14,8 @@ const (
 
 type ReviewArchiveListIn struct {
 	Since     string `json:"since,omitempty"     jsonschema:"Only records at or after this time: RFC 3339, or a duration back from now such as 168h."`
-	Repo      string `json:"repo,omitempty"      jsonschema:"Only records whose repository remote contains this text, such as colonyops/hive."`
+	Before    string `json:"before,omitempty"    jsonschema:"Only records before this time, in the same forms as since. Set it to the oldest recordedAt of the previous page to page back."`
+	Repo      string `json:"repo,omitempty"      jsonschema:"Only records whose repository remote contains this text, ignoring case, such as colonyops/hive."`
 	CodeAgent string `json:"codeAgent,omitempty" jsonschema:"Only records about code written by this agent, such as claude, codex or pi."`
 	Outcome   string `json:"outcome,omitempty"   jsonschema:"Only records with a comment of this outcome, and only those comments: sent (a human's own comment), accepted (an agent comment the human sent on) or dismissed (an agent comment the human rejected)."`
 	WithDiffs bool   `json:"withDiffs,omitempty" jsonschema:"Include the diff of each commented file. Large; ask for it when you read the code the comments are about."`
@@ -31,7 +32,7 @@ var ReviewArchiveList = ops.Spec[ReviewArchiveListIn]{
 		"Each record names the repository, branch and the coding agent whose code it reviewed. With withDiffs, files " +
 		"hold each commented file's diff: captured seen is the diff the human looked at, late was read after the " +
 		"agent got the review and may include its fixes. Hive Desktop records on its own machine, kept for as long as " +
-		"its Keep sent reviews setting says, so the list is empty elsewhere or with the setting off. Page back with since.",
+		"its Keep sent reviews setting says, so the list is empty elsewhere or with the setting off. Page back with before.",
 	Fields: ops.Constraints{"outcome": {Enum: []string{
 		string(review.ArchiveOutcomeSent), string(review.ArchiveOutcomeAccepted), string(review.ArchiveOutcomeDismissed),
 	}}},
@@ -75,6 +76,7 @@ type ReviewArchiveCommentOut struct {
 	Kind          string                 `json:"kind"                    jsonschema:"lines, file or review (about the changes as a whole)."`
 	Path          string                 `json:"path,omitempty"`
 	Comparison    string                 `json:"comparison,omitempty"    jsonschema:"What the lines count in: branch, uncommitted, staged, unstaged or commit."`
+	Against       string                 `json:"against,omitempty"       jsonschema:"The ref a branch comparison chose, when not the default branch."`
 	Commit        string                 `json:"commit,omitempty"`
 	StartSide     string                 `json:"startSide,omitempty"`
 	StartLine     int                    `json:"startLine,omitempty"`
@@ -88,6 +90,7 @@ type ReviewArchiveCommentOut struct {
 type ReviewArchiveFileOut struct {
 	Path       string `json:"path"`
 	Comparison string `json:"comparison"`
+	Against    string `json:"against,omitempty"`
 	Commit     string `json:"commit,omitempty"`
 	Captured   string `json:"captured"          jsonschema:"seen: the diff the human looked at. late: read after delivery."`
 	State      string `json:"state"             jsonschema:"text, or why there is no diff: binary, truncated, unavailable, gone or error."`
@@ -105,7 +108,7 @@ func ArchiveOutOf(r review.ArchivedReview) ReviewArchiveOut {
 		comments = append(comments, ReviewArchiveCommentOut{
 			Key: c.Key, Source: string(c.Source), Outcome: string(c.Outcome), Author: c.Author,
 			ReviewerAgent: c.ReviewerAgent, Severity: string(c.Severity), Kind: kind, Path: c.Path,
-			Comparison: c.Comparison, Commit: c.Commit,
+			Comparison: c.Comparison, Against: c.Against, Commit: c.Commit,
 			StartSide: string(c.StartSide), StartLine: c.StartLine, EndSide: string(c.EndSide), EndLine: c.EndLine,
 			Quote: c.Quote, Text: c.Text, Replies: c.Replies,
 		})
@@ -113,7 +116,7 @@ func ArchiveOutOf(r review.ArchivedReview) ReviewArchiveOut {
 	var files []ReviewArchiveFileOut
 	for _, f := range r.Files {
 		files = append(files, ReviewArchiveFileOut{
-			Path: f.Path, Comparison: f.Comparison, Commit: f.Commit, Captured: string(f.Captured),
+			Path: f.Path, Comparison: f.Comparison, Against: f.Against, Commit: f.Commit, Captured: string(f.Captured),
 			State: f.State, Diff: f.Diff, Clipped: f.Clipped,
 		})
 	}

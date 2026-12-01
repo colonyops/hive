@@ -252,6 +252,9 @@ hive review archive list --outcome dismissed
 
 # With the diff of each commented file
 hive review archive list --with-diffs --limit 20
+
+# The page before: records older than the oldest recordedAt of the last page
+hive review archive list --limit 20 --before 2026-11-20T09:12:44Z
 ```
 
 A comment's `outcome` is `sent` for your own, and `accepted` or `dismissed` for an agent's. A file's `captured` is `seen` for the diff you looked at, and `late` for one read after the agent got the review, which may include its fixes. The archive lives in the database of the machine that runs Hive Desktop and is kept for as long as its **Keep sent reviews** setting says, so it is empty on a machine without the desktop or with the setting off.
