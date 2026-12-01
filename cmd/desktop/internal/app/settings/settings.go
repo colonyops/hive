@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"net"
 	"net/url"
@@ -200,11 +201,63 @@ func (m MenuBarSettings) Validate() error {
 // key, 1 to 4.
 const MaxReviewLabels = 4
 
-// ReviewSettings shapes commenting on Drive documents.
+// ReviewSettings shapes commenting on Drive documents and what Hive keeps of
+// the reviews sent from the Diff view.
 type ReviewSettings struct {
 	// Labels are the preset comments the composer applies with keys 1 to 4,
 	// in order. Empty is DefaultReviewLabels.
 	Labels []ReviewLabel `yaml:"labels,omitempty"`
+	// KeepSent is how long the review archive keeps sent and dismissed review
+	// feedback for agents to read. Empty is DefaultKeepSent. A string, not a
+	// day count: review is omitempty, so a zero for "off" would not survive a
+	// write.
+	KeepSent KeepSent `yaml:"keep_sent,omitempty"`
+}
+
+// KeepSent is a retention preset for the review archive.
+type KeepSent string
+
+const (
+	KeepSentOff     KeepSent = "off"
+	KeepSent30d     KeepSent = "30d"
+	KeepSent90d     KeepSent = "90d"
+	KeepSent365d    KeepSent = "365d"
+	KeepSentForever KeepSent = "forever"
+
+	DefaultKeepSent = KeepSent90d
+)
+
+// KeepSentValues lists the presets in the order the setting offers them.
+var KeepSentValues = []KeepSent{KeepSentOff, KeepSent30d, KeepSent90d, KeepSent365d, KeepSentForever}
+
+func (k KeepSent) Valid() bool { return slices.Contains(KeepSentValues, k) }
+
+// Enabled reports whether new reviews are recorded.
+func (k KeepSent) Enabled() bool { return k != KeepSentOff }
+
+// PruneBefore is the time before which archived reviews go. prune is false for
+// forever. Off removes every record, so its cutoff is the end of time.
+func (k KeepSent) PruneBefore(now time.Time) (before time.Time, prune bool) {
+	switch k {
+	case KeepSentForever:
+		return time.Time{}, false
+	case KeepSentOff:
+		return time.Unix(0, math.MaxInt64), true
+	case KeepSent30d:
+		return now.AddDate(0, 0, -30), true
+	case KeepSent365d:
+		return now.AddDate(0, 0, -365), true
+	default:
+		return now.AddDate(0, 0, -90), true
+	}
+}
+
+// EffectiveKeepSent is KeepSent, or DefaultKeepSent when it is empty.
+func (r ReviewSettings) EffectiveKeepSent() KeepSent {
+	if r.KeepSent == "" {
+		return DefaultKeepSent
+	}
+	return r.KeepSent
 }
 
 // ReviewLabel is one preset comment. Icon names a lucide icon from the set
@@ -322,6 +375,9 @@ func validateViews(key string, builtIns []string, views []viewHeader) error {
 }
 
 func (r ReviewSettings) Validate() error {
+	if r.KeepSent != "" && !r.KeepSent.Valid() {
+		return fmt.Errorf("review.keep_sent must be one of off, 30d, 90d, 365d, forever")
+	}
 	if len(r.Labels) > MaxReviewLabels {
 		return fmt.Errorf("review.labels allows at most %d labels", MaxReviewLabels)
 	}

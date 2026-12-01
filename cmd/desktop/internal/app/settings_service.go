@@ -24,7 +24,8 @@ type SettingsService struct {
 	fetchers *ghsource.Fetchers
 	// lookPath resolves an editor command against the subprocess PATH
 	// (execenv.Resolver.LookPath); nil falls back to this process's own PATH.
-	lookPath func(context.Context, string) (string, error)
+	lookPath   func(context.Context, string) (string, error)
+	onKeepSent func(context.Context) error
 }
 
 // Producer and Fetchers may be nil when no live source subsystem is available.
@@ -120,15 +121,53 @@ func (s *SettingsService) SetReviewLabels(_ context.Context, labels []settings.R
 	if slices.Equal(trimmed, settings.DefaultReviewLabels) {
 		trimmed = nil
 	}
-	review := settings.ReviewSettings{Labels: trimmed}
-	if err := review.Validate(); err != nil {
+	if err := (settings.ReviewSettings{Labels: trimmed}).Validate(); err != nil {
 		return Wrap(err, KindInvalid, "saving the review labels")
 	}
 	_, err := s.store.Update(func(current *settings.Settings) error {
-		current.Review = review
+		current.Review.Labels = trimmed
 		return nil
 	})
 	return Wrap(err, KindInternal, "saving settings")
+}
+
+// ReviewKeepSent is how long the review archive keeps sent reviews.
+func (s *SettingsService) ReviewKeepSent(context.Context) (settings.KeepSent, error) {
+	cfg, err := s.store.Effective()
+	if err != nil {
+		return "", Wrap(err, KindInternal, "reading settings")
+	}
+	return cfg.Review.EffectiveKeepSent(), nil
+}
+
+// SetReviewKeepSent saves the preset and prunes the archive to it at once, so
+// Off empties it before the call returns.
+func (s *SettingsService) SetReviewKeepSent(ctx context.Context, keep settings.KeepSent) error {
+	if !keep.Valid() {
+		return Errorf(KindInvalid, "keep sent reviews must be one of off, 30d, 90d, 365d, forever")
+	}
+	stored := keep
+	if keep == settings.DefaultKeepSent {
+		stored = ""
+	}
+	if _, err := s.store.Update(func(current *settings.Settings) error {
+		current.Review.KeepSent = stored
+		return nil
+	}); err != nil {
+		return Wrap(err, KindInternal, "saving settings")
+	}
+	if s.onKeepSent != nil {
+		if err := s.onKeepSent(ctx); err != nil {
+			return Wrap(err, KindInternal, "pruning the review archive")
+		}
+	}
+	return nil
+}
+
+// OnReviewKeepSentChange runs after the keep-sent preset is saved. The App
+// sets it once the review recorder exists, which is after this service.
+func (s *SettingsService) OnReviewKeepSentChange(fn func(context.Context) error) {
+	s.onKeepSent = fn
 }
 
 // CodeViews are the Code tab's saved views, in the order the switcher lists them.

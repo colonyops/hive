@@ -310,6 +310,37 @@ func TestSettingsServiceSetReviewLabels(t *testing.T) {
 	require.Equal(t, settings.DefaultReviewLabels, got)
 }
 
+func TestSettingsServiceReviewKeepSent(t *testing.T) {
+	t.Setenv(settings.EnvConfigDir, filepath.Join(t.TempDir(), "config"))
+	service := NewSettingsService(settings.NewStore(settings.SettingsPath()))
+	ctx := t.Context()
+
+	got, err := service.ReviewKeepSent(ctx)
+	require.NoError(t, err)
+	require.Equal(t, settings.KeepSent90d, got, "the default")
+
+	pruned := 0
+	service.OnReviewKeepSentChange(func(context.Context) error { pruned++; return nil })
+	require.NoError(t, service.SetReviewKeepSent(ctx, settings.KeepSentOff))
+	require.Equal(t, 1, pruned, "a change prunes at once")
+	got, err = service.ReviewKeepSent(ctx)
+	require.NoError(t, err)
+	require.Equal(t, settings.KeepSentOff, got, "off survives the write")
+
+	require.NoError(t, service.SetReviewLabels(ctx, []settings.ReviewLabel{{Title: "Nit"}}))
+	got, err = service.ReviewKeepSent(ctx)
+	require.NoError(t, err)
+	require.Equal(t, settings.KeepSentOff, got, "saving labels keeps the preset")
+
+	err = service.SetReviewKeepSent(ctx, "7d")
+	require.Equal(t, KindInvalid, KindOf(err))
+
+	require.NoError(t, service.SetReviewKeepSent(ctx, settings.KeepSent90d))
+	data, err := os.ReadFile(settings.SettingsPath())
+	require.NoError(t, err)
+	require.NotContains(t, string(data), "keep_sent", "the default is stored as nothing")
+}
+
 func TestSettingsServiceSetCodeViews(t *testing.T) {
 	t.Setenv(settings.EnvConfigDir, filepath.Join(t.TempDir(), "config"))
 	service := NewSettingsService(settings.NewStore(settings.SettingsPath()))

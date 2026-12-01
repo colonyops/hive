@@ -255,6 +255,9 @@ retention:
 review:
   labels: [] # up to 4 {title, icon} preset comments, keys 1-4 by position;
              # empty is Clarify this / Verify this / Needs tests / Looks good
+  keep_sent: 90d # how long the review archive keeps sent Diff view reviews and
+                 # dismissed agent comments: off | 30d | 90d | 365d | forever;
+                 # off deletes what is kept. Agents read it with hive review archive list
 views:
   code: [] # saved Code sidebar views: {id, name, filter: {match: all|any, conditions}};
            # written by the view switcher
