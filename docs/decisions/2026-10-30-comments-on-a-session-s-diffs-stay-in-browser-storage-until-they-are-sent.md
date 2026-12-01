@@ -1,6 +1,6 @@
 # Comments on a session's diffs stay in browser storage until they are sent
 
-- **Status:** accepted
+- **Status:** accepted; amended by [sent-and-dismissed-diff-review-feedback-is-archived-in-hive-db-for-agents-to-learn-from](2026-11-30-sent-and-dismissed-diff-review-feedback-is-archived-in-hive-db-for-agents-to-learn-from.md): a sent or dismissed comment is kept in the review archive
 - **Date:** 2026-10-30
 
 ## Context

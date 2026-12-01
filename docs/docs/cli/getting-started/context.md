@@ -239,6 +239,23 @@ The review is JSON:
 }
 ```
 
+## Review archive
+
+Hive Desktop keeps the review feedback you give in its [Diff view](../../desktop/code/terminal-mode.md#review-archive): your comments, the agent comments you sent on or dismissed, and the diffs they were about. `hive review archive list` prints it, newest first, one JSON line per review, so an agent can find the feedback you repeat and turn it into lint rules, tests, or tooling.
+
+```bash
+# The last week of feedback on one repository
+hive review archive list --since 168h --repo colonyops/hive
+
+# Only the agent review comments you dismissed
+hive review archive list --outcome dismissed
+
+# With the diff of each commented file
+hive review archive list --with-diffs --limit 20
+```
+
+A comment's `outcome` is `sent` for your own, and `accepted` or `dismissed` for an agent's. A file's `captured` is `seen` for the diff you looked at, and `late` for one read after the agent got the review, which may include its fixes. The archive lives in the database of the machine that runs Hive Desktop and is kept for as long as its **Keep sent reviews** setting says, so it is empty on a machine without the desktop or with the setting off.
+
 - `startLine` and `endLine` count lines as the branch has them. With `"startSide": "deletions"` they count lines as the base had them, for a removed line.
 - Every comment names a file in the branch diff, and a lines comment names rows the diff shows. hive quotes those rows itself.
 - `severity` is `issue`, `suggestion` (the default), or `note`. `author` defaults to the `agent` field, then to the word `agent`.

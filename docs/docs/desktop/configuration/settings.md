@@ -14,6 +14,7 @@ Settings shows or changes:
 - general behavior such as polling and the default editor;
 - the theme, interface fonts, and terminal typography;
 - terminal spacing, visible windows, the status bar, and session age badges;
+- how long the [review archive](../code/terminal-mode.md#review-archive) keeps the reviews you send;
 - keyboard shortcuts;
 - notification delivery and sound;
 - the feeds pinned to the menu bar;
