@@ -24,6 +24,10 @@ func (f forward) ChatCreate(ctx context.Context, in chats.ChatCreateIn) (Chat, e
 	return mcpops.Call[chats.ChatCreateIn, Chat](ctx, f.c, chats.ChatCreate, in)
 }
 
+func (f forward) ChatUpdate(ctx context.Context, in chats.ChatUpdateIn) (Chat, error) {
+	return mcpops.Call[chats.ChatUpdateIn, Chat](ctx, f.c, chats.ChatUpdate, in)
+}
+
 func (f forward) ChatStart(ctx context.Context, in chats.ChatIn) (Chat, error) {
 	return mcpops.Call[chats.ChatIn, Chat](ctx, f.c, chats.ChatStart, in)
 }

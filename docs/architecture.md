@@ -150,6 +150,16 @@ port to the daemon. It still waits for the lock, so when the daemon stops the
 desktop takes over, starts its webhook listener and rewrites `endpoint.json`
 (`Runner.OnTakeover`).
 
+A server's chats reach the desktop through `DaemonService.ChatCall`, a second
+desktop-only RPC. It carries one `chats.Backend` method (a name and its JSON)
+to the chats the server's daemon hosts; `internal/hive/chats/chatwire` holds
+the one method table both ends read, and `daemonclient.Client.Chats` is the
+remote `Backend`. It edits workspace grants and the MCP catalogue, so no MCP
+tool or CLI command maps to it (ADR a-workspace-declares-its-own-authority).
+A process that runs as the user can still dial the socket, as it can edit
+the workspace files themselves; the socket's mode is the boundary (ADR
+hive-desktop-reaches-a-server-s-chats-through-one-desktop-only-chatcall-rpc).
+
 `hive` (the CLI/TUI in `cmd/hive`) is the other program in the same
 repository. Both run on the hive engine under `internal/`. The CLI does
 not import the desktop. The desktop imports one CLI package, `cmd/hive/cli`,
@@ -2702,7 +2712,7 @@ which writes the same form (ADR agents-reach-hive-desktop-through-hive-mcp-serve
 
 **Chat control has its own guarded server.** `hive-chats` mounts at
 `/mcp/chats` with the `chats` toolset: `chat_list`, `chat_create`,
-`chat_pin_put` and `chat_pin_delete`. `chat_create` runs a workspace's
+`chat_update` (rename), `chat_pin_put` and `chat_pin_delete`. `chat_create` runs a workspace's
 command, so the server requires a bearer token that `main.go` mints per run,
 apart from the terminal token. The desktop writes it into the endpoint file,
 and `hive mcp serve` and `hive dt` send it on every call. Its catalogue entry

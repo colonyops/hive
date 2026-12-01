@@ -56,6 +56,11 @@ func (l local) ChatCreate(ctx context.Context, in chats.ChatCreateIn) (Chat, err
 	return answer(chatOf(view), err)
 }
 
+func (l local) ChatUpdate(ctx context.Context, in chats.ChatUpdateIn) (Chat, error) {
+	view, err := l.svc.RenameSession(ctx, in.ID, in.Name)
+	return answer(chatOf(view), err)
+}
+
 func (l local) ChatStart(ctx context.Context, in chats.ChatIn) (Chat, error) {
 	view, err := l.svc.ResumeSession(ctx, in.ID)
 	return answer(chatOf(view), err)

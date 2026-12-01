@@ -15,6 +15,7 @@ import (
 type API interface {
 	ChatList(ctx context.Context, in chats.ChatListIn) (Chats, error)
 	ChatCreate(ctx context.Context, in chats.ChatCreateIn) (Chat, error)
+	ChatUpdate(ctx context.Context, in chats.ChatUpdateIn) (Chat, error)
 	ChatStart(ctx context.Context, in chats.ChatIn) (Chat, error)
 	ChatClose(ctx context.Context, in chats.ChatIn) (ChatClosed, error)
 	ChatDelete(ctx context.Context, in chats.ChatIn) (ChatDeleted, error)

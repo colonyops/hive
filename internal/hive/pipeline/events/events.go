@@ -64,7 +64,7 @@ type MenuBarUpdated struct{}
 type AgentWorkspacesUpdated struct{ Count int }
 
 // AgentChatsUpdated reports that a chat started outside the New chat dialog,
-// or that a chat's pin changed.
+// or that a chat's name or pin changed.
 type AgentChatsUpdated struct{}
 
 // DriveChanged reports that documents in a drive space changed: Paths names

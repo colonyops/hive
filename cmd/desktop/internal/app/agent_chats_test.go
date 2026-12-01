@@ -116,3 +116,22 @@ func TestHiveChatsWithoutAMatchingCLIIsReportedAndNotWritten(t *testing.T) {
 	assert.NotContains(t, string(raw), "hive-chats")
 	assert.Contains(t, string(raw), testMCPBaseURL+"/mcp")
 }
+
+func TestRenameSessionPublishesSoAnOpenWindowRereads(t *testing.T) {
+	t.Parallel()
+	svc := newTestAgentWorkspacesService(t, t.TempDir(), nil)
+	rec, err := svc.sessions.Create(t.Context(), stores.AgentSessionCreate{Workspace: "demo", Name: "before", Agent: "claude"})
+	require.NoError(t, err)
+	updated := make(chan struct{}, 1)
+	events.Subscribe(t.Context(), svc.events, "test", events.Buffer(1), func(context.Context, events.AgentChatsUpdated) { updated <- struct{}{} })
+
+	view, err := svc.Chats().RenameSession(t.Context(), rec.ID, " after ")
+	require.NoError(t, err)
+
+	assert.Equal(t, "after", view.Name)
+	select {
+	case <-updated:
+	case <-time.After(testExitWindow):
+		t.Fatal("a rename publishes AgentChatsUpdated, so a rename from the CLI reaches the window")
+	}
+}

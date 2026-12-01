@@ -63,7 +63,8 @@ type pipelineHost struct {
 	env func(string) string
 
 	// live is read without tryMu, so Hello and the engine calls never wait
-	// on a database open or a startup compaction.
+	// on a database open or a startup compaction, except for the first try:
+	// settled waits up to settleWait for it.
 	live atomic.Pointer[hostedPipeline]
 	// tryMu serializes try and close.
 	tryMu      sync.Mutex
@@ -218,6 +219,27 @@ func (h *pipelineHost) close() {
 	}
 }
 
+// settleWait bounds how long a call waits for the daemon's first lock try,
+// which can include a startup compaction of a large store.
+const settleWait = 3 * time.Second
+
+// settled is current once the daemon's first lock try has run, so a call
+// that reaches a daemon its own dial just spawned is not refused for
+// arriving first. It waits for that try, for settleWait, or for ctx.
+func (h *pipelineHost) settled(ctx context.Context) *hostedPipeline {
+	if h == nil {
+		return nil
+	}
+	wait := time.NewTimer(settleWait)
+	defer wait.Stop()
+	select {
+	case <-h.tried:
+	case <-wait.C:
+	case <-ctx.Done():
+	}
+	return h.current()
+}
+
 func (h *pipelineHost) current() *hostedPipeline {
 	if h == nil {
 		return nil
@@ -251,18 +273,17 @@ func (h *pipelineHost) capabilities(ctx context.Context) []string {
 // refuse them as unavailable while it hosts nothing.
 func (h *pipelineHost) hosts() engineops.Hosts {
 	return engineops.Hosts{
-		Inbox: func(context.Context) (inboxapi.API, error) {
-			live := h.current()
+		Inbox: func(ctx context.Context) (inboxapi.API, error) {
+			live := h.settled(ctx)
 			if live == nil {
 				return nil, notHosted()
 			}
 			return live.inbox, nil
 		},
-		Chats: func(context.Context) (chatapi.API, error) {
-			live := h.current()
+		Chats: func(ctx context.Context) (chatapi.API, error) {
+			live := h.settled(ctx)
 			if live == nil {
-				return nil, ops.Errorf(ops.KindUnavailable,
-					"this hive daemon does not host the chats: its config.yaml has experimental.daemon off, or Hive Desktop runs them")
+				return nil, ops.Errorf(ops.KindUnavailable, "%s", errChatsNotHosted)
 			}
 			return live.chats, nil
 		},
@@ -296,6 +317,8 @@ func (h *pipelineHost) reload(scope string) error {
 
 var errNotHosted = errors.New("this daemon does not host the inbox pipeline")
 
+var errChatsNotHosted = errors.New("this hive daemon does not host the chats: its config.yaml has experimental.daemon off, or Hive Desktop runs them")
+
 // hostedPipeline is everything the daemon runs while it owns the pipeline.
 // It mirrors the desktop's composition (cmd/desktop/internal/app.New) minus
 // the window.
@@ -320,6 +343,9 @@ type hostedPipeline struct {
 
 	inbox inboxapi.API
 	chats chatapi.API
+	// backend serves DaemonService.ChatCall for a desktop that shows these
+	// chats.
+	backend chats.Backend
 	// records give the engine's Drive the chats this daemon runs.
 	records chats.DriveRecords
 	// invoker runs the actions the desktop client invokes.
@@ -498,6 +524,7 @@ func (p *hostedPipeline) build(ctx context.Context, h *pipelineHost, paths setti
 		Sources:     p.runner,
 	})
 	p.chats = chatapi.NewLocal(chatService, schedules)
+	p.backend = chats.LocalBackend{Service: chatService, Schedules: schedules}
 }
 
 func (p *hostedPipeline) start(ctx context.Context) error {

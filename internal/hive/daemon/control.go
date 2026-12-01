@@ -19,6 +19,7 @@ import (
 	"github.com/colonyops/hive/internal/config"
 	"github.com/colonyops/hive/internal/domain/terminal"
 	"github.com/colonyops/hive/internal/hive"
+	"github.com/colonyops/hive/internal/hive/chats/chatwire"
 	daemonv1 "github.com/colonyops/hive/internal/hive/daemon/gen/hive/daemon/v1"
 	"github.com/colonyops/hive/internal/hive/daemon/gen/hive/daemon/v1/daemonv1connect"
 	"github.com/colonyops/hive/internal/hive/daemon/wire"
@@ -157,6 +158,18 @@ func (c *controlServer) InvokeAction(ctx context.Context, req *connect.Request[d
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&daemonv1.InvokeActionResponse{Run: payload}), nil
+}
+
+func (c *controlServer) ChatCall(ctx context.Context, req *connect.Request[daemonv1.ChatCallRequest]) (*connect.Response[daemonv1.ChatCallResponse], error) {
+	live := c.pipeline.settled(ctx)
+	if live == nil {
+		return nil, wire.RefusalToConnect(refusal.Errorf(ops.KindUnavailable, "%s", errChatsNotHosted))
+	}
+	out, err := chatwire.Serve(ctx, live.backend, req.Msg.GetMethod(), req.Msg.GetInput())
+	if err != nil {
+		return nil, wire.RefusalToConnect(err)
+	}
+	return connect.NewResponse(&daemonv1.ChatCallResponse{Output: out}), nil
 }
 
 func (c *controlServer) Reload(ctx context.Context, req *connect.Request[daemonv1.ReloadRequest]) (*connect.Response[daemonv1.ReloadResponse], error) {
