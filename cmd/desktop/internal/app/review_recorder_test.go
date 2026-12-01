@@ -84,9 +84,9 @@ type recorderFixture struct {
 func newRecorderFixture(t *testing.T) *recorderFixture {
 	t.Helper()
 	f := &recorderFixture{
-		store:   store.NewReviewArchiveStore(db.OpenForTest(t)),
-		snaps:   &fakeSnapshots{diffs: map[string]gitstatus.FileDiff{}},
-		keep:    settings.KeepSent90d,
+		store: store.NewReviewArchiveStore(db.OpenForTest(t)),
+		snaps: &fakeSnapshots{diffs: map[string]gitstatus.FileDiff{}},
+		keep:  settings.KeepSent90d,
 	}
 	f.archive = reviewarchive.NewService(zerolog.Nop(), f.store)
 	f.rec = newReviewRecorder(reviewRecorderDeps{
@@ -96,7 +96,7 @@ func newRecorderFixture(t *testing.T) *recorderFixture {
 			return changes.Commits[0].ID
 		},
 		CodeAgent: func(context.Context, string) string { return "codex" },
-		Keep:      func() settings.KeepSent { return f.keep },
+		Keep:      func(context.Context) settings.KeepSent { return f.keep },
 		Logger:    zerolog.Nop(),
 	})
 	t.Cleanup(f.rec.Stop)
@@ -125,7 +125,7 @@ func TestReviewRecorderKeepsWhatTheViewShowedAndReadsTheRestLate(t *testing.T) {
 	overall := DiffCommentInput{Kind: "review", Text: "overall", ID: "h4"}
 
 	seen := []SeenDiff{{Path: "a.go", Base: "branch", State: "text", Text: "+seen"}}
-	f.rec.Record(review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{human, other, staged, agent, overall}, seen)
+	f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{human, other, staged, agent, overall}, seen)
 
 	got := f.list(t)
 	require.Len(t, got, 1)
@@ -167,7 +167,7 @@ func TestReviewRecorderKeepsWhatTheViewShowedAndReadsTheRestLate(t *testing.T) {
 func TestReviewRecorderOffRecordsNothing(t *testing.T) {
 	f := newRecorderFixture(t)
 	f.keep = settings.KeepSentOff
-	f.rec.Record(review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("x")}, nil)
+	f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("x")}, nil)
 	assert.Empty(t, f.list(t))
 }
 
@@ -176,7 +176,7 @@ func TestReviewRecorderKeepsTheCommentsWhenTheSessionCannotBeRead(t *testing.T) 
 	f.snaps.err = errors.New("ssh: connection refused")
 	c := diffComment("x")
 	c.Base = "branch"
-	f.rec.Record(review.ArchiveEventDismissed, "box:s1", "", []DiffCommentInput{c}, nil)
+	f.rec.Record(t.Context(), review.ArchiveEventDismissed, "box:s1", "", []DiffCommentInput{c}, nil)
 
 	got := f.list(t)
 	require.Len(t, got, 1)
@@ -196,7 +196,7 @@ func TestReviewRecorderRecordsInTheBackgroundAndStopWaits(t *testing.T) {
 
 	returned := make(chan struct{})
 	go func() {
-		f.rec.Record(review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("x")}, nil)
+		f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("x")}, nil)
 		close(returned)
 	}()
 	select {
@@ -222,7 +222,7 @@ func TestReviewRecorderRecordsInTheBackgroundAndStopWaits(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, got, 1)
 
-	f.rec.Record(review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("late")}, nil)
+	f.rec.Record(t.Context(), review.ArchiveEventSent, "s1", "claude", []DiffCommentInput{diffComment("late")}, nil)
 	f.rec.pending.Wait()
 	got, err = f.archive.List(t.Context(), review.ArchiveFilter{})
 	require.NoError(t, err)

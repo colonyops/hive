@@ -37,7 +37,7 @@ type SeenDiff struct {
 // reviewArchiver records review feedback. ReviewService and DiffReviewsService
 // call it after the user's action succeeded; it never reports a failure back.
 type reviewArchiver interface {
-	Record(event review.ArchiveEvent, sessionID, codeAgent string, comments []DiffCommentInput, seen []SeenDiff)
+	Record(ctx context.Context, event review.ArchiveEvent, sessionID, codeAgent string, comments []DiffCommentInput, seen []SeenDiff)
 }
 
 type reviewSnapshots interface {
@@ -55,7 +55,7 @@ type reviewRecorderDeps struct {
 	// CodeAgent is the tool of the session's agent pane, for a record that
 	// has no pane of its own.
 	CodeAgent func(ctx context.Context, sessionID string) string
-	Keep      func() settings.KeepSent
+	Keep      func(ctx context.Context) settings.KeepSent
 	Logger    zerolog.Logger
 }
 
@@ -84,17 +84,19 @@ func newReviewRecorder(d reviewRecorderDeps) *reviewRecorder {
 	}
 }
 
-func (r *reviewRecorder) keep() settings.KeepSent {
+func (r *reviewRecorder) keep(ctx context.Context) settings.KeepSent {
 	if r.deps.Keep == nil {
 		return settings.DefaultKeepSent
 	}
-	return r.deps.Keep()
+	return r.deps.Keep(ctx)
 }
 
 // Record queues one record. codeAgent may be empty; the recorder then looks it
-// up. Nothing is recorded with the setting off or after Stop.
-func (r *reviewRecorder) Record(event review.ArchiveEvent, sessionID, codeAgent string, comments []DiffCommentInput, seen []SeenDiff) {
-	if len(comments) == 0 || !r.keep().Enabled() {
+// up. Nothing is recorded with the setting off or after Stop. The record
+// outlives ctx's cancellation, because the request that triggered it has
+// already returned by the time it runs.
+func (r *reviewRecorder) Record(ctx context.Context, event review.ArchiveEvent, sessionID, codeAgent string, comments []DiffCommentInput, seen []SeenDiff) {
+	if len(comments) == 0 || !r.keep(ctx).Enabled() {
 		return
 	}
 	r.mu.Lock()
@@ -106,7 +108,7 @@ func (r *reviewRecorder) Record(event review.ArchiveEvent, sessionID, codeAgent 
 	r.mu.Unlock()
 	go func() {
 		defer r.pending.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 		defer cancel()
 		if err := r.record(ctx, event, sessionID, codeAgent, comments, seen); err != nil {
 			r.log.Warn().Err(err).Str("session", sessionID).Str("event", string(event)).Msg("review not archived")
@@ -264,7 +266,7 @@ func (r *reviewRecorder) Prune(ctx context.Context) error {
 	if archive == nil {
 		return nil
 	}
-	before, prune := r.keep().PruneBefore(r.now())
+	before, prune := r.keep(ctx).PruneBefore(r.now())
 	if !prune {
 		return nil
 	}
@@ -355,8 +357,8 @@ func (a *App) buildReviewRecorder(logger zerolog.Logger) *reviewRecorder {
 			}
 			return ""
 		},
-		Keep: func() settings.KeepSent {
-			keep, err := a.Settings.ReviewKeepSent(context.Background())
+		Keep: func(ctx context.Context) settings.KeepSent {
+			keep, err := a.Settings.ReviewKeepSent(ctx)
 			if err != nil {
 				logger.Warn().Err(err).Msg("reading review.keep_sent; keeping the default")
 				return settings.DefaultKeepSent

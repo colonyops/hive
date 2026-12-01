@@ -165,7 +165,7 @@ func (s *DiffReviewsService) Dismiss(ctx context.Context, sessionID string, comm
 	if err := s.Drop(ctx, sessionID, comment.Agent.CommentID); err != nil {
 		return err
 	}
-	s.recordDismissed(sessionID, []DiffCommentInput{comment})
+	s.recordDismissed(ctx, sessionID, []DiffCommentInput{comment})
 	return nil
 }
 
@@ -192,9 +192,9 @@ func (s *DiffReviewsService) Drop(ctx context.Context, sessionID, commentID stri
 	return nil
 }
 
-func (s *DiffReviewsService) recordDismissed(sessionID string, comments []DiffCommentInput) {
+func (s *DiffReviewsService) recordDismissed(ctx context.Context, sessionID string, comments []DiffCommentInput) {
 	if s.archive != nil {
-		s.archive.Record(review.ArchiveEventDismissed, sessionID, "", comments, nil)
+		s.archive.Record(ctx, review.ArchiveEventDismissed, sessionID, "", comments, nil)
 	}
 }
 
@@ -205,7 +205,7 @@ func (s *DiffReviewsService) DismissReview(ctx context.Context, sessionID, revie
 	if err := s.dropReview(ctx, sessionID, reviewID); err != nil {
 		return err
 	}
-	s.recordDismissed(sessionID, comments)
+	s.recordDismissed(ctx, sessionID, comments)
 	return nil
 }
 

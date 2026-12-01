@@ -93,7 +93,7 @@ func (s *ReviewService) SendChanges(ctx context.Context, sessionID, pane string,
 		return err
 	}
 	if s.archive != nil {
-		s.archive.Record(review.ArchiveEventSent, sessionID, target.tool, comments, seen)
+		s.archive.Record(ctx, review.ArchiveEventSent, sessionID, target.tool, comments, seen)
 	}
 	return nil
 }

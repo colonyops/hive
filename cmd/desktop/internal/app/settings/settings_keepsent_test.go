@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestKeepSentPruneBefore(t *testing.T) {
@@ -29,6 +30,6 @@ func TestReviewSettingsValidateKeepSent(t *testing.T) {
 	t.Parallel()
 	assert.NoError(t, ReviewSettings{}.Validate())
 	assert.NoError(t, ReviewSettings{KeepSent: KeepSentOff}.Validate())
-	assert.Error(t, ReviewSettings{KeepSent: "7d"}.Validate())
+	require.Error(t, ReviewSettings{KeepSent: "7d"}.Validate())
 	assert.Equal(t, DefaultKeepSent, ReviewSettings{}.EffectiveKeepSent())
 }

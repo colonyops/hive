@@ -52,14 +52,14 @@ func (o ReviewArchiveListOut) JSONLines() []any {
 
 type ReviewArchiveOut struct {
 	ID          string                    `json:"id"`
-	Event       string                    `json:"event"                jsonschema:"sent or dismissed."`
+	Event       string                    `json:"event"                 jsonschema:"sent or dismissed."`
 	SessionID   string                    `json:"sessionId"`
 	SessionName string                    `json:"sessionName,omitempty"`
 	Remote      string                    `json:"remote,omitempty"`
 	Branch      string                    `json:"branch,omitempty"`
-	BaseRef     string                    `json:"baseRef,omitempty"    jsonschema:"The ref the branch was compared with."`
-	Head        string                    `json:"head,omitempty"       jsonschema:"The session's HEAD commit when the record was made, if known."`
-	CodeAgent   string                    `json:"codeAgent,omitempty"  jsonschema:"The coding agent whose code was reviewed, if known."`
+	BaseRef     string                    `json:"baseRef,omitempty"     jsonschema:"The ref the branch was compared with."`
+	Head        string                    `json:"head,omitempty"        jsonschema:"The session's HEAD commit when the record was made, if known."`
+	CodeAgent   string                    `json:"codeAgent,omitempty"   jsonschema:"The coding agent whose code was reviewed, if known."`
 	RecordedAt  time.Time                 `json:"recordedAt"`
 	Comments    []ReviewArchiveCommentOut `json:"comments"`
 	Files       []ReviewArchiveFileOut    `json:"files,omitempty"`

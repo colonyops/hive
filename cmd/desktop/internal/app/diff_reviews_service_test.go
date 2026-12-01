@@ -43,14 +43,14 @@ type archivedCall struct {
 
 type fakeArchiver struct{ calls []archivedCall }
 
-func (f *fakeArchiver) Record(event review.ArchiveEvent, sessionID, codeAgent string, comments []DiffCommentInput, seen []SeenDiff) {
+func (f *fakeArchiver) Record(_ context.Context, event review.ArchiveEvent, sessionID, codeAgent string, comments []DiffCommentInput, seen []SeenDiff) {
 	f.calls = append(f.calls, archivedCall{event, sessionID, codeAgent, comments, seen})
 }
 
 func agentInputComment(id string, replies ...ReplyInput) DiffCommentInput {
 	return DiffCommentInput{
 		Path: "a.go", StartSide: "additions", StartLine: 3, EndSide: "additions", EndLine: 3, Base: "branch",
-		Text: "claude (issue): bad\n\nMy reply: no",
+		Text:  "claude (issue): bad\n\nMy reply: no",
 		Agent: &AgentCommentOrigin{CommentID: id, Author: "claude", Agent: "claude", Severity: "issue", Text: "bad", Replies: replies},
 	}
 }
@@ -62,7 +62,7 @@ func serverReviewsService(servers map[string]*fakeServerReviews, archive ...revi
 	}
 	return newDiffReviewsService(DiffReviewsDeps{
 		Archive: a,
-		Engine: func() *hive.Engine { return nil },
+		Engine:  func() *hive.Engine { return nil },
 		Servers: func(name string) (serverDiffReviews, error) {
 			if srv, ok := servers[name]; ok {
 				return srv, nil
