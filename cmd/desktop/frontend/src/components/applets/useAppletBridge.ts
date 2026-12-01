@@ -72,9 +72,15 @@ const THEME_PROPERTIES = [
   ].map((token) => `--hv-${token}`),
 ]
 
+// The interface text size rides with the theme so a page can scale with the app: a
+// number for zoom, and the root font size for rem.
 function readTheme(): Record<string, string> {
   const computed = getComputedStyle(document.documentElement)
-  return Object.fromEntries(THEME_PROPERTIES.map((name) => [name, computed.getPropertyValue(name).trim()]))
+  return {
+    ...Object.fromEntries(THEME_PROPERTIES.map((name) => [name, computed.getPropertyValue(name).trim()])),
+    '--hv-interface-scale': computed.getPropertyValue('--interface-scale').trim() || '1',
+    '--hv-font-size': computed.fontSize,
+  }
 }
 
 const rowText = (value: unknown): string =>
@@ -153,9 +159,20 @@ export function useAppletBridge(options: AppletBridgeOptions): void {
     port?.postMessage(message)
   }
 
-  useMutationObserver(document.documentElement, () => post({ theme: readTheme() }), {
-    attributeFilter: ['data-theme'],
-  })
+  // The interface scale is an inline style on the root, which changes for other reasons
+  // too, so a page hears only a theme that differs from the last one.
+  let lastTheme = JSON.stringify(readTheme())
+  useMutationObserver(
+    document.documentElement,
+    () => {
+      const theme = readTheme()
+      const serialized = JSON.stringify(theme)
+      if (serialized === lastTheme) return
+      lastTheme = serialized
+      post({ theme })
+    },
+    { attributeFilter: ['data-theme', 'style'] },
+  )
 
   const keybindings = useKeybindings()
   const palette = useCommandPalette()

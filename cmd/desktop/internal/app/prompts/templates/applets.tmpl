@@ -87,6 +87,12 @@ Hive sets its theme on the page's root element as CSS variables, and updates the
 the user changes theme. They are empty for a moment while the page loads, so give each
 `var()` a fallback: `--hv-app`, `--hv-sidebar`, `--hv-pane`, `--hv-raised`, `--hv-list`, `--hv-chip`, `--hv-hover`, `--hv-row`, `--hv-row-hover`, `--hv-card`, `--hv-border`, `--hv-strong`, `--hv-text`, `--hv-text-2`, `--hv-text-3`, `--hv-text-4`, `--hv-accent`, `--hv-accent-contrast`, `--hv-accent-tint`, `--hv-selection`, `--hv-backdrop`, `--hv-code-key`, `--hv-code-string`, `--hv-code-comment`, and `--hv-severity-info`, `-success`, `-warning`, `-error` and `-running`, each with a `-tint`.
 
+Hive also sends the interface text size, and sends it again when the user changes it:
+`--hv-interface-scale` is a number (`1.1` at 110%) and `--hv-font-size` is Hive's root font
+size in px. For a page sized in px, scale it with `body { zoom: var(--hv-interface-scale, 1); }`.
+For a page sized in rem, use `html { font-size: var(--hv-font-size, 16px); }`. Do not read
+`settings.yaml` for it.
+
 Escape closes a pop-up or dropdown unless your keydown handler calls `preventDefault()`. Use
 that to let Escape back out of a dialog or a filter first. Command, Control and Option
 chords reach Hive's shortcuts unless your handler calls `preventDefault()`, and while a
