@@ -198,6 +198,19 @@ describe('bridge.js', () => {
     root.removeAttribute('style')
   })
 
+  it('sends no theme when a root style change leaves it the same', async () => {
+    const { wrapper, pageRoot } = loadPage()
+    await flushPromises()
+    const applied = vi.spyOn(pageRoot.style, 'setProperty')
+
+    document.documentElement.style.setProperty('--code-scale', '1.2')
+    await flushPromises()
+    expect(applied).not.toHaveBeenCalled()
+
+    wrapper.unmount()
+    document.documentElement.removeAttribute('style')
+  })
+
   it('returns a no-op from an event this Hive does not have', () => {
     const { wrapper, page } = loadPage()
     const stop = page.hive.on('from-a-later-hive', () => {})
