@@ -6,10 +6,12 @@ import {
   DiffReviews,
   DismissDiffComment,
   DismissDiffReview,
+  DropDiffComment,
 } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/reviewservice'
 import type { DiffReviewWire } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
 import { useWailsEvent } from '../composables/useWailsEvent'
 import { defineStore } from './defineStore'
+import type { ChangesComment } from './useChangesReview'
 
 export const SERVER_REVIEW_POLL_MS = 10_000
 
@@ -105,14 +107,23 @@ export const useAgentReviews = defineStore('agentReviews', () => {
     )
   }
 
-  /** Removes one comment. Returns why it could not, or null. */
-  async function dismiss(sessionId: string, commentId: string): Promise<string | null> {
+  function removeComment(sessionId: string, commentId: string): void {
     drop(sessionId, (review) => {
       const comments = (review.comments ?? []).filter((comment) => comment.id !== commentId)
       return comments.length ? { ...review, comments } : null
     })
+  }
+
+  /**
+   * Removes a comment the user rejected. comment is it as Send would deliver it
+   * (agentFeedback), which the review archive keeps as dismissed. Returns why it
+   * could not, or null.
+   */
+  async function dismiss(sessionId: string, comment: Omit<ChangesComment, 'id'>): Promise<string | null> {
+    if (!comment.agent) return 'Could not dismiss the comment.'
+    removeComment(sessionId, comment.agent.commentId)
     try {
-      await DismissDiffComment(sessionId, commentId)
+      await DismissDiffComment(sessionId, comment)
       return null
     } catch (err) {
       void reload(sessionId)
@@ -120,11 +131,30 @@ export const useAgentReviews = defineStore('agentReviews', () => {
     }
   }
 
-  /** Removes a whole review. Returns why it could not, or null. */
-  async function dismissReview(sessionId: string, reviewId: string): Promise<string | null> {
+  /** Removes a comment Send delivered, which the archive already has. Returns why it could not, or null. */
+  async function release(sessionId: string, commentId: string): Promise<string | null> {
+    removeComment(sessionId, commentId)
+    try {
+      await DropDiffComment(sessionId, commentId)
+      return null
+    } catch (err) {
+      void reload(sessionId)
+      return errorText(err, 'Could not remove the sent comment.')
+    }
+  }
+
+  /**
+   * Removes a whole review. comments are its comments as the view shows them,
+   * for the review archive. Returns why it could not, or null.
+   */
+  async function dismissReview(
+    sessionId: string,
+    reviewId: string,
+    comments: readonly Omit<ChangesComment, 'id'>[] = [],
+  ): Promise<string | null> {
     drop(sessionId, (review) => (review.id === reviewId ? null : review))
     try {
-      await DismissDiffReview(sessionId, reviewId)
+      await DismissDiffReview(sessionId, reviewId, [...comments])
       return null
     } catch (err) {
       void reload(sessionId)
@@ -136,5 +166,5 @@ export const useAgentReviews = defineStore('agentReviews', () => {
     return errors.value[sessionId] ?? null
   }
 
-  return { reviews, error, watch, dismiss, dismissReview }
+  return { reviews, error, watch, dismiss, release, dismissReview }
 })

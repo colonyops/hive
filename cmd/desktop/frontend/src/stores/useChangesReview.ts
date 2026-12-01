@@ -7,7 +7,11 @@ import {
   ChangesTargets,
   SendChanges,
 } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/reviewservice'
-import type { AgentTarget } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/models'
+import type {
+  AgentCommentOrigin,
+  AgentTarget,
+  SeenDiff,
+} from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/models'
 import type { DiffBase } from '../composables/useSessionChanges'
 import { defineStore } from './defineStore'
 
@@ -31,6 +35,8 @@ export interface ChangesComment extends DiffSpan {
   /** The file's version when the comment was made, to tell when the lines have moved under it. */
   version: string
   text: string
+  /** Set on an agent's comment that goes out with the review: its parts, for the review archive. */
+  agent?: AgentCommentOrigin
 }
 
 /** The author of a response the user wrote. */
@@ -160,17 +166,19 @@ export const useChangesReview = defineStore('changesReview', () => {
    * Delivers the review and clears what it delivered. A failed delivery keeps every
    * comment, and a comment added or edited during the delivery stays to send next.
    * extra goes out with the review but is not held here: the agents' comments,
-   * which their own store clears.
+   * which their own store clears. seen is the diffs on screen of the commented
+   * files, which the review archive keeps as what the user reviewed.
    * Returns why it failed, or null.
    */
   async function send(
     sessionId: string,
     pane: string,
     extra: readonly Omit<ChangesComment, 'id'>[] = [],
+    seen: readonly SeenDiff[] = [],
   ): Promise<string | null> {
     const delivered = [...comments(sessionId)]
     try {
-      await SendChanges(sessionId, pane, [...delivered, ...extra.map((comment) => ({ ...comment, id: '' }))])
+      await SendChanges(sessionId, pane, [...delivered, ...extra.map((comment) => ({ ...comment, id: '' }))], [...seen])
     } catch (err) {
       return errorText(err, 'Could not send the feedback.')
     }

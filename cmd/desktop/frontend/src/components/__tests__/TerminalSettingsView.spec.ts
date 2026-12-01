@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   SetTerminalFontFamily: vi.fn(),
   SetTerminalFontWeights: vi.fn(),
   Fonts: vi.fn().mockResolvedValue({ all: ['Fira Code', 'Menlo'], monospace: ['Fira Code', 'Menlo'] }),
+  ReviewKeepSent: vi.fn().mockResolvedValue('90d'),
+  SetReviewKeepSent: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/settingsservice', () => ({
   AppearanceSettings: vi.fn().mockResolvedValue({
@@ -38,6 +40,8 @@ vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapte
   SetTerminalShowWindows: mocks.SetTerminalShowWindows,
   SetTerminalPoolSize: mocks.SetTerminalPoolSize,
   SetTerminalSessionAge: mocks.SetTerminalSessionAge,
+  ReviewKeepSent: mocks.ReviewKeepSent,
+  SetReviewKeepSent: mocks.SetReviewKeepSent,
 }))
 
 beforeEach(() => {
@@ -132,6 +136,20 @@ describe('TerminalSettingsView', () => {
     // webview cannot do for itself, and its result is cached for the process.
     const labels = Array.from(document.querySelectorAll('[role="option"]'))
     expect(labels.map((el) => el.textContent?.trim())).toEqual([`${TERMINAL_FONT} · bundled`, 'Fira Code', 'Menlo'])
+    wrapper.unmount()
+  })
+
+  it('sets how long sent reviews are kept', async () => {
+    mocks.ReviewKeepSent.mockResolvedValue('90d')
+    const wrapper = mount(TerminalSettingsView)
+    await flushPromises()
+
+    await wrapper.get('[data-testid="settings-review-keep-sent-select"]').trigger('click')
+    await flushPromises()
+    document.querySelector<HTMLElement>('[data-testid="settings-review-keep-sent-select-option-off"]')?.click()
+    await flushPromises()
+
+    expect(mocks.SetReviewKeepSent).toHaveBeenCalledWith('off')
     wrapper.unmount()
   })
 

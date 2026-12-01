@@ -1,6 +1,6 @@
 # Agent reviews of a session's diff live in hive.db and are sent with the user's comments
 
-- **Status:** accepted
+- **Status:** accepted; amended by [sent-and-dismissed-diff-review-feedback-is-archived-as-json-files-in-the-data-dir-for-agents-to-read](2026-12-01-sent-and-dismissed-diff-review-feedback-is-archived-as-json-files-in-the-data-dir-for-agents-to-read.md): a sent or dismissed comment is kept in the review archive
 - **Date:** 2026-11-04
 
 ## Context

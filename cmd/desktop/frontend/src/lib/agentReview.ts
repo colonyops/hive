@@ -101,7 +101,8 @@ export function anchorAgentComment(comment: AgentComment, rows: readonly DiffRow
 /**
  * An agent comment as Send delivers it beside the user's own: in the comparison
  * the agent wrote it in, with the author and severity leading its text and the
- * thread's responses after it, in order.
+ * thread's responses after it, in order. agent carries the same parts apart,
+ * for the review archive, which also takes this shape when the user dismisses it.
  */
 export function agentFeedback(
   comment: AgentComment,
@@ -128,5 +129,15 @@ export function agentFeedback(
     base: 'branch',
     version: '',
     text,
+    agent: {
+      commentId: comment.id,
+      author: comment.author,
+      agent: comment.agent,
+      severity: comment.severity,
+      text: comment.text,
+      replies: responses
+        .filter((response) => response.text.trim())
+        .map((response) => ({ author: response.author, text: response.text.trim() })),
+    },
   }
 }

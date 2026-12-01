@@ -57,6 +57,19 @@ export interface ActionRunSummary {
     "itemTitle"?: string;
 }
 
+/**
+ * AgentCommentOrigin is an agent review comment as the review archive keeps
+ * it: the reviewer's words, and the thread the user wrote under them.
+ */
+export interface AgentCommentOrigin {
+    "commentId": string;
+    "author": string;
+    "agent"?: string;
+    "severity": string;
+    "text": string;
+    "replies"?: ReplyInput[] | null;
+}
+
 export interface AgentTarget {
     /**
      * AgentTargetSession or AgentTargetChat
@@ -374,6 +387,25 @@ export interface DiffCommentInput {
     "text": string;
     "commit"?: string;
     "staged"?: boolean;
+
+    /**
+     * ID is the comment's id in the frontend. The review archive keys it by
+     * this; delivery does not read it, nor Base, Against or Agent.
+     */
+    "id"?: string;
+
+    /**
+     * Base is the comparison the comment was made in, a gitstatus.DiffBase,
+     * and Against the ref a branch comparison chose.
+     */
+    "base"?: string;
+    "against"?: string;
+
+    /**
+     * Agent is set on an agent's comment. Text then holds the lead and replies
+     * the session's agent reads, and Agent the parts apart.
+     */
+    "agent"?: AgentCommentOrigin | null;
 }
 
 /**
@@ -529,6 +561,11 @@ export enum PullRequestStatus {
     PullRequestStatusUnsupported = "unsupported",
 };
 
+export interface ReplyInput {
+    "author": string;
+    "text": string;
+}
+
 /**
  * ScratchTerminal declares the scratch terminal to the surfaces that draw it.
  * There is exactly one, it is created on first use, and it holds no hive
@@ -537,6 +574,20 @@ export enum PullRequestStatus {
 export interface ScratchTerminal {
     "slug": string;
     "name": string;
+}
+
+/**
+ * SeenDiff is a file diff the Diff view held when the user acted: its entry
+ * for a path in the comparison on screen. It is what the user reviewed, so the
+ * archive keeps it instead of reading the file again after the agent has it.
+ */
+export interface SeenDiff {
+    "path": string;
+    "base": string;
+    "against"?: string;
+    "commit"?: string;
+    "state": string;
+    "text": string;
 }
 
 export interface ServerStatus {

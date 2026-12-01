@@ -199,6 +199,18 @@ get the numbers right. A refused review lists every comment to fix and stores
 nothing. Keep each comment to one actionable point and put the overview in
 `summary`. When the review is stored, open the `diff` tab with `tab_open`.
 
+What the user did with reviews in the past is kept as files: one JSON file per
+Send or dismissal under `<hive data dir>/reviews/<owner>/<repo>/`
+(`~/.local/share/hive/reviews` by default), named
+`<YYYYMMDDTHHMMSSZ>-<id>.json` so names sort by time. Each holds the user's own
+comments (`outcome: sent`), the agent comments they sent on (`accepted`) or
+dismissed, and the diff of each commented file. A file's `captured` is `seen`
+for the diff the user looked at, and `late` for one read afterward that may
+hold the agent's fixes. Read them with `ls`, `jq` or `grep` to find feedback
+the user gives again and again and turn it into lint rules, tests or tooling.
+Hive Desktop keeps them only as long as its Keep sent reviews setting says, so
+the folder can be empty or missing.
+
 ## Fences
 
 Markdown documents render these fences as components. Every body is YAML.

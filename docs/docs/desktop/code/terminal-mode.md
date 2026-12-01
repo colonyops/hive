@@ -255,9 +255,15 @@ Press <kbd>w</kbd> or select **Walk through** on the Overview to step through ev
 | <kbd>n</kbd> <kbd>p</kbd> | Next or previous comment |
 | <kbd>Esc</kbd> | Stop |
 
-A comment shows an amber dot when the lines under it changed after the agent wrote it. Agent reviews are kept in hive's database, so they survive quitting Hive and go when the session is deleted. A second review from the same agent replaces its first. A sent or dismissed comment is gone for good.
+A comment shows an amber dot when the lines under it changed after the agent wrote it. Agent reviews are kept in hive's database, so they survive quitting Hive and go when the session is deleted. A second review from the same agent replaces its first. A sent or dismissed comment leaves the view, and only the [review archive](#review-archive) keeps it.
 
 To ask for a review, tell an agent to review the session. An agent in the session or in a chat uses the `diff_review_put` tool on the [hive-drive MCP server](agent-layout.md#from-mcp); any other agent runs [`hive review diff put`](../../cli/getting-started/context.md#diff-reviews).
+
+### Review archive
+
+Hive keeps what you send from Changes so that an agent can learn from it: your comments, the agent comments you send on or dismiss with your replies, and the diff of each commented file as you saw it. Each Send or dismissal is one JSON file under `reviews/<owner>/<repo>/` in hive's data directory (`~/.local/share/hive/reviews` by default). Agents read the files directly, for example from a scheduled chat that turns comments you keep repeating into lint rules or tests.
+
+**Settings ▸ Terminal ▸ Reviews ▸ Keep sent reviews** sets how long records stay: 30, 90 (the default) or 365 days, or forever. **Off** stops keeping them and deletes what is kept. The files stay on this Mac, also for a session on a server, and outlive the session they came from. Sending is no slower with it on: Hive saves the diffs the view already holds and reads any other file afterward.
 
 Changes never writes to the checkout, so it's safe to use while an agent works in it. It can't stage or commit. These limits apply:
 

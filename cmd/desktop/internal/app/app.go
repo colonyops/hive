@@ -214,11 +214,13 @@ type App struct {
 	// terminal action runs the same executors without a durable command
 	// behind it, and a second dispatcher would be a second executor map to
 	// keep in step.
-	dispatcher  *dispatch.Dispatcher
-	retention   *ingest.Maintenance
-	webhook     *webhook.Listener
-	webhookHost string
-	webhookPort int
+	dispatcher *dispatch.Dispatcher
+	retention  *ingest.Maintenance
+	// reviewRecorder keeps sent and dismissed Diff view feedback in the review archive.
+	reviewRecorder *reviewRecorder
+	webhook        *webhook.Listener
+	webhookHost    string
+	webhookPort    int
 
 	// hive owns the config-derived services and swaps them on Reload.
 	hive     *hive.Engine
@@ -570,11 +572,14 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	})
 	a.Diagnostics = &DiagnosticsService{paths: cfg.Paths, jobs: a.Jobs, build: cfg.Build, environ: a.execEnv.Environ, hive: a.HiveConfig, commands: a.profileCommands, webhooks: a.Webhooks, reveal: a.System.revealPath}
 	a.Tasks = newTasksService(a.hive)
+	a.reviewRecorder = a.buildReviewRecorder(cfg.Logger)
+	a.Settings.OnReviewKeepSentChange(a.reviewRecorder.Prune)
 	a.DiffReviews = newDiffReviewsService(DiffReviewsDeps{
 		Engine:  func() *hive.Engine { return a.hive },
 		Servers: func(server string) (serverDiffReviews, error) { return a.Sessions.serverAPI(server) },
 		Callers: a.Drive,
 		Chats:   a.Stores.AgentSessions,
+		Archive: a.reviewRecorder,
 		Logger:  cfg.Logger,
 	})
 	a.Review = newReviewService(ReviewDeps{
@@ -584,6 +589,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		Servers: fleetAgents{api: a.Sessions.serverAPI, terminals: a.serverTerminals},
 		Chats:   a.AgentWorkspaces,
 		Input:   a.terminals,
+		Archive: a.reviewRecorder,
 		Logger:  cfg.Logger,
 	})
 
@@ -697,6 +703,7 @@ func (a *App) Start(ctx context.Context) error {
 		a.outputs.Start(ctx)
 	}
 	a.retention.Start(ctx)
+	a.reviewRecorder.Start(ctx)
 	// The engine starts before anything that can append to the log. Its flow
 	// installation is synchronous, so by the time a producer tick, a webhook
 	// delivery or a test harness can append, there is a runner ready to route
@@ -881,6 +888,8 @@ func (a *App) Close() error {
 	if fleet := a.hiveServers.Load(); fleet != nil {
 		fleet.Close()
 	}
+	// Stop waits for queued records, so none is cut off by the exit.
+	a.reviewRecorder.Stop()
 	var err error
 	if a.hiveRuntime != nil {
 		if closeErr := a.hiveRuntime.Close(); closeErr != nil {

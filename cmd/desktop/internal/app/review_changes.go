@@ -24,6 +24,32 @@ type DiffCommentInput struct {
 	Text      string `json:"text"`
 	Commit    string `json:"commit,omitempty"`
 	Staged    bool   `json:"staged,omitempty"`
+	// ID is the comment's id in the frontend. The review archive keys it by
+	// this; delivery does not read it, nor Base, Against or Agent.
+	ID string `json:"id,omitempty"`
+	// Base is the comparison the comment was made in, a gitstatus.DiffBase,
+	// and Against the ref a branch comparison chose.
+	Base    string `json:"base,omitempty"`
+	Against string `json:"against,omitempty"`
+	// Agent is set on an agent's comment. Text then holds the lead and replies
+	// the session's agent reads, and Agent the parts apart.
+	Agent *AgentCommentOrigin `json:"agent,omitempty"`
+}
+
+// AgentCommentOrigin is an agent review comment as the review archive keeps
+// it: the reviewer's words, and the thread the user wrote under them.
+type AgentCommentOrigin struct {
+	CommentID string       `json:"commentId"`
+	Author    string       `json:"author"`
+	Agent     string       `json:"agent,omitempty"`
+	Severity  string       `json:"severity"`
+	Text      string       `json:"text"`
+	Replies   []ReplyInput `json:"replies,omitempty"`
+}
+
+type ReplyInput struct {
+	Author string `json:"author"`
+	Text   string `json:"text"`
 }
 
 // ChangesTargets lists the agents of one Code session.
@@ -51,8 +77,10 @@ func (s *ReviewService) ChangesFeedback(_ context.Context, comments []DiffCommen
 }
 
 // SendChanges pastes the feedback into one of the session's agent panes and
-// submits it. The frontend clears its comments only when this succeeds.
-func (s *ReviewService) SendChanges(ctx context.Context, sessionID, pane string, comments []DiffCommentInput) error {
+// submits it. The frontend clears its comments only when this succeeds. seen
+// is the diffs the view showed of the commented files; the review archive
+// keeps them, in the background, once the paste has landed.
+func (s *ReviewService) SendChanges(ctx context.Context, sessionID, pane string, comments []DiffCommentInput, seen []SeenDiff) error {
 	text, err := s.ChangesFeedback(ctx, comments)
 	if err != nil {
 		return err
@@ -60,34 +88,41 @@ func (s *ReviewService) SendChanges(ctx context.Context, sessionID, pane string,
 	if text == "" {
 		return Errorf(KindInvalid, "there is no feedback to send")
 	}
-	return s.deliver(ctx, AgentTargetRef{Kind: AgentTargetSession, ID: sessionID, Pane: pane}, text)
+	target, err := s.deliver(ctx, AgentTargetRef{Kind: AgentTargetSession, ID: sessionID, Pane: pane}, text)
+	if err != nil {
+		return err
+	}
+	if s.archive != nil {
+		s.archive.Record(ctx, review.ArchiveEventSent, sessionID, target.tool, comments, seen)
+	}
+	return nil
 }
 
 // deliver resolves the target again, because the pick may be minutes old, and
 // refuses an agent on a prompt, because the Enter would answer it.
-func (s *ReviewService) deliver(ctx context.Context, to AgentTargetRef, text string) error {
+func (s *ReviewService) deliver(ctx context.Context, to AgentTargetRef, text string) (resolvedTarget, error) {
 	target, err := s.resolveTarget(ctx, to)
 	if err != nil {
-		return err
+		return resolvedTarget{}, err
 	}
 	if target.Status == string(terminal.StatusApproval) {
-		return Errorf(KindConflict, "%s is waiting on a prompt", target.Label)
+		return resolvedTarget{}, Errorf(KindConflict, "%s is waiting on a prompt", target.Label)
 	}
 	if target.server == "" {
-		return Wrap(s.input.SendText(ctx, target.deliverTo, []byte(text), s.submitDelay), KindInternal, "sending the feedback to %s", target.Label)
+		return target, Wrap(s.input.SendText(ctx, target.deliverTo, []byte(text), s.submitDelay), KindInternal, "sending the feedback to %s", target.Label)
 	}
 	input, err := s.servers.Input(ctx, target.server)
 	if err != nil {
-		return err
+		return resolvedTarget{}, err
 	}
 	// ssh to a frozen server blocks until its keepalive gives up, and the
 	// Send button waits on this call.
 	ctx, cancel := context.WithTimeout(ctx, serverSendTimeout+s.submitDelay)
 	defer cancel()
 	if err := input.SendText(ctx, target.deliverTo, []byte(text), s.submitDelay); err != nil {
-		return serverError(err, KindUnavailable, "sending the feedback to %s on server %q", target.Label, target.server)
+		return resolvedTarget{}, serverError(err, KindUnavailable, "sending the feedback to %s on server %q", target.Label, target.server)
 	}
-	return nil
+	return target, nil
 }
 
 // serverSendTimeout bounds the three tmux commands of a send over ssh.

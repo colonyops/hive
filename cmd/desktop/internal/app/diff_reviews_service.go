@@ -24,6 +24,7 @@ type DiffReviewsService struct {
 	servers func(server string) (serverDiffReviews, error)
 	callers *DriveService
 	chats   chatSessionResolver
+	archive reviewArchiver
 	logger  zerolog.Logger
 }
 
@@ -42,12 +43,14 @@ type DiffReviewsDeps struct {
 	Servers func(server string) (serverDiffReviews, error)
 	Callers *DriveService
 	Chats   chatSessionResolver
+	// Archive keeps the comments the user dismisses. Nil keeps nothing.
+	Archive reviewArchiver
 	Logger  zerolog.Logger
 }
 
 func newDiffReviewsService(d DiffReviewsDeps) *DiffReviewsService {
 	return &DiffReviewsService{
-		engine: d.Engine, servers: d.Servers, callers: d.Callers, chats: d.Chats,
+		engine: d.Engine, servers: d.Servers, callers: d.Callers, chats: d.Chats, archive: d.Archive,
 		logger: logutils.Component(d.Logger, "desktop.diff-reviews"),
 	}
 }
@@ -152,10 +155,24 @@ func (s *DiffReviewsService) List(ctx context.Context, sessionID string) ([]revi
 	return out, nil
 }
 
-// Dismiss removes one agent comment: the user dismissed it, or Send delivered
-// it. sessionID only says which machine holds the comment; the comment id
-// alone names it, on a server as here.
-func (s *DiffReviewsService) Dismiss(ctx context.Context, sessionID, commentID string) error {
+// Dismiss removes an agent comment the user rejected, and keeps it in the
+// review archive as dismissed. comment carries the comment as the view shows
+// it, its thread included, so nothing reads the row before it goes.
+func (s *DiffReviewsService) Dismiss(ctx context.Context, sessionID string, comment DiffCommentInput) error {
+	if comment.Agent == nil || comment.Agent.CommentID == "" {
+		return Errorf(KindInvalid, "a dismissed comment needs its agent comment id")
+	}
+	if err := s.Drop(ctx, sessionID, comment.Agent.CommentID); err != nil {
+		return err
+	}
+	s.recordDismissed(ctx, sessionID, []DiffCommentInput{comment})
+	return nil
+}
+
+// Drop removes one agent comment that Send delivered. SendChanges already
+// archived it. sessionID only says which machine holds the comment; the
+// comment id alone names it, on a server as here.
+func (s *DiffReviewsService) Drop(ctx context.Context, sessionID, commentID string) error {
 	server, _, err := s.onServer(sessionID)
 	if err != nil {
 		return err
@@ -163,7 +180,7 @@ func (s *DiffReviewsService) Dismiss(ctx context.Context, sessionID, commentID s
 	if server != nil {
 		writeCtx, cancel := context.WithTimeout(ctx, serverReadTimeout)
 		defer cancel()
-		return serverDiffReviewError(server.DismissDiffComment(writeCtx, commentID), "dismissing a comment of session %q", sessionID)
+		return serverDiffReviewError(server.DismissDiffComment(writeCtx, commentID), "removing a comment of session %q", sessionID)
 	}
 	engine, err := s.service()
 	if err != nil {
@@ -175,9 +192,24 @@ func (s *DiffReviewsService) Dismiss(ctx context.Context, sessionID, commentID s
 	return nil
 }
 
-// DismissReview removes one review with every comment it still has. sessionID
-// only says which machine holds it, as for Dismiss.
-func (s *DiffReviewsService) DismissReview(ctx context.Context, sessionID, reviewID string) error {
+func (s *DiffReviewsService) recordDismissed(ctx context.Context, sessionID string, comments []DiffCommentInput) {
+	if s.archive != nil {
+		s.archive.Record(ctx, review.ArchiveEventDismissed, sessionID, "", comments, nil)
+	}
+}
+
+// DismissReview removes one review with every comment it still has, and keeps
+// comments, the ones the view shows, in the review archive as dismissed.
+// sessionID only says which machine holds it, as for Drop.
+func (s *DiffReviewsService) DismissReview(ctx context.Context, sessionID, reviewID string, comments []DiffCommentInput) error {
+	if err := s.dropReview(ctx, sessionID, reviewID); err != nil {
+		return err
+	}
+	s.recordDismissed(ctx, sessionID, comments)
+	return nil
+}
+
+func (s *DiffReviewsService) dropReview(ctx context.Context, sessionID, reviewID string) error {
 	server, _, err := s.onServer(sessionID)
 	if err != nil {
 		return err

@@ -104,11 +104,11 @@ func (s *ReviewService) ChangesFeedback(ctx context.Context, comments []app.Diff
 }
 
 // SendChanges pastes feedback on a session's changes into its agent's pane and
-// submits it.
-func (s *ReviewService) SendChanges(ctx context.Context, sessionID, pane string, comments []app.DiffCommentInput) (err error) {
+// submits it. seen is the diffs the view showed of the commented files.
+func (s *ReviewService) SendChanges(ctx context.Context, sessionID, pane string, comments []app.DiffCommentInput, seen []app.SeenDiff) (err error) {
 	ctx, span := startReviewCommand(ctx, "send-changes", "", sessionID)
 	defer observe.End(span, &err)
-	return s.fail(ctx, "send-changes", s.review.SendChanges(ctx, sessionID, pane, comments))
+	return s.fail(ctx, "send-changes", s.review.SendChanges(ctx, sessionID, pane, comments, seen))
 }
 
 // DiffReviews lists the agent reviews of a session's branch diff, oldest first.
@@ -124,21 +124,32 @@ func (s *ReviewService) DiffReviews(ctx context.Context, sessionID string) ([]Di
 	return out, nil
 }
 
-// DismissDiffComment removes one agent comment of the session. The frontend calls it after Send
-// delivers the comment too.
-func (s *ReviewService) DismissDiffComment(ctx context.Context, sessionID, commentID string) (err error) {
+// DismissDiffComment removes an agent comment the user rejected, and keeps it
+// in the review archive.
+func (s *ReviewService) DismissDiffComment(ctx context.Context, sessionID string, comment app.DiffCommentInput) (err error) {
 	ctx, span := startReviewCommand(ctx, "dismiss-diff-comment", "", sessionID)
-	span.SetAttributes(attribute.String("review.comment_id", commentID))
+	if comment.Agent != nil {
+		span.SetAttributes(attribute.String("review.comment_id", comment.Agent.CommentID))
+	}
 	defer observe.End(span, &err)
-	return s.fail(ctx, "dismiss-diff-comment", s.diffs.Dismiss(ctx, sessionID, commentID))
+	return s.fail(ctx, "dismiss-diff-comment", s.diffs.Dismiss(ctx, sessionID, comment))
 }
 
-// DismissDiffReview removes one agent review of the session with all its comments.
-func (s *ReviewService) DismissDiffReview(ctx context.Context, sessionID, reviewID string) (err error) {
+// DropDiffComment removes an agent comment that Send delivered.
+func (s *ReviewService) DropDiffComment(ctx context.Context, sessionID, commentID string) (err error) {
+	ctx, span := startReviewCommand(ctx, "drop-diff-comment", "", sessionID)
+	span.SetAttributes(attribute.String("review.comment_id", commentID))
+	defer observe.End(span, &err)
+	return s.fail(ctx, "drop-diff-comment", s.diffs.Drop(ctx, sessionID, commentID))
+}
+
+// DismissDiffReview removes one agent review of the session with all its
+// comments. comments are those the view shows, for the review archive.
+func (s *ReviewService) DismissDiffReview(ctx context.Context, sessionID, reviewID string, comments []app.DiffCommentInput) (err error) {
 	ctx, span := startReviewCommand(ctx, "dismiss-diff-review", "", sessionID)
 	span.SetAttributes(attribute.String("review.id", reviewID))
 	defer observe.End(span, &err)
-	return s.fail(ctx, "dismiss-diff-review", s.diffs.DismissReview(ctx, sessionID, reviewID))
+	return s.fail(ctx, "dismiss-diff-review", s.diffs.DismissReview(ctx, sessionID, reviewID, comments))
 }
 
 func startReviewCommand(ctx context.Context, command, space, path string) (context.Context, trace.Span) {

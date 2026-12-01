@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/colonyops/hive/internal/domain/review"
 	"github.com/colonyops/hive/internal/domain/session"
 	"github.com/colonyops/hive/internal/domain/terminal"
 	statussvc "github.com/colonyops/hive/internal/hive/status"
@@ -79,7 +80,7 @@ func TestSendChangesPastesIntoThePane(t *testing.T) {
 	t.Parallel()
 	input := &fakeAgentInput{}
 	svc := changesFixture(input)
-	require.NoError(t, svc.SendChanges(t.Context(), "s1", "%1", []DiffCommentInput{diffComment("rename")}))
+	require.NoError(t, svc.SendChanges(t.Context(), "s1", "%1", []DiffCommentInput{diffComment("rename")}, nil))
 	require.Len(t, input.sent, 1)
 	assert.Equal(t, "%1", input.sent[0].pane)
 	assert.Contains(t, input.sent[0].text, "a.go (line 4)")
@@ -110,7 +111,7 @@ func TestSendChangesRefusals(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			input := &fakeAgentInput{}
-			err := changesFixture(input).SendChanges(t.Context(), tc.session, tc.pane, tc.comments)
+			err := changesFixture(input).SendChanges(t.Context(), tc.session, tc.pane, tc.comments, nil)
 			require.Error(t, err)
 			assert.Equal(t, tc.kind, KindOf(err))
 			assert.Empty(t, input.sent)
@@ -118,10 +119,32 @@ func TestSendChangesRefusals(t *testing.T) {
 	}
 }
 
+// The archive gets the review only once the paste has landed, with the pane's
+// tool as the coding agent and the diffs the view showed.
+func TestSendChangesArchivesAfterADeliveredPaste(t *testing.T) {
+	t.Parallel()
+	input := &fakeAgentInput{}
+	archive := &fakeArchiver{}
+	svc := changesFixture(input)
+	svc.archive = archive
+	seen := []SeenDiff{{Path: "a.go", Base: "branch", State: "text", Text: "+x"}}
+	comments := []DiffCommentInput{diffComment("rename"), agentInputComment("c1")}
+
+	require.NoError(t, svc.SendChanges(t.Context(), "s1", "%1", comments, seen))
+	require.Len(t, archive.calls, 1)
+	assert.Equal(t, archivedCall{event: review.ArchiveEventSent, sessionID: "s1", codeAgent: "claude", comments: comments, seen: seen}, archive.calls[0])
+
+	failing := changesFixture(&fakeAgentInput{err: errors.New("tmux gone")})
+	failing.archive = archive
+	require.Error(t, failing.SendChanges(t.Context(), "s1", "%1", comments, seen))
+	require.Error(t, svc.SendChanges(t.Context(), "s1", "%2", comments, seen), "an agent on a prompt")
+	assert.Len(t, archive.calls, 1, "a send that did not land records nothing")
+}
+
 func TestSendChangesReportsAFailedPaste(t *testing.T) {
 	t.Parallel()
 	svc := changesFixture(&fakeAgentInput{err: errors.New("tmux gone")})
-	err := svc.SendChanges(t.Context(), "s1", "%1", []DiffCommentInput{diffComment("x")})
+	err := svc.SendChanges(t.Context(), "s1", "%1", []DiffCommentInput{diffComment("x")}, nil)
 	require.Error(t, err)
 	assert.Equal(t, KindInternal, KindOf(err))
 }
@@ -192,7 +215,7 @@ func TestSendChangesToAServerSessionTypesIntoTheServersTmux(t *testing.T) {
 	}
 	svc := serverChangesFixture(local, servers)
 
-	require.NoError(t, svc.SendChanges(t.Context(), "box:s1", "%1", []DiffCommentInput{diffComment("rename")}))
+	require.NoError(t, svc.SendChanges(t.Context(), "box:s1", "%1", []DiffCommentInput{diffComment("rename")}, nil))
 
 	assert.Empty(t, local.sent, "pane %1 of this machine is another pane")
 	require.Len(t, remote.sent, 1)
@@ -210,7 +233,7 @@ func TestSendChangesToAServerSessionFails(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			servers.input = &fakeAgentInput{}
-			err := serverChangesFixture(&fakeAgentInput{}, servers).SendChanges(t.Context(), "box:s1", "%1", []DiffCommentInput{diffComment("x")})
+			err := serverChangesFixture(&fakeAgentInput{}, servers).SendChanges(t.Context(), "box:s1", "%1", []DiffCommentInput{diffComment("x")}, nil)
 			require.Error(t, err)
 			assert.Empty(t, servers.input.sent)
 		})

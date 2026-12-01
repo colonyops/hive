@@ -137,6 +137,17 @@ func (s *SettingsService) SetReviewLabels(ctx context.Context, labels []ReviewLa
 	return s.settings.SetReviewLabels(ctx, in)
 }
 
+// ReviewKeepSent is how long sent reviews stay in the review archive: off,
+// 30d, 90d, 365d or forever.
+func (s *SettingsService) ReviewKeepSent(ctx context.Context) (string, error) {
+	keep, err := s.settings.ReviewKeepSent(ctx)
+	return string(keep), err
+}
+
+func (s *SettingsService) SetReviewKeepSent(ctx context.Context, keep string) error {
+	return s.settings.SetReviewKeepSent(ctx, settings.KeepSent(keep))
+}
+
 // SessionView is a saved Code tab view. Field and Op values pass through
 // unchecked; the frontend owns their meaning.
 type SessionView struct {

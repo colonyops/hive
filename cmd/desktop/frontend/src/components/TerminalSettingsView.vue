@@ -32,6 +32,7 @@ import { useTerminalStatusBar } from '../stores/useTerminalStatusBar'
 import { useTerminalScrollbars } from '../stores/useTerminalScrollbars'
 import { useTerminalAgentIcons } from '../stores/useTerminalAgentIcons'
 import { useTerminalShowWindows } from '../stores/useTerminalShowWindows'
+import { reviewKeepSentOptions, useReviewKeepSent } from '../stores/useReviewKeepSent'
 
 // Async so xterm and its addons stay on the terminal chunk rather than joining
 // the bundle everyone who opens any settings pane pays for.
@@ -55,6 +56,8 @@ const { monochrome: monochromeAgentIcons, setMonochrome: setMonochromeAgentIcons
 const { showWindows, setShowWindows } = useTerminalShowWindows()
 const { showStatusBar, setShowStatusBar } = useTerminalStatusBar()
 const { poolSize, setPoolSize } = useTerminalPoolSize()
+const { keepSent, setKeepSent } = useReviewKeepSent()
+const keepSentOptions = reviewKeepSentOptions.map((option) => ({ ...option }))
 const {
   enabled: showSessionAge,
   thresholdDays: sessionAgeThresholdDays,
@@ -272,6 +275,27 @@ onMounted(() => {
           aria-label="Warm sessions"
           testid="settings-terminal-pool-size"
           @update:model-value="onPoolSizeChange"
+        />
+      </SettingsRow>
+    </SettingsSection>
+
+    <SettingsSection
+      title="Reviews"
+      description="What Hive keeps of the reviews you send from a session's Diff view."
+      boxed
+    >
+      <SettingsRow
+        label="Keep sent reviews"
+        hint="Your comments, the agent comments you send on or dismiss, and the diffs they were about. They are JSON files in the reviews folder of hive's data directory, which agents read to turn repeated feedback into lint rules and tests. Off stops keeping them and deletes what is kept."
+        testid="settings-review-keep-sent"
+      >
+        <AppSelect
+          class="w-40"
+          :model-value="keepSent"
+          :options="keepSentOptions"
+          aria-label="Keep sent reviews"
+          testid="settings-review-keep-sent-select"
+          @update:model-value="setKeepSent"
         />
       </SettingsRow>
     </SettingsSection>

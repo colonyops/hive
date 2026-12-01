@@ -611,6 +611,12 @@ func (c *Config) DatabaseFile() string {
 	return filepath.Join(c.DataDir, "hive.db")
 }
 
+// ReviewsDir returns the directory of the review archive: one JSON file per
+// review the user sent or dismissed in Hive Desktop, read by agents directly.
+func (c *Config) ReviewsDir() string {
+	return filepath.Join(c.DataDir, "reviews")
+}
+
 // BinDir returns the path to the extracted bundled scripts directory.
 func (c *Config) BinDir() string {
 	return filepath.Join(c.DataDir, "bin")

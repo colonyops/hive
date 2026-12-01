@@ -53,6 +53,8 @@ type ReviewDeps struct {
 	Servers serverAgents
 	Chats   chatAgents
 	Input   agentInput
+	// Archive keeps sent Diff view reviews. Nil keeps nothing.
+	Archive reviewArchiver
 	Logger  zerolog.Logger
 }
 
@@ -72,6 +74,7 @@ type ReviewService struct {
 	servers     serverAgents
 	chats       chatAgents
 	input       agentInput
+	archive     reviewArchiver
 	submitDelay time.Duration
 	log         zerolog.Logger
 }
@@ -84,6 +87,7 @@ func newReviewService(d ReviewDeps) *ReviewService {
 		servers:     d.Servers,
 		chats:       d.Chats,
 		input:       d.Input,
+		archive:     d.Archive,
 		submitDelay: sendSubmitDelay,
 		log:         logutils.Component(d.Logger, "review"),
 	}
@@ -235,7 +239,7 @@ func (s *ReviewService) Send(ctx context.Context, space, path, note string, to A
 	if text == "" {
 		return Errorf(KindInvalid, "there is no feedback to send")
 	}
-	if err := s.deliver(ctx, to, text); err != nil {
+	if _, err := s.deliver(ctx, to, text); err != nil {
 		return err
 	}
 	if doc.review.SessionID == "" {
