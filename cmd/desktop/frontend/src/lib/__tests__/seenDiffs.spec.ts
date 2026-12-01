@@ -42,9 +42,11 @@ describe('seenDiffs', () => {
   it('leaves out a stale diff, an unread file, an error, and a comment from another comparison', () => {
     const stale = file('stale.go', '2')
     const broken = file('broken.go')
+    const staged = file('staged.go')
     const entries = new Map<string, DiffEntry>([
       ['stale.go', { ...entry(stale, '+old'), version: fileVersion(file('stale.go', '1')) }],
       ['broken.go', entry(broken, '', 'error')],
+      ['staged.go', entry(staged, '+branch')],
     ])
     const got = seenDiffs(
       [
@@ -55,7 +57,7 @@ describe('seenDiffs', () => {
         comment('', { kind: 'review' }),
       ],
       branch,
-      [stale, broken, file('unread.go'), file('staged.go')],
+      [stale, broken, file('unread.go'), staged],
       entries,
     )
     expect(got).toEqual([])
@@ -68,6 +70,16 @@ describe('seenDiffs', () => {
     expect(seenDiffs([comment('a.go')], shown, [a], entries)).toEqual([])
     expect(seenDiffs([comment('a.go', { against: 'refs/heads/release' })], shown, [a], entries)).toEqual([
       { path: 'a.go', base: 'branch', against: 'refs/heads/release', state: 'text', text: '+a' },
+    ])
+  })
+
+  it('matches a commit comparison only for comments on that commit', () => {
+    const a = file('a.go')
+    const shown = { base: 'commit', against: '', commit: 'abc' }
+    const entries = new Map([['a.go', entry(a, '+a')]])
+    expect(seenDiffs([comment('a.go', { base: 'commit', commit: 'def' })], shown, [a], entries)).toEqual([])
+    expect(seenDiffs([comment('a.go', { base: 'commit', commit: 'abc' })], shown, [a], entries)).toEqual([
+      { path: 'a.go', base: 'commit', commit: 'abc', state: 'text', text: '+a' },
     ])
   })
 })

@@ -1497,6 +1497,21 @@ describe('ChangesView', () => {
       wrapper.unmount()
     })
 
+    it('keeps the agent comments when the Send fails', async () => {
+      mocks.DiffReviews.mockResolvedValue([agentReview([{}])])
+      mocks.ChangesTargets.mockResolvedValue([agent('%1', 'ready')])
+      mocks.SendChanges.mockRejectedValue(new Error('pane gone'))
+      const wrapper = await mountView()
+
+      await wrapper.get(testid('changes-send')).trigger('click')
+      await flushPromises()
+      expect(mocks.SendChanges).toHaveBeenCalled()
+      expect(mocks.DropDiffComment).not.toHaveBeenCalled()
+      expect(mocks.DismissDiffComment).not.toHaveBeenCalled()
+      expect(wrapper.get(testid('changes-send-count')).text()).toBe('1')
+      wrapper.unmount()
+    })
+
     it('sends the thread inside the agent comment it answers, then clears it', async () => {
       mocks.DiffReviews.mockResolvedValue([agentReview([{}])])
       mocks.ChangesTargets.mockResolvedValue([agent('%1', 'ready')])
