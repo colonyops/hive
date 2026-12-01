@@ -24,7 +24,7 @@ func TestReviewArchiveListPrintsOneRecordPerLine(t *testing.T) {
 				Key: text, Source: review.ArchiveSourceHuman, Outcome: outcome, Author: "you", Kind: review.DiffCommentFile,
 				Path: "a.go", Comparison: "branch", Text: text,
 			}},
-			Files: []review.ArchivedFile{{Path: "a.go", Comparison: "branch", Captured: review.ArchiveCaptureSeen, State: "ok", Diff: "+x"}},
+			Files: []review.ArchivedFile{{Path: "a.go", Comparison: "branch", Captured: review.ArchiveCaptureSeen, State: "text", Diff: "+x"}},
 		})
 		require.NoError(t, err)
 	}

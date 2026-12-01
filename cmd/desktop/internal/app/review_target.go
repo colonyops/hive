@@ -61,6 +61,8 @@ type resolvedTarget struct {
 	deliverTo string
 	// server is the server whose tmux holds deliverTo, or "" for this machine.
 	server string
+	// tool is the coding agent in the pane (claude, codex), "" for a chat.
+	tool string
 }
 
 // AgentTargets lists the agents that can take text: classified agent panes in
@@ -184,6 +186,7 @@ func paneTargets(sess *session.Session, id string, panes []statussvc.AgentPane) 
 			Label:     label,
 			Status:    string(status),
 			deliverTo: pane.PaneID,
+			tool:      pane.Tool,
 		})
 	}
 	return targets

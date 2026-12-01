@@ -1071,7 +1071,7 @@
                       "type": "string"
                     },
                     "state": {
-                      "description": "ok, or why there is no diff: truncated, binary, gone or error.",
+                      "description": "text, or why there is no diff: binary, truncated, unavailable, gone or error.",
                       "type": "string"
                     }
                   },

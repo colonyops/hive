@@ -90,7 +90,7 @@ type ReviewArchiveFileOut struct {
 	Comparison string `json:"comparison"`
 	Commit     string `json:"commit,omitempty"`
 	Captured   string `json:"captured"          jsonschema:"seen: the diff the human looked at. late: read after delivery."`
-	State      string `json:"state"             jsonschema:"ok, or why there is no diff: truncated, binary, gone or error."`
+	State      string `json:"state"             jsonschema:"text, or why there is no diff: binary, truncated, unavailable, gone or error."`
 	Diff       string `json:"diff,omitempty"`
 	Clipped    bool   `json:"clipped,omitempty" jsonschema:"The diff was cut short to fit the archive."`
 }

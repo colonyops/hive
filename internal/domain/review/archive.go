@@ -101,7 +101,7 @@ type ArchivedReply struct {
 }
 
 // ArchivedFile is the diff of one commented file in one comparison. State is
-// the gitstatus file diff state; Diff is empty unless it is ok. Clipped says
+// the gitstatus file diff state; Diff is empty unless it is text. Clipped says
 // Diff was cut to fit the archive.
 type ArchivedFile struct {
 	Path       string

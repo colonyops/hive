@@ -40,7 +40,7 @@ func TestReviewArchiveStoreRoundTrip(t *testing.T) {
 
 	in := archived("r1", 10, review.ArchiveOutcomeSent, review.ArchiveOutcomeAccepted)
 	in.Files = []review.ArchivedFile{
-		{Path: "a.go", Comparison: "branch", Captured: review.ArchiveCaptureSeen, State: "ok", Diff: "@@ -1 +1 @@\n+x"},
+		{Path: "a.go", Comparison: "branch", Captured: review.ArchiveCaptureSeen, State: "text", Diff: "@@ -1 +1 @@\n+x"},
 		{Path: "b.go", Comparison: "commit", Commit: "def", Captured: review.ArchiveCaptureLate, State: "gone"},
 	}
 	require.NoError(t, store.InsertArchivedReview(ctx, in))
@@ -118,7 +118,7 @@ func TestReviewArchiveStorePrunesBefore(t *testing.T) {
 	store := NewReviewArchiveStore(db.OpenForTest(t))
 
 	old := archived("old", 10, review.ArchiveOutcomeSent)
-	old.Files = []review.ArchivedFile{{Path: "a.go", Comparison: "branch", Captured: review.ArchiveCaptureSeen, State: "ok", Diff: "+x"}}
+	old.Files = []review.ArchivedFile{{Path: "a.go", Comparison: "branch", Captured: review.ArchiveCaptureSeen, State: "text", Diff: "+x"}}
 	require.NoError(t, store.InsertArchivedReview(ctx, old))
 	require.NoError(t, store.InsertArchivedReview(ctx, archived("new", 30, review.ArchiveOutcomeSent)))
 

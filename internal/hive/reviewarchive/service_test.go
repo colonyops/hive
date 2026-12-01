@@ -23,7 +23,7 @@ func TestRecordClipsLargeDiffsOnALine(t *testing.T) {
 	big := strings.Repeat("+line of code\n", MaxDiffBytes/10)
 	stored, err := svc.Record(t.Context(), review.ArchivedReview{
 		Event: review.ArchiveEventSent, SessionID: "s1",
-		Files: []review.ArchivedFile{{Path: "a.go", Comparison: "branch", Captured: review.ArchiveCaptureSeen, State: "ok", Diff: big}},
+		Files: []review.ArchivedFile{{Path: "a.go", Comparison: "branch", Captured: review.ArchiveCaptureSeen, State: "text", Diff: big}},
 	})
 	require.NoError(t, err)
 	assert.NotEmpty(t, stored.ID)
