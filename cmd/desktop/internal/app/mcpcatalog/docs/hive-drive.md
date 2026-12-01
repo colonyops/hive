@@ -199,6 +199,15 @@ get the numbers right. A refused review lists every comment to fix and stores
 nothing. Keep each comment to one actionable point and put the overview in
 `summary`. When the review is stored, open the `diff` tab with `tab_open`.
 
+`review_archive_list` reads what the user did with reviews in the past: their
+own comments, the agent comments they sent on (`accepted`) or dismissed, and
+the diffs they were about, newest first. Use it to find feedback the user gives
+again and again and turn it into lint rules, tests or tooling. Filter by
+`since`, `repo`, `codeAgent` or `outcome`; page back with `before` set to the
+oldest `recordedAt` you got. `withDiffs` adds each commented file's diff.
+Hive Desktop keeps the archive only as long as its Keep sent reviews setting
+says, so it can be empty.
+
 ## Fences
 
 Markdown documents render these fences as components. Every body is YAML.
