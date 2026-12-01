@@ -891,6 +891,248 @@
   {
     "annotations": {
       "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read the review feedback humans gave on agents' code. List the review feedback Hive Desktop kept from its Diff view, newest first, to find what humans correct again and again in agent-written code and turn it into lint rules, tests or tooling. A sent record is a review the human sent to the session's agent: their own comments (outcome sent) and the agent review comments they passed on (accepted). A dismissed record holds agent review comments the human rejected, with any replies. Each record names the repository, branch and the coding agent whose code it reviewed. With withDiffs, files hold each commented file's diff: captured seen is the diff the human looked at, late was read after the agent got the review and may include its fixes. Hive Desktop records on its own machine, kept for as long as its Keep sent reviews setting says, so the list is empty elsewhere or with the setting off. Page back with since.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "codeAgent": {
+          "description": "Only records about code written by this agent, such as claude, codex or pi.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "At most this many records, newest first. Default 100, at most 1000.",
+          "type": "integer"
+        },
+        "outcome": {
+          "description": "Only records with a comment of this outcome, and only those comments: sent (a human's own comment), accepted (an agent comment the human sent on) or dismissed (an agent comment the human rejected).",
+          "enum": [
+            "sent",
+            "accepted",
+            "dismissed"
+          ],
+          "type": "string"
+        },
+        "repo": {
+          "description": "Only records whose repository remote contains this text, such as colonyops/hive.",
+          "type": "string"
+        },
+        "since": {
+          "description": "Only records at or after this time: RFC 3339, or a duration back from now such as 168h.",
+          "type": "string"
+        },
+        "withDiffs": {
+          "description": "Include the diff of each commented file. Large; ask for it when you read the code the comments are about.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "review_archive_list",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "reviews": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "baseRef": {
+                "description": "The ref the branch was compared with.",
+                "type": "string"
+              },
+              "branch": {
+                "type": "string"
+              },
+              "codeAgent": {
+                "description": "The coding agent whose code was reviewed, if known.",
+                "type": "string"
+              },
+              "comments": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "commit": {
+                      "type": "string"
+                    },
+                    "comparison": {
+                      "description": "What the lines count in: branch, uncommitted, staged, unstaged or commit.",
+                      "type": "string"
+                    },
+                    "endLine": {
+                      "type": "integer"
+                    },
+                    "endSide": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "description": "The comment's id where it was made. A review sent again repeats it.",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "description": "lines, file or review (about the changes as a whole).",
+                      "type": "string"
+                    },
+                    "outcome": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "quote": {
+                      "type": "string"
+                    },
+                    "replies": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "author": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "author",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "reviewerAgent": {
+                      "type": "string"
+                    },
+                    "severity": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "description": "human or agent.",
+                      "type": "string"
+                    },
+                    "startLine": {
+                      "type": "integer"
+                    },
+                    "startSide": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "source",
+                    "outcome",
+                    "author",
+                    "kind",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "event": {
+                "description": "sent or dismissed.",
+                "type": "string"
+              },
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "captured": {
+                      "description": "seen: the diff the human looked at. late: read after delivery.",
+                      "type": "string"
+                    },
+                    "clipped": {
+                      "description": "The diff was cut short to fit the archive.",
+                      "type": "boolean"
+                    },
+                    "commit": {
+                      "type": "string"
+                    },
+                    "comparison": {
+                      "type": "string"
+                    },
+                    "diff": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "description": "ok, or why there is no diff: truncated, binary, gone or error.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "comparison",
+                    "captured",
+                    "state"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "head": {
+                "description": "The session's HEAD commit when the record was made, if known.",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "recordedAt": {
+                "type": "string"
+              },
+              "remote": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "sessionName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "event",
+              "sessionId",
+              "recordedAt",
+              "comments"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "reviews"
+      ],
+      "type": "object"
+    },
+    "title": "Read the review feedback humans gave on agents' code"
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
       "readOnlyHint": false
     },
     "description": "Resize a split. Ask Hive to resize the nearest split of the panel that holds a tab. share, from 0.2 to 0.8, is the share of the split that the side holding the tab gets.",

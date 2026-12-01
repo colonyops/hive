@@ -28,6 +28,7 @@ import (
 	"github.com/colonyops/hive/internal/hive/gitstatus"
 	hcsvc "github.com/colonyops/hive/internal/hive/hc"
 	msgsvc "github.com/colonyops/hive/internal/hive/messaging"
+	"github.com/colonyops/hive/internal/hive/reviewarchive"
 	sessionsvc "github.com/colonyops/hive/internal/hive/session"
 	"github.com/colonyops/hive/internal/hive/session/scripts"
 	statussvc "github.com/colonyops/hive/internal/hive/status"
@@ -94,6 +95,7 @@ type Engine struct {
 	kv            *store.KVStore
 	notifications notify.Store
 	reviews       review.Store
+	reviewArchive *reviewarchive.Service
 	drive         *drivesvc.Service
 	driveRemote   *driveremote.Service
 	reloadMu      sync.Mutex
@@ -145,6 +147,7 @@ func New(cfg *config.Config, p Ports) (*Engine, error) {
 		kv:            store.NewKVStore(p.DB),
 		notifications: store.NewNotifyStore(p.DB),
 		reviews:       store.NewReviewStore(p.DB),
+		reviewArchive: reviewarchive.NewService(p.Logger, store.NewReviewArchiveStore(p.DB)),
 	}
 	built, err := e.build(cfg)
 	if err != nil {
@@ -163,7 +166,7 @@ func New(cfg *config.Config, p Ports) (*Engine, error) {
 // serving the config they were built from.
 //
 // The database, the bus, and the services that read no config (honeycomb,
-// KV, notifications, reviews) are kept, so a changed database section or data
+// KV, notifications, reviews, the review archive) are kept, so a changed database section or data
 // dir still needs a restart. The drive service is kept too and handed the
 // new config and git executor; it re-roots itself when the context dir
 // moved.
@@ -251,6 +254,9 @@ func (e *Engine) Notifications() notify.Store { return e.notifications }
 
 // Reviews returns the document review sessions and comments. Reload keeps it.
 func (e *Engine) Reviews() review.Store { return e.reviews }
+
+// ReviewArchive returns the review feedback humans gave on agents' code.
+func (e *Engine) ReviewArchive() *reviewarchive.Service { return e.reviewArchive }
 
 func (e *Engine) Messages() *msgsvc.Service { return e.load().messages }
 

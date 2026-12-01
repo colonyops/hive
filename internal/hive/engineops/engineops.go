@@ -26,6 +26,7 @@ import (
 	driveops "github.com/colonyops/hive/internal/ops/drive"
 	"github.com/colonyops/hive/internal/ops/mcpops"
 	"github.com/colonyops/hive/internal/ops/messages"
+	"github.com/colonyops/hive/internal/ops/reviews"
 	"github.com/colonyops/hive/internal/ops/sessions"
 	"github.com/colonyops/hive/internal/ops/tasks"
 	"github.com/colonyops/hive/internal/ops/todos"
@@ -102,6 +103,7 @@ func (h *Handlers) Ops() []Op {
 		bind(h, driveops.DocumentList, h.DocumentList), bind(h, driveops.DocumentGet, h.DocumentGet),
 		bind(h, driveops.DocumentPut, h.DocumentPut), bind(h, driveops.DocumentMove, h.DocumentMove),
 		bind(h, driveops.DocumentDelete, h.DocumentDelete),
+		bind(h, reviews.ReviewArchiveList, h.ReviewArchiveList),
 		bind(h, sessions.SessionList, h.SessionList), bind(h, sessions.SessionGet, h.SessionGet),
 		bind(h, sessions.SessionUpdate, h.SessionUpdate), bind(h, sessions.SessionTagsUpdate, h.SessionTagsUpdate),
 		bind(h, sessions.SessionDelete, h.SessionDelete), bind(h, sessions.SessionRecycle, h.SessionRecycle),

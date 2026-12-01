@@ -26,6 +26,7 @@ func driveRoot(a *app.App) func(*cli.Command) *cli.Command {
 			NewMsgCmd(flags, a).Register,
 			NewTodoCmd(flags, a).Register,
 			NewSessionCmd(flags, a).Register,
+			NewReviewCmd(flags, a).Register,
 			NewEngineCmd(flags, a).Register,
 		} {
 			root = register(root)

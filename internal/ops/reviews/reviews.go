@@ -1,6 +1,7 @@
 // Package reviews declares the operations an agent uses to review a Code
-// session's branch diff, served on the drive MCP server. The hive CLI writes
-// the same input with "hive review diff", which needs no running desktop.
+// session's branch diff, and to read the archive of the feedback humans gave,
+// served on the drive MCP server. The hive CLI writes the same review input
+// with "hive review diff", which needs no running desktop.
 package reviews
 
 import (
@@ -16,7 +17,7 @@ import (
 var Toolset = drive.Toolset
 
 func All() []ops.Op {
-	return []ops.Op{DiffReviewPut, DiffReviewGet, DiffReviewClear}
+	return []ops.Op{DiffReviewPut, DiffReviewGet, DiffReviewClear, ReviewArchiveList}
 }
 
 // Kinds and sides as the input spells them. "lines" is the domain's empty kind.
