@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, onScopeDispose, ref } from 'vue'
-import { defineStore, resetStores } from '../defineStore'
+import { defineKeyedStore, defineStore, resetStores } from '../defineStore'
 
 describe('defineStore', () => {
   it('runs setup once and hands every caller the same instance', () => {
@@ -95,5 +95,36 @@ describe('defineStore', () => {
     expect(() => useFlaky()).toThrow('first time fails')
     expect(dispose).toHaveBeenCalledOnce()
     expect(useFlaky().attempts).toBe(2)
+  })
+})
+
+describe('defineKeyedStore', () => {
+  it('keeps one instance per key', () => {
+    const setup = vi.fn((key: string) => ({ key, count: ref(0) }))
+    const counters = defineKeyedStore('keyed-counter', setup)
+
+    const a = counters.use('a')
+    a.count.value = 3
+    expect(counters.use('a')).toBe(a)
+    expect(counters.use('b').count.value).toBe(0)
+    expect(counters.use('b').key).toBe('b')
+    expect(setup).toHaveBeenCalledTimes(2)
+  })
+
+  it('forgets one key, stopping its effects, and starts it over on the next use', () => {
+    const disposed: string[] = []
+    const counters = defineKeyedStore('keyed-forget', (key) => {
+      onScopeDispose(() => disposed.push(key))
+      return { count: ref(0) }
+    })
+    counters.use('a').count.value = 3
+    counters.use('b')
+
+    counters.forget('a')
+    expect(disposed).toEqual(['a'])
+    expect(counters.use('a').count.value).toBe(0)
+
+    resetStores()
+    expect([...disposed].sort()).toEqual(['a', 'a', 'b'])
   })
 })

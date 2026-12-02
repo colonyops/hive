@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALL_TASKS_VIEW_ID } from '../../lib/taskViews'
-import { useTaskViews } from '../useTaskViews'
+import { forgetTaskViews, useTaskViews } from '../useTaskViews'
 
 const mocks = vi.hoisted(() => ({
   TaskViews: vi.fn(),
@@ -84,5 +84,35 @@ describe('useTaskViews.replace', () => {
     await flushPromises()
     expect(mocks.SetTaskViews).toHaveBeenLastCalledWith([{ id: 'b', name: 'Bee', query: 'tag:x' }])
     expect(views.views.value.map((view) => view.name)).toEqual(['Bee'])
+  })
+})
+
+describe('useTaskViews per Tasks tab', () => {
+  it('keeps a query per tab and shares the saved views', async () => {
+    mocks.TaskViews.mockResolvedValue([{ id: 'a', name: 'A', query: 'is:blocked' }])
+    const first = useTaskViews()
+    const second = useTaskViews('tasks:2')
+    await flushPromises()
+
+    first.setQuery('tag:x')
+    second.select('a')
+    await flushPromises()
+    expect(first.query.value).toBe('tag:x')
+    expect(second.query.value).toBe('is:blocked')
+    expect(localStorage.getItem('hive.tasks.query')).toBe('tag:x')
+    expect(localStorage.getItem('hive.tasks.query@2')).toBe('is:blocked')
+
+    second.saveAs('Mine')
+    expect(first.views.value.map((view) => view.name)).toEqual(['A', 'Mine'])
+    expect(mocks.TaskViews).toHaveBeenCalledOnce()
+  })
+
+  it('forgets a closed tab and its stored query', async () => {
+    useTaskViews('tasks:2').setQuery('tag:x')
+    await flushPromises()
+    expect(localStorage.getItem('hive.tasks.query@2')).toBe('tag:x')
+    forgetTaskViews('tasks:2')
+    expect(localStorage.getItem('hive.tasks.query@2')).toBeNull()
+    expect(useTaskViews('tasks:2').query.value).toBe('')
   })
 })

@@ -16,8 +16,8 @@ interface StatusTarget {
  * implies the cancellation). A change that needs no confirm reports its
  * failure in `error`; a confirmed one keeps the dialog open with it.
  */
-export function useTaskStatusChange() {
-  const { items, setStatus } = useTasks()
+export function useTaskStatusChange(instance: string) {
+  const { items, setStatus } = useTasks(instance)
   const confirmation = useConfirmation()
   const error = ref<string | null>(null)
 

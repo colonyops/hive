@@ -14,28 +14,36 @@ import {
   type SavedTaskView,
   type TaskFilterField,
 } from '../lib/taskViews'
-import { defineStore } from './defineStore'
+import { defineKeyedStore, defineStore } from './defineStore'
+import { taskStorageKey, TASKS_FIRST_INSTANCE } from './taskInstances'
 import { usePersistedSetting } from './usePersistedSetting'
 
 function fromWire(views: WireTaskView[] | null): SavedTaskView[] {
   return (views ?? []).map((view) => ({ id: view.id, name: view.name, query: view.query ?? '' }))
 }
 
-/**
- * The Tasks search box and its saved views. The query is the state; a view is
- * a name for one query, and it is the active view only while the query is
- * exactly its query.
- */
-export const useTaskViews = defineStore('taskViews', () => {
-  const setting = usePersistedSetting<SavedTaskView[]>({
+const QUERY_KEY = 'hive.tasks.query'
+
+/** The saved views, which every Tasks tab shares. */
+const useSavedTaskViews = defineStore('savedTaskViews', () =>
+  usePersistedSetting<SavedTaskView[]>({
     initial: [],
     read: async () => fromWire(await GetTaskViews()),
     write: (next) => PersistTaskViews(next.map((view) => ({ ...view }))),
     label: 'the task views',
-  })
+  }),
+)
+
+/**
+ * One Tasks tab's search box, over the saved views. The query is the state; a
+ * view is a name for one query, and it is the active view only while the query
+ * is exactly its query.
+ */
+const taskViewsStores = defineKeyedStore('taskViews', (instance) => {
+  const setting = useSavedTaskViews()
   const views = setting.value
   // Device-local, unlike the views: what a window is searching is a fact about this machine.
-  const query = useStorage('hive.tasks.query', '')
+  const query = useStorage(taskStorageKey(QUERY_KEY, instance), '')
 
   const allViews = computed<readonly SavedTaskView[]>(() => [...BUILT_IN_TASK_VIEWS, ...views.value])
   const parsed = computed(() => parseTaskQuery(query.value))
@@ -89,3 +97,16 @@ export const useTaskViews = defineStore('taskViews', () => {
     replace,
   }
 })
+
+export function useTaskViews(instance: string = TASKS_FIRST_INSTANCE) {
+  return taskViewsStores.use(instance)
+}
+
+export function forgetTaskViews(instance: string): void {
+  taskViewsStores.forget(instance)
+  try {
+    localStorage.removeItem(taskStorageKey(QUERY_KEY, instance))
+  } catch {
+    // Storage that refuses a removal keeps a query nobody reads.
+  }
+}

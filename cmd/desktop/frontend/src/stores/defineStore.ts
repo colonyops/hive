@@ -1,6 +1,7 @@
 import { effectScope, type EffectScope } from 'vue'
 
 interface StoreHandle {
+  key: string
   stop(): void
 }
 
@@ -21,6 +22,7 @@ export function defineStore<T extends object>(name: string, setup: () => T): () 
   let settingUp = false
 
   const handle: StoreHandle = {
+    key: name,
     stop() {
       const scope = current?.scope
       current = undefined
@@ -68,4 +70,39 @@ export function resetStores(): void {
   }
   started.clear()
   if (failed) throw failure
+}
+
+/**
+ * A store per key, for state that has one copy per open thing, such as each
+ * Tasks tab. `setup(key)` runs once per key in a detached scope of its own,
+ * with the same rules as `defineStore`. `forget(key)` stops that key's scope,
+ * so its next use starts over; `resetStores()` stops every key's.
+ */
+export function defineKeyedStore<T extends object>(
+  name: string,
+  setup: (key: string) => T,
+): { use(key: string): T; forget(key: string): void } {
+  const stores = new Map<string, () => T>()
+
+  function use(key: string): T {
+    let store = stores.get(key)
+    if (!store) {
+      const useStore = defineStore(`${name}:${key}`, () => setup(key))
+      store = useStore
+      stores.set(key, store)
+    }
+    return store()
+  }
+
+  function forget(key: string): void {
+    stores.delete(key)
+    for (const handle of started) {
+      if (handle.key === `${name}:${key}`) {
+        handle.stop()
+        started.delete(handle)
+      }
+    }
+  }
+
+  return { use, forget }
 }

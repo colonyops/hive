@@ -3,7 +3,7 @@
 // hierarchy as a list beside a detail pane, or a status board with the detail
 // in a drawer over it. This owns the view mode, filters, repo scope, refresh,
 // prune, row actions, and keyboard navigation; TaskDetail owns everything about
-// the selection through the same useTasks() singleton.
+// the selection through the same useTasks() instance, which this provides.
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { onKeyStroke, useElementSize } from '@vueuse/core'
 import IconKanban from '~icons/lucide/square-kanban'
@@ -24,6 +24,7 @@ import type { TaskItem } from '../../../bindings/github.com/colonyops/hive/cmd/d
 import { useToasts } from '../../composables/useToasts'
 import { useTasks } from '../../stores/useTasks'
 import { useTaskViews } from '../../stores/useTaskViews'
+import { TASKS_FIRST_INSTANCE } from '../../stores/taskInstances'
 import { matchesTaskQuery } from '../../lib/taskViews'
 import { useTerminalSessions } from '../../stores/useTerminalSessions'
 import { useSessionStatuses } from '../../composables/useSessionStatuses'
@@ -53,6 +54,7 @@ import TaskQueryInput from './TaskQueryInput.vue'
 import TaskFilterButton from './TaskFilterButton.vue'
 import TaskViewSwitcher from './TaskViewSwitcher.vue'
 import TaskViewsDrawer from './TaskViewsDrawer.vue'
+import { provideTaskInstance } from './taskInstance'
 import { useTaskViewMenus } from './useTaskViewMenus'
 import { useTaskDelete } from './useTaskDelete'
 import { useTaskStatusChange } from './useTaskStatusChange'
@@ -63,9 +65,14 @@ const props = withDefaults(
     embedded?: boolean
     /** A tab is mounted while another shows, and its bare keys must not fire from there. */
     keysActive?: boolean
+    /** The title-bar tab this is, whose state it reads and writes. A Code session's tab is the first. */
+    instance?: string
   }>(),
-  { embedded: false, keysActive: true },
+  { embedded: false, keysActive: true, instance: TASKS_FIRST_INSTANCE },
 )
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- App.vue keys this by instance, so it never changes
+const instance = props.instance
+provideTaskInstance(instance)
 const emit = defineEmits<{ close: [] }>()
 
 const {
@@ -88,7 +95,7 @@ const {
   toggleCollapsed,
   pruneDryRun,
   prune,
-} = useTasks()
+} = useTasks(instance)
 
 const counts = computed(() => filterCounts(items.value))
 const filterOptions = TASK_FILTERS.map((taskFilter) => ({ value: taskFilter.id, label: taskFilter.label }))
@@ -96,8 +103,8 @@ const viewOptions: { value: TaskViewMode; label: string; title: string }[] = [
   { value: 'list', label: 'List', title: 'List' },
   { value: 'board', label: 'Board', title: 'Board' },
 ]
-const taskViews = useTaskViews()
-const viewMenus = useTaskViewMenus(items)
+const taskViews = useTaskViews(instance)
+const viewMenus = useTaskViewMenus(items, instance)
 const query = computed({
   get: () => taskViews.query.value,
   set: (text: string) => taskViews.setQuery(text),
@@ -219,12 +226,12 @@ watch(navIds, (ids, previous) => {
 
 // ── Board moves ─────────────────────────────────────────────────────────────
 const { showToast } = useToasts()
-const statusChange = useTaskStatusChange()
+const statusChange = useTaskStatusChange(instance)
 watch(statusChange.error, (message) => {
   if (message) showToast(message, { severity: 'error' })
 })
 
-const taskDelete = useTaskDelete()
+const taskDelete = useTaskDelete(instance)
 
 // The board's detail is a modal drawer over the columns: they never reflow, and
 // because a drawer registers as an open modal, the board's keys stop until it
