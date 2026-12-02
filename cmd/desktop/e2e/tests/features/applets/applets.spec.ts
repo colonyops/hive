@@ -115,6 +115,38 @@ test.describe("applets", { tag: [tag.applets] }, () => {
     await expect(result).toContainText(`"visits":${visits + 1}`);
   });
 
+  test("Markdown uses Hive styles and follows live theme and text size changes", async ({
+    page,
+  }) => {
+    await openApplet(page, "E2E page");
+    const frame = page.frameLocator('[data-testid="applet-frame"]');
+    const preview = frame.locator("#markdown-preview");
+    const heading = preview.getByRole("heading", { name: "Applet Markdown" });
+    await expect(heading).toBeVisible();
+    await expect(preview.locator("strong")).toHaveText("Shared renderer");
+    await expect(preview.getByRole("checkbox")).toBeChecked();
+    await expect(preview.locator("img")).toHaveCount(0);
+    await expect(preview.locator("pre code")).toHaveText("const answer = 42\n");
+    await preview.getByRole("button", { name: "Copy code" }).click();
+    await expect(preview.locator(".markdown-code-copy")).toHaveClass(
+      /is-copied/,
+    );
+
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "20px";
+      document.documentElement.style.setProperty(
+        "--hv-text",
+        "rgb(12, 34, 56)",
+      );
+    });
+    await expect(heading).toHaveCSS("font-size", "23.75px");
+    await expect(heading).toHaveCSS("color", "rgb(12, 34, 56)");
+    await page.evaluate(() => {
+      document.documentElement.style.removeProperty("font-size");
+      document.documentElement.style.removeProperty("--hv-text");
+    });
+  });
+
   test("a page the frame navigates to gets no answer from the bridge", async ({
     page,
   }) => {

@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import bridgeSource from '../../../../../internal/app/applets/bridge.js?raw'
 import { useKeybindings } from '../../../composables/useKeybindings'
 import { resetStores } from '../../../stores/defineStore'
@@ -32,6 +32,18 @@ vi.mock(
   () => service,
 )
 
+const runtime = vi.hoisted(() => ({ OpenURL: vi.fn(), SetText: vi.fn() }))
+
+vi.mock('@wailsio/runtime', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@wailsio/runtime')>()
+  return {
+    ...original,
+    Browser: { ...original.Browser, OpenURL: runtime.OpenURL },
+    Clipboard: { ...original.Clipboard, SetText: runtime.SetText },
+    Events: { ...original.Events, On: vi.fn(() => () => {}) },
+  }
+})
+
 const render = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/promptsservice', () => ({
@@ -43,6 +55,7 @@ const applet = { id: 'applet-builder', title: 'Pong', entry: 'index.html', revis
 interface Hive {
   exec(command: string, options?: object): Promise<unknown>
   spawn(command: string, options: object): Promise<{ write(data: string): Promise<void>; kill(): Promise<void> }>
+  markdown(source: string): Promise<string>
   readFile(path: string): Promise<string>
   writeFile(path: string, content: string): Promise<void>
   context(): Promise<unknown>
@@ -64,7 +77,14 @@ interface PageWindow {
   __hiveStorage?: Record<string, string>
 }
 
-type Listener = (event: { source?: unknown; data?: unknown; key?: string; defaultPrevented?: boolean }) => void
+type Listener = (event: {
+  source?: unknown
+  data?: unknown
+  key?: string
+  defaultPrevented?: boolean
+  target?: Element
+  preventDefault?: () => void
+}) => void
 
 // Delivers as a real port does: cloned, so what cannot cross throws, and held until the far
 // end listens.
@@ -158,10 +178,16 @@ function runBridge(wrapper: ReturnType<typeof mount>, storage: Record<string, st
 }
 
 describe('bridge.js', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   beforeEach(() => {
+    // The page script runs below; fetching its iframe URL would reach a real socket.
+    vi.spyOn(HTMLIFrameElement.prototype, 'src', 'set').mockImplementation(() => {})
     resetStores()
     for (const mock of Object.values(service)) mock.mockReset()
     service.BridgeToken.mockResolvedValue('secret')
+    runtime.OpenURL.mockReset().mockResolvedValue(undefined)
+    runtime.SetText.mockReset().mockResolvedValue(undefined)
   })
 
   it('sends nothing to a parent that is not the top window, and rejects every call', async () => {
@@ -196,6 +222,76 @@ describe('bridge.js', () => {
 
     wrapper.unmount()
     root.removeAttribute('style')
+  })
+
+  it('renders styled Markdown through the host and installs its styles only once', async () => {
+    const { wrapper, page, pageRoot } = loadPage()
+    const source =
+      '# Notes\n\n**Bold** and ~~old~~\n\n- [x] Done\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n```js\nalert(1)\n```'
+    const html = await page.hive.markdown(source)
+    const body = pageRoot.ownerDocument.createElement('main')
+    body.innerHTML = html
+    expect(body.querySelector('.hive-markdown h1')?.textContent).toBe('Notes')
+    expect(body.querySelector('strong')?.textContent).toBe('Bold')
+    expect(body.querySelector('s')?.textContent).toBe('old')
+    expect(body.querySelector('input')?.checked).toBe(true)
+    expect(body.querySelector('table')).not.toBeNull()
+    expect(body.querySelector('pre code')?.textContent).toBe('alert(1)\n')
+    expect(body.querySelector('.markdown-code-copy')).not.toBeNull()
+    await page.hive.markdown('Another render')
+    const styles = pageRoot.querySelectorAll('#hive-markdown-style')
+    expect(styles).toHaveLength(1)
+    expect(styles[0]?.textContent).toContain('--color-text: var(--hv-text)')
+    expect(styles[0]?.textContent).toContain('.markdown-body h1')
+    wrapper.unmount()
+  })
+
+  it('escapes untrusted HTML and rejects unsafe Markdown URLs', async () => {
+    const { wrapper, page } = loadPage()
+    const html = await page.hive.markdown('<img src=x onerror="alert(1)">\n\n[bad](javascript:alert(1))')
+    const body = document.createElement('main')
+    body.innerHTML = html
+    expect(body.querySelector('img, script, [onerror], a')).toBeNull()
+    expect(body.textContent).toContain('<img src=x onerror="alert(1)">')
+    expect(await page.hive.markdown('')).toBe('<div class="markdown-body hive-markdown"></div>')
+    wrapper.unmount()
+  })
+
+  it('copies Markdown code and opens safe links without navigating the frame', async () => {
+    const { OpenURL: open, SetText: copy } = runtime
+    const { wrapper, page, pageRoot, listeners } = loadPage()
+    pageRoot.ownerDocument.body.innerHTML = await page.hive.markdown('```\ntext\n```\n\n[docs](https://example.com)')
+    const click = (target: Element) => {
+      const preventDefault = vi.fn()
+      for (const listener of listeners.click ?? []) listener({ target, preventDefault })
+      expect(preventDefault).toHaveBeenCalled()
+    }
+    const button = pageRoot.querySelector('.markdown-code-copy')!
+    click(button.querySelector('svg')!)
+    await flushPromises()
+    expect(copy).toHaveBeenCalledWith('text')
+    expect(button.classList.contains('is-copied')).toBe(true)
+    click(pageRoot.querySelector('a')!)
+    await flushPromises()
+    expect(open).toHaveBeenCalledWith('https://example.com')
+    const anchor = pageRoot.querySelector('a')!
+    anchor.setAttribute('href', 'javascript:alert(1)')
+    click(anchor)
+    await flushPromises()
+    expect(open).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('follows links from rendered Markdown inside a Drive fence through its document', async () => {
+    const follow = vi.fn()
+    const { wrapper, page, pageRoot, listeners } = loadHostedPage({ onFollow: follow }, () => 'markdown')
+    pageRoot.ownerDocument.body.innerHTML = await page.hive.markdown('[doc](../notes.md)')
+    for (const listener of listeners.click ?? []) {
+      listener({ target: pageRoot.querySelector('a')!, preventDefault: vi.fn() })
+    }
+    await flushPromises()
+    expect(follow).toHaveBeenCalledWith('../notes.md')
+    wrapper.unmount()
   })
 
   it('sends no theme when a root style change leaves it the same', async () => {

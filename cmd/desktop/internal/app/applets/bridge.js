@@ -114,6 +114,16 @@
     terminal: (command, options = {}) => call('terminal', { command, ...options }),
     toast: (message, options = {}) => call('toast', { message, ...options }),
     copy: (text) => call('copy', { text }),
+    async markdown(source) {
+      const { html, css } = await call('markdown', { source })
+      if (!document.getElementById('hive-markdown-style')) {
+        const style = document.createElement('style')
+        style.id = 'hive-markdown-style'
+        style.textContent = css
+        document.head.append(style)
+      }
+      return html
+    },
     startChat: (options) => call('startChat', options),
     pinChat: (id) => call('pinChat', { id }),
     unpinChat: (id) => call('unpinChat', { id }),
@@ -125,6 +135,31 @@
   }
 
   const notify = (method, args) => call(method, args).catch(() => {})
+
+  addEventListener('click', (event) => {
+    if (event.defaultPrevented) return
+    const target = event.target?.closest?.('.hive-markdown')
+    if (!target) return
+    const copy = event.target.closest('.markdown-code-copy')
+    if (copy) {
+      event.preventDefault()
+      const text = copy.closest('.markdown-code')?.querySelector('pre code')?.textContent ?? ''
+      call('copy', { text: text.replace(/\n$/, '') }).then(
+        () => {
+          copy.classList.add('is-copied')
+          setTimeout(() => copy.classList.remove('is-copied'), 1500)
+        },
+        (error) => notify('toast', { message: error.message, severity: 'error' }),
+      )
+      return
+    }
+    const anchor = event.target.closest('a')
+    if (!anchor) return
+    event.preventDefault()
+    call('markdownLink', { href: anchor.getAttribute('href') ?? '' }).catch((error) =>
+      notify('toast', { message: error.message, severity: 'error' }),
+    )
+  })
 
   call('theme').then(applyTheme, () => {})
   notify('ready')

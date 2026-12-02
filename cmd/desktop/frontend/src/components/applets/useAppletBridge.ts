@@ -1,4 +1,5 @@
 import { useEventListener, useMutationObserver } from '@vueuse/core'
+import { Browser } from '@wailsio/runtime'
 import { onBeforeUnmount, watch, type Ref } from 'vue'
 import { useClipboard } from '@hive/ui/composables/useClipboard'
 import {
@@ -26,6 +27,7 @@ import { router } from '../../router'
 import { SURFACES, type AppletSurface } from '../../stores/appletSurfaces'
 import { BUILDER_ID, useApplets, type AppletFrameHandle, type AppletPageRow } from '../../stores/useApplets'
 import { usePopupTerminal } from '../../stores/usePopupTerminal'
+import { renderAppletMarkdown } from './markdown'
 
 const DEFAULT_DROPDOWN_WIDTH = 320
 const DEFAULT_DROPDOWN_HEIGHT = 360
@@ -238,6 +240,13 @@ export function useAppletBridge(options: AppletBridgeOptions): void {
   const methods: Record<string, (args: BridgeArgs) => unknown> = {
     context: () => Context(id, options.sessionSlug()),
     theme: readTheme,
+    markdown: (args) => renderAppletMarkdown(String(args.source ?? '')),
+    markdownLink(args) {
+      const href = String(args.href ?? '')
+      if (options.surface() === 'markdown' && options.onFollow) return options.onFollow(href)
+      if (!/^(https?:|mailto:)/i.test(href)) throw new Error('Markdown links must use https, http or mailto.')
+      return Browser.OpenURL(href)
+    },
     exec: (args) => Exec(id, execRequest(args)),
     async spawn(args) {
       const handle = await Spawn(id, execRequest(args))

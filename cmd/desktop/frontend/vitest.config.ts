@@ -16,6 +16,7 @@ export default defineConfig({
     // the environment for every file was the largest single cost of the suite.
     pool: 'vmThreads',
     environment: 'happy-dom',
+    css: { include: /markdown\.css/ },
     globals: true,
     include: ['src/**/*.spec.ts'],
     setupFiles: ['./src/test-setup.ts'],

@@ -57,6 +57,7 @@ A foreign page in the frame can load any of your pages with a query or hash it c
 - `hive.terminal(command, {cwd})` opens the command in the pop-up terminal, for anything interactive.
 - `hive.toast(message, {severity, body})` shows a Hive toast. `severity` is `info`, `success`, `warning`, or `error`.
 - `hive.copy(text)` puts text on the clipboard.
+- `hive.markdown(text)` resolves to HTML using Hive's Markdown renderer and installs its styles once. Set a container's `innerHTML` to the result. It includes a `.hive-markdown.markdown-body` wrapper, theme-aware styles, tables, task lists, GitHub alerts, details and code blocks with copy buttons. Raw HTML is escaped except supported details tags; unsafe link schemes are refused. Links open in the browser, or follow the document when the applet is a Drive fence. Diagrams, Drive-specific fences and wikilinks remain ordinary code or text. Use this instead of bundling a Markdown parser.
 - `hive.context()` resolves to `{id, title, dir, cwd, sessionSlug}`.
 - `hive.close()` closes the applet's pop-up or tab. In a title bar page it closes the page's dropdown.
 - `hive.surface` is `tab`, `page`, `popup`, `titlebar`, `dropdown` or `markdown`, for one file that serves several. In a `page`, `hive.context()` has no session.
@@ -90,8 +91,8 @@ the user changes theme. They are empty for a moment while the page loads, so giv
 Hive also sends the interface text size, and sends it again when the user changes it:
 `--hv-interface-scale` is a number (`1.1` at 110%) and `--hv-font-size` is Hive's root font
 size in px. For a page sized in px, scale it with `body { zoom: var(--hv-interface-scale, 1); }`.
-For a page sized in rem, use `html { font-size: var(--hv-font-size, 16px); }`. Do not read
-`settings.yaml` for it.
+For a page sized in rem, including the output of `hive.markdown`, use `html { font-size: var(--hv-font-size, 16px); }`. Choose one approach, not both, so text does not scale twice. Do not read
+`settings.yaml` for it. To change Hive's interface size explicitly, use `hive.command('interface.text-size-increase')`, `interface.text-size-decrease`, or `interface.text-size-reset`. For applet-only A-/A+ controls, keep a separate multiplier in `localStorage` rather than change Hive's setting.
 
 Escape closes a pop-up or dropdown unless your keydown handler calls `preventDefault()`. Use
 that to let Escape back out of a dialog or a filter first. Command, Control and Option

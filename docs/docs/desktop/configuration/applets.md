@@ -152,6 +152,7 @@ The page gets `window.hive`:
 | `hive.terminal(command)` | Opens the pop-up terminal |
 | `hive.toast(message, options)` | Shows a toast |
 | `hive.copy(text)` | Puts text on the clipboard |
+| `hive.markdown(text)` | Returns HTML using Hive's Markdown renderer and installs its styles in the page |
 | `hive.startChat({workspace, name, prompt, pinToCode})` | Starts an agent workspace chat in the background, optionally pinned to Code, and returns `{id, workspace, name, slug, pinnedAt}`. The prompt needs a workspace command that passes `.Prompt` |
 | `hive.pinChat(id)`, `hive.unpinChat(id)` | Pins a chat to the Code sidebar or unpins it |
 | `hive.context()` | Returns the applet's directory, working directory, and session |
@@ -170,6 +171,26 @@ The page also receives Hive's theme as CSS variables such as `--hv-app`, `--hv-t
 
 !!! warning "An applet can do anything you can"
     Applets have no permissions and no allowlist. A page can run any command and change any file, and so can any remote script it loads. A title bar page runs as soon as its file is valid. Anything else runs when you or an agent open it.
+
+### Render Markdown
+
+Use Hive's renderer instead of loading a Markdown library:
+
+```js
+document.querySelector('#preview').innerHTML = await hive.markdown(source)
+```
+
+The returned HTML includes a `.hive-markdown.markdown-body` wrapper. Tables, task lists, GitHub alerts, collapsible details and code blocks work. Raw HTML is escaped, apart from the supported details tags, and unsafe link schemes are refused. Code blocks have working copy buttons. Links open in your browser; in a Drive fence they follow the document's links instead. Diagrams, Drive-specific fences and wikilinks are not expanded.
+
+Styles apply to the Markdown, not the rest of your page, and use the live `--hv-*` theme variables. To follow Hive's text size, size your page in `rem` and add:
+
+```css
+html { font-size: var(--hv-font-size, 16px); }
+```
+
+For an existing page sized in pixels, use `body { zoom: var(--hv-interface-scale, 1); }` instead. Choose one approach so you do not scale twice.
+
+To change Hive's interface size, use `hive.command('interface.text-size-increase')`, `interface.text-size-decrease`, or `interface.text-size-reset`. For controls that resize only your applet's text, keep a separate multiplier in `localStorage` instead.
 
 ### Title bar pages
 
