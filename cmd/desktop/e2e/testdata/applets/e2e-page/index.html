@@ -40,9 +40,16 @@
         await process.write('hello\n')
       })
       await hive.toast('page toast', { severity: 'success' })
-      document.getElementById('markdown-preview').innerHTML = await hive.markdown(
-        '# Applet Markdown\n\n**Shared renderer**\n\n- [x] Ready\n\n```js\nconst answer = 42\n```\n\n<img src=x onerror="alert(1)">',
-      )
+      const preview = document.getElementById('markdown-preview')
+      let renders = 0
+      const renderPreview = async () => {
+        preview.innerHTML = await hive.markdown(
+          '# Applet Markdown\n\n**Shared renderer**\n\n- [x] Ready\n\n```js\nconst answer = 42\n```\n\n```mermaid\nflowchart LR\n  Draft --> Ship\n```\n\n[Section](#markdown-preview)\n\n<img src=x onerror="alert(1)">',
+        )
+        preview.dataset.renders = String(++renders)
+      }
+      await renderPreview()
+      hive.on('theme', renderPreview)
       document.getElementById('result').textContent = JSON.stringify(result)
 
       // A page the frame navigates to keeps the frame's window but holds no token, so
