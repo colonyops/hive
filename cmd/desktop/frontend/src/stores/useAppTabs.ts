@@ -1,6 +1,13 @@
 import { useStorage } from '@vueuse/core'
 import { computed, readonly, ref } from 'vue'
-import { isGlobalTabId, isPinnedTabId, type AppTabId, type GlobalTabId } from '../lib/appTabs'
+import {
+  isGlobalTabId,
+  isPinnedTabId,
+  viewOfTab,
+  type AppTabId,
+  type GlobalTabId,
+  type MultiViewTabId,
+} from '../lib/appTabs'
 import { defineStore } from './defineStore'
 
 const MAX_RECENT = 32
@@ -50,5 +57,12 @@ export const useAppTabs = defineStore('appTabs', () => {
     return candidate ?? 'inbox'
   }
 
-  return { tabs, recent: readonly(recent), has, add, remove, move, visited, previous }
+  /** The open copy of `view` visited last, or the first open one when none was visited, or null. */
+  function latest(view: MultiViewTabId): GlobalTabId | null {
+    const showing = (tab: AppTabId) => !isPinnedTabId(tab) && has(tab) && viewOfTab(tab) === view
+    const visitedTab = recent.value.find(showing) as GlobalTabId | undefined
+    return visitedTab ?? tabs.value.find(showing) ?? null
+  }
+
+  return { tabs, recent: readonly(recent), has, add, remove, move, visited, previous, latest }
 })

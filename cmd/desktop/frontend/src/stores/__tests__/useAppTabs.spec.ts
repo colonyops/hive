@@ -38,6 +38,24 @@ describe('useAppTabs', () => {
     expect(tabs.previous('code')).toBe('tasks')
   })
 
+  it('keeps copies of a page in the strip across a relaunch', () => {
+    localStorage.setItem('hive.titlebar.tabs', JSON.stringify(['tasks', 'tasks:2', 'drive:3', 'runs:2']))
+    expect(useAppTabs().tabs.value).toEqual(['tasks', 'tasks:2', 'drive:3'])
+  })
+
+  it('finds the copy of a page visited last, or the first open one', () => {
+    const tabs = useAppTabs()
+    expect(tabs.latest('tasks')).toBeNull()
+    tabs.add('tasks')
+    tabs.add('tasks:2')
+    expect(tabs.latest('tasks')).toBe('tasks')
+    tabs.visited('tasks:2')
+    tabs.visited('drive')
+    expect(tabs.latest('tasks')).toBe('tasks:2')
+    tabs.remove('tasks:2')
+    expect(tabs.latest('tasks')).toBe('tasks')
+  })
+
   it('falls back to Inbox with nothing visited', () => {
     expect(useAppTabs().previous('tasks')).toBe('inbox')
   })

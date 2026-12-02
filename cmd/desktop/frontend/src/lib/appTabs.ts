@@ -5,8 +5,15 @@ import { appletIdOfTabId, appletTabId, isAppletTabId, type AppletTabId } from '.
 export type PinnedTabId = 'inbox' | 'code' | 'chats'
 /** A built-in page the user can add to the strip. */
 export type ViewTabId = 'drive' | 'tasks' | 'runs' | 'settings'
-/** A tab the user added, closed, and can drag: a built-in page or an applet. */
-export type GlobalTabId = ViewTabId | AppletTabId
+/** A page the strip can hold more than once, each with its own state. */
+export type MultiViewTabId = 'drive' | 'tasks'
+/**
+ * A second or later copy of a page: `tasks:2`. The first copy keeps the bare
+ * id, so a strip saved before there were copies still names it.
+ */
+export type ViewInstanceTabId = `${MultiViewTabId}:${number}`
+/** A tab the user added, closed, and can drag: a built-in page, a copy of one, or an applet. */
+export type GlobalTabId = ViewTabId | ViewInstanceTabId | AppletTabId
 export type AppTabId = PinnedTabId | GlobalTabId
 
 /** The area that owns the frame under the title bar. */
@@ -25,7 +32,8 @@ const TAB_MODES: Record<PinnedTabId | ViewTabId, AppMode> = {
 /** A route with no tab yet (before the first navigation) shows the hub. */
 export function modeOfTab(tab: AppTabId | null): AppMode {
   if (!tab) return 'hub'
-  return isAppletTabId(tab) ? 'applet' : TAB_MODES[tab]
+  if (isAppletTabId(tab)) return 'applet'
+  return TAB_MODES[isViewInstanceTabId(tab) ? viewOfInstance(tab) : tab]
 }
 
 export const PINNED_TABS: readonly PinnedTabId[] = ['inbox', 'code', 'chats']
@@ -35,8 +43,57 @@ export function isViewTabId(value: unknown): value is ViewTabId {
   return typeof value === 'string' && (VIEW_TABS as readonly string[]).includes(value)
 }
 
+export const MULTI_VIEW_TABS: readonly MultiViewTabId[] = ['drive', 'tasks']
+
+export function isMultiViewTabId(value: unknown): value is MultiViewTabId {
+  return typeof value === 'string' && (MULTI_VIEW_TABS as readonly string[]).includes(value)
+}
+
+const INSTANCE_PATTERN = /^(drive|tasks):([1-9]\d*)$/
+
+export function isViewInstanceTabId(value: unknown): value is ViewInstanceTabId {
+  const match = typeof value === 'string' ? INSTANCE_PATTERN.exec(value) : null
+  return !!match && Number(match[2]) >= 2
+}
+
+function viewOfInstance(id: ViewInstanceTabId): MultiViewTabId {
+  return id.slice(0, id.indexOf(':')) as MultiViewTabId
+}
+
+/** The page a tab shows: `tasks:2` shows Tasks. An applet shows no built-in page. */
+export function viewOfTab(id: GlobalTabId): ViewTabId | null {
+  if (isViewInstanceTabId(id)) return viewOfInstance(id)
+  return isViewTabId(id) ? id : null
+}
+
+/** Which copy of its page a tab is: 1 for the bare id, n for `kind:n`. */
+export function instanceNumber(id: GlobalTabId): number {
+  return isViewInstanceTabId(id) ? Number(id.slice(id.indexOf(':') + 1)) : 1
+}
+
+export function viewInstanceTabId(view: MultiViewTabId, n: number): MultiViewTabId | ViewInstanceTabId {
+  return n <= 1 ? view : `${view}:${n}`
+}
+
+/** The tab a new copy of `view` takes: the lowest copy not in `open`, starting with the bare id. */
+export function nextViewInstance(
+  view: MultiViewTabId,
+  open: readonly GlobalTabId[],
+): MultiViewTabId | ViewInstanceTabId {
+  const taken = new Set(open)
+  let n = 1
+  while (taken.has(viewInstanceTabId(view, n))) n++
+  return viewInstanceTabId(view, n)
+}
+
 export function isGlobalTabId(value: unknown): value is GlobalTabId {
-  return isViewTabId(value) || (typeof value === 'string' && isAppletTabId(value))
+  return isViewTabId(value) || isViewInstanceTabId(value) || (typeof value === 'string' && isAppletTabId(value))
+}
+
+function instanceParam(params: RouteParamsGeneric): number {
+  const raw = params.instance
+  const n = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : 1
+  return n >= 1 ? n : 1
 }
 
 export function isPinnedTabId(value: unknown): value is PinnedTabId {
@@ -60,9 +117,8 @@ export function tabOfRoute(
     case 'agents':
       return 'chats'
     case 'drive':
-      return 'drive'
     case 'tasks':
-      return 'tasks'
+      return viewInstanceTabId(name, instanceParam(params))
     case 'action-runs':
       return 'runs'
     case 'application-settings':
@@ -76,6 +132,9 @@ export function tabOfRoute(
 
 /** Where a global tab opens when it has no page of its own to return to yet. */
 export function globalTabLocation(id: GlobalTabId): RouteLocationRaw {
+  if (isViewInstanceTabId(id)) {
+    return { name: viewOfInstance(id), params: { instance: String(instanceNumber(id)) } }
+  }
   switch (id) {
     case 'drive':
       return { name: 'drive' }

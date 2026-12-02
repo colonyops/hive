@@ -27,7 +27,9 @@ import { formatCombo, useKeybindings } from '../composables/useKeybindings'
 import { appletIdOfTabId, appletTabId, isAppletTabId } from '../lib/appletTabs'
 import {
   VIEW_TABS,
+  instanceNumber,
   tabStripDensity,
+  viewOfTab,
   type AppTabId,
   type GlobalTabId,
   type PinnedTabId,
@@ -92,8 +94,16 @@ function globalView(id: GlobalTabId): TabView {
       testid: `titlebar-tab-applet-${appletId}`,
     }
   }
-  const view = VIEWS[id]
-  return { id, label: view.label, icon: view.icon, testid: `titlebar-tab-${id}`, kbd: kbdFor(view.command) }
+  const page = viewOfTab(id)!
+  const view = VIEWS[page]
+  const n = instanceNumber(id)
+  return {
+    id,
+    label: n > 1 ? `${view.label} ${n}` : view.label,
+    icon: view.icon,
+    testid: n > 1 ? `titlebar-tab-${page}-${n}` : `titlebar-tab-${page}`,
+    kbd: kbdFor(view.command),
+  }
 }
 
 const globals = computed(() => (preview.value ?? props.tabs).map(globalView))
