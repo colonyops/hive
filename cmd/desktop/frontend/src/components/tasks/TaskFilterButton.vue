@@ -3,12 +3,12 @@ import { computed, proxyRefs, ref, shallowRef } from 'vue'
 import IconListFilter from '~icons/lucide/list-filter'
 import AppMenu from '@hive/ui/components/ui/AppMenu.vue'
 import { activeFilterCount } from '../../lib/taskViews'
-import { useTaskViews } from '../../stores/useTaskViews'
+import { useTaskInstance } from './taskInstance'
 import { TASK_CONTROL_CLASS } from './taskControlClass'
 import type { TaskViewMenus } from './useTaskViewMenus'
 
 const props = defineProps<{ menus: TaskViewMenus }>()
-const views = proxyRefs(useTaskViews())
+const views = proxyRefs(useTaskInstance().views)
 const active = computed(() => activeFilterCount(views.parsed))
 
 const open = ref(false)

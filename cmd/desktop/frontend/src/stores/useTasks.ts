@@ -15,19 +15,37 @@ import type {
 import { useWailsEvent } from '../composables/useWailsEvent'
 import { appErrorKind } from '../lib/appError'
 import { DEFAULT_TASK_FILTER, DEFAULT_TASK_VIEW, type TaskFilterId, type TaskViewMode } from '../lib/tasksPresentation'
-import { defineStore } from './defineStore'
+import { defineKeyedStore } from './defineStore'
+import { taskStorageKey, TASKS_FIRST_INSTANCE } from './taskInstances'
+import { forgetTaskViews } from './useTaskViews'
 import { useResource } from './useResource'
 import { createLogger } from '../lib/log'
 
 const log = createLogger('tasks')
 
-export const useTasks = defineStore('tasks', () => {
-  const repoKey = useStorage('hive.tasks.repo', '')
-  const filter = useStorage<TaskFilterId>('hive.tasks.filter', DEFAULT_TASK_FILTER)
+function removeStored(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch (error) {
+    log.debug('could not clear a closed Tasks tab from storage', error)
+  }
+}
+
+export const TASKS_STORAGE_KEYS = ['hive.tasks.repo', 'hive.tasks.filter', 'hive.tasks.collapsed', 'hive.tasks.view']
+
+/**
+ * One Tasks tab's list, selection, and view state. Each tab in the title bar
+ * is an instance with storage keys of its own; the first keeps the keys from
+ * before there were several, and a Code session's Tasks tab shares it.
+ */
+const tasksStores = defineKeyedStore('tasks', (instance) => {
+  const key = (base: string) => taskStorageKey(base, instance)
+  const repoKey = useStorage(key('hive.tasks.repo'), '')
+  const filter = useStorage<TaskFilterId>(key('hive.tasks.filter'), DEFAULT_TASK_FILTER)
   // Epics default-expanded, so this persists the exception (which ids are
   // collapsed) rather than which are open.
-  const collapsedIds = useStorage<string[]>('hive.tasks.collapsed', [])
-  const view = useStorage<TaskViewMode>('hive.tasks.view', DEFAULT_TASK_VIEW)
+  const collapsedIds = useStorage<string[]>(key('hive.tasks.collapsed'), [])
+  const view = useStorage<TaskViewMode>(key('hive.tasks.view'), DEFAULT_TASK_VIEW)
 
   const repoKeys = ref<string[]>([])
   const selectedId = ref<string | null>(null)
@@ -198,3 +216,19 @@ export const useTasks = defineStore('tasks', () => {
     toggleCollapsed,
   }
 })
+
+export function useTasks(instance: string = TASKS_FIRST_INSTANCE) {
+  return tasksStores.use(instance)
+}
+
+/**
+ * A closed Tasks tab's state goes with it, so a new tab under the same name
+ * starts clean. The first instance keeps its state, as the single Tasks tab
+ * always did, because a Code session's Tasks tab shares it.
+ */
+export function forgetTasksInstance(instance: string): void {
+  if (instance === TASKS_FIRST_INSTANCE) return
+  tasksStores.forget(instance)
+  forgetTaskViews(instance)
+  for (const base of TASKS_STORAGE_KEYS) removeStored(taskStorageKey(base, instance))
+}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The selected task, laid out after Linear's issue panel. The list docks it in
-// TaskDetailPane; the board opens it in a drawer. Self-contained via useTasks()
-// (the same module singleton TasksView reads) rather than props/emit — it owns
+// TaskDetailPane; the board opens it in a drawer. Self-contained via useTaskInstance()
+// (the Tasks tab's state, which TasksView provides) rather than props/emit — it owns
 // everything about the selection: identity, the status control, description,
 // sub-tasks, blockers, activity, and delete.
 import InlineError from '@hive/ui/components/ui/InlineError.vue'
@@ -24,7 +24,6 @@ import BaseBadge from '@hive/ui/components/ui/BaseBadge.vue'
 import ConfirmationHost from '@hive/ui/components/ui/ConfirmationHost.vue'
 import { useClipboard } from '@hive/ui/composables/useClipboard'
 import { useCodeCopy } from '@hive/ui/composables/useCodeCopy'
-import { useTasks } from '../../stores/useTasks'
 import { useTerminalSessions } from '../../stores/useTerminalSessions'
 import { useSessionStatuses } from '../../composables/useSessionStatuses'
 import { taskAgent } from '../../lib/taskAgent'
@@ -45,13 +44,15 @@ import EmptyState from '@hive/ui/components/ui/EmptyState.vue'
 import TaskAgentBadge from './TaskAgentBadge.vue'
 import TaskStatusIcon from './TaskStatusIcon.vue'
 import { taskStatusIcon } from './taskStatusIcon'
+import { useTaskInstance } from './taskInstance'
 import { useTaskDelete } from './useTaskDelete'
 import { useTaskStatusChange } from './useTaskStatusChange'
 
 defineProps<{ closable?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
-const { detail, items, selectedId, select } = useTasks()
+const { instance, tasks } = useTaskInstance()
+const { detail, items, selectedId, select } = tasks
 
 const STATUS_OPTIONS: AppSelectOption[] = TASK_STATUSES.map((status) => ({
   value: status,
@@ -147,14 +148,14 @@ function copyId(): void {
 }
 
 // ── Status control ──────────────────────────────────────────────────────
-const statusChange = useTaskStatusChange()
+const statusChange = useTaskStatusChange(instance)
 const statusError = statusChange.error
 
 function requestStatusChange(next: string): void {
   if (detail.value) statusChange.request(detail.value, next)
 }
 
-const taskDelete = useTaskDelete()
+const taskDelete = useTaskDelete(instance)
 
 function requestDelete(): void {
   if (detail.value) taskDelete.request(detail.value.id)

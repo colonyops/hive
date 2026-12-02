@@ -5,12 +5,12 @@ import IconChevronDown from '~icons/lucide/chevron-down'
 import IconLayers from '~icons/lucide/layers'
 import AppMenu from '@hive/ui/components/ui/AppMenu.vue'
 import { isBuiltInTaskView } from '../../lib/taskViews'
-import { useTaskViews } from '../../stores/useTaskViews'
+import { useTaskInstance } from './taskInstance'
 import { TASK_CONTROL_CLASS } from './taskControlClass'
 import type { TaskViewMenus } from './useTaskViewMenus'
 
 const props = defineProps<{ menus: TaskViewMenus }>()
-const views = proxyRefs(useTaskViews())
+const views = proxyRefs(useTaskInstance().views)
 
 // Icon-only by default. It names a view only while that saved view's query is
 // the query, so the row stays condensed for All tasks and any unsaved search.

@@ -14,22 +14,29 @@ import IconFolderTree from '~icons/lucide/folder-tree'
 import IconInbox from '~icons/lucide/inbox'
 import IconListTodo from '~icons/lucide/list-todo'
 import IconMessagesSquare from '~icons/lucide/messages-square'
+import IconPencil from '~icons/lucide/pencil'
 import IconPlus from '~icons/lucide/plus'
+import IconRotateCcw from '~icons/lucide/rotate-ccw'
 import IconSettings from '~icons/lucide/settings'
 import IconSettings2 from '~icons/lucide/settings-2'
 import IconSquareTerminal from '~icons/lucide/square-terminal'
 import IconX from '~icons/lucide/x'
 import AppMenu from '@hive/ui/components/ui/AppMenu.vue'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
+import RenameDialog from '@hive/ui/components/ui/RenameDialog.vue'
 import type { MenuEntry } from '@hive/ui/types/menu'
 import { dropEdge, useDragReorder } from '../composables/useDragReorder'
 import { formatCombo, useKeybindings } from '../composables/useKeybindings'
 import { appletIdOfTabId, appletTabId, isAppletTabId } from '../lib/appletTabs'
 import {
   VIEW_TABS,
+  instanceNumber,
+  isMultiViewTabId,
   tabStripDensity,
+  viewOfTab,
   type AppTabId,
   type GlobalTabId,
+  type MultiViewTabId,
   type PinnedTabId,
   type ViewTabId,
 } from '../lib/appTabs'
@@ -37,14 +44,23 @@ import { launcherIconComponent } from '../lib/launcherIcons'
 import { moveId } from '../lib/listOrder'
 import { useApplets } from '../stores/useApplets'
 
-const props = defineProps<{
-  activeTab: AppTabId | null
-  tabs: readonly GlobalTabId[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    activeTab: AppTabId | null
+    tabs: readonly GlobalTabId[]
+    /** Custom labels for renamed Drive and Tasks tabs, by tab id. */
+    names?: Readonly<Record<string, string>>
+  }>(),
+  { names: () => ({}) },
+)
 const emit = defineEmits<{
   activate: [id: AppTabId]
   close: [id: GlobalTabId]
   move: [id: GlobalTabId, before: GlobalTabId | null]
+  /** The "+" menu's Drive or Tasks, which opens another copy rather than the one already open. */
+  'open-new': [view: MultiViewTabId]
+  /** An empty name resets the tab to its page's label. */
+  rename: [id: GlobalTabId, name: string]
   'manage-applets': []
 }>()
 
@@ -92,8 +108,15 @@ function globalView(id: GlobalTabId): TabView {
       testid: `titlebar-tab-applet-${appletId}`,
     }
   }
-  const view = VIEWS[id]
-  return { id, label: view.label, icon: view.icon, testid: `titlebar-tab-${id}`, kbd: kbdFor(view.command) }
+  const page = viewOfTab(id)!
+  const view = VIEWS[page]
+  return {
+    id,
+    label: props.names[id] ?? defaultLabel(id),
+    icon: view.icon,
+    testid: instanceNumber(id) > 1 ? `titlebar-tab-${page}-${instanceNumber(id)}` : `titlebar-tab-${page}`,
+    kbd: kbdFor(view.command),
+  }
 }
 
 const globals = computed(() => (preview.value ?? props.tabs).map(globalView))
@@ -115,7 +138,7 @@ const addEntries = computed<MenuEntry[]>(() => {
     label: VIEWS[id].label,
     icon: VIEWS[id].icon,
     kbd: kbdFor(VIEWS[id].command),
-    checked: open.has(id),
+    checked: !isMultiViewTabId(id) && open.has(id),
     testid: `titlebar-add-tab-${id}`,
   }))
   const appletEntries: MenuEntry[] = applets.globalTabApplets.value.map((applet) => ({
@@ -156,6 +179,7 @@ const addEntries = computed<MenuEntry[]>(() => {
 function selectAdd(id: string): void {
   addOpen.value = false
   if (id === MANAGE_APPLETS) emit('manage-applets')
+  else if (isMultiViewTabId(id)) emit('open-new', id)
   else emit('activate', id as GlobalTabId)
 }
 
@@ -199,7 +223,49 @@ useEventListener(
   { capture: true },
 )
 
+const renaming = ref<GlobalTabId | null>(null)
+
+function renamable(id: GlobalTabId | null): id is GlobalTabId {
+  return !!id && isMultiViewTabId(viewOfTab(id))
+}
+
+function defaultLabel(id: GlobalTabId): string {
+  const n = instanceNumber(id)
+  const label = VIEWS[viewOfTab(id)!].label
+  return n > 1 ? `${label} ${n}` : label
+}
+
+// The page's own label is no custom name, so saving it unchanged resets the tab.
+function saveRename(name: string): void {
+  const id = renaming.value
+  renaming.value = null
+  if (id) emit('rename', id, name === defaultLabel(id) ? '' : name)
+}
+
 const tabMenuEntries = computed<MenuEntry[]>(() => [
+  ...(renamable(tabMenu.value)
+    ? [
+        {
+          kind: 'action' as const,
+          id: 'rename',
+          label: 'Rename tab…',
+          icon: IconPencil,
+          testid: 'titlebar-tab-menu-rename',
+        },
+        ...(props.names[tabMenu.value]
+          ? [
+              {
+                kind: 'action' as const,
+                id: 'reset-name',
+                label: 'Reset name',
+                icon: IconRotateCcw,
+                testid: 'titlebar-tab-menu-reset-name',
+              },
+            ]
+          : []),
+        { kind: 'separator' as const },
+      ]
+    : []),
   { kind: 'action', id: 'close', label: 'Close tab', icon: IconX, testid: 'titlebar-tab-menu-close' },
   {
     kind: 'action',
@@ -215,7 +281,9 @@ function selectTabMenu(action: string): void {
   const id = tabMenu.value
   tabMenu.value = null
   if (!id) return
-  if (action === 'close') emit('close', id)
+  if (action === 'rename') renaming.value = id
+  else if (action === 'reset-name') emit('rename', id, '')
+  else if (action === 'close') emit('close', id)
   else if (action === 'close-others') for (const other of props.tabs) if (other !== id) emit('close', other)
 }
 
@@ -369,6 +437,16 @@ const tabClass = (selected: boolean) => [
       testid="titlebar-tab-menu"
       @select="selectTabMenu"
       @close="tabMenu = null"
+    />
+
+    <RenameDialog
+      v-if="renaming"
+      title="Rename tab"
+      label="Name"
+      :name="globalView(renaming).label"
+      testid="titlebar-tab-rename"
+      @close="renaming = null"
+      @save="saveRename"
     />
 
     <div ref="addWrap" class="relative shrink-0" style="--wails-draggable: no-drag">

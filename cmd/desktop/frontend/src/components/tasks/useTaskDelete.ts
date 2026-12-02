@@ -1,8 +1,8 @@
 import { useConfirmation } from '@hive/ui/composables/useConfirmation'
 import { useTasks } from '../../stores/useTasks'
 
-export function useTaskDelete() {
-  const { remove } = useTasks()
+export function useTaskDelete(instance: string) {
+  const { remove } = useTasks(instance)
   const confirmation = useConfirmation()
 
   function request(id: string): void {

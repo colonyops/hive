@@ -102,13 +102,15 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
       // query: ?space=<key> picks the space, ?doc=<path> pins a document, and
       // ?session=<author> is the chat or Code session whose newest write is
       // the default document.
-      path: '/drive',
+      path: '/drive/:instance(\\d+)?',
       name: 'drive',
       component: ShellPage,
     },
     // Tasks, Action runs and applets open as title-bar tabs, app-global like
-    // Drive. ?run=<id> selects a run.
-    { path: '/tasks', name: 'tasks', component: ShellPage },
+    // Drive. ?run=<id> selects a run. Drive and Tasks can be open more than
+    // once: :instance names the second and later copies, and no :instance is
+    // the first.
+    { path: '/tasks/:instance(\\d+)?', name: 'tasks', component: ShellPage },
     { path: '/runs', name: 'action-runs', component: ShellPage },
     { path: '/applets/:id', name: 'applet', component: ShellPage },
   ]

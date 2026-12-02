@@ -14,11 +14,11 @@ import TextInput from '@hive/ui/components/ui/TextInput.vue'
 import { dropClass, dropEdge, useDragReorder } from '../../composables/useDragReorder'
 import { moveId, type OrderDropTarget } from '../../lib/listOrder'
 import type { SavedTaskView } from '../../lib/taskViews'
-import { useTaskViews } from '../../stores/useTaskViews'
+import { useTaskInstance } from './taskInstance'
 
 const emit = defineEmits<{ close: [] }>()
 
-const views = useTaskViews()
+const { views } = useTaskInstance()
 const draft = ref<SavedTaskView[]>(views.views.value.map((view) => ({ ...view })))
 
 const changed = computed(() => JSON.stringify(draft.value) !== JSON.stringify(views.views.value))

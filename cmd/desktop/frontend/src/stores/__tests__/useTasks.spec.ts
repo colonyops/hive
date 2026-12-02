@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, watch } from 'vue'
-import { useTasks } from '../useTasks'
+import { forgetTasksInstance, useTasks } from '../useTasks'
 
 const mocks = vi.hoisted(() => ({
   ListTasks: vi.fn(),
@@ -231,5 +231,42 @@ describe('useTasks', () => {
     expect(tasks.repoKeys.value).toEqual(['acme/site', 'acme/other'])
 
     tasks.stopLiveUpdates()
+  })
+
+  it('keeps each Tasks tab in its own state and storage, and the first in the keys it always had', async () => {
+    mocks.ListTasks.mockResolvedValue([task('t1')])
+    const first = useTasks()
+    const second = useTasks('tasks:2')
+    first.setFilter('done')
+    first.setView('board')
+    second.setRepoKey('acme/other')
+    second.select('t1')
+    await flushPromises()
+
+    expect(useTasks('tasks')).toBe(first)
+    expect(second.filter.value).not.toBe('done')
+    expect(second.view.value).not.toBe('board')
+    expect(first.repoKey.value).toBe('')
+    expect(first.selectedId.value).toBeNull()
+    expect(second.selectedId.value).toBe('t1')
+    expect(localStorage.getItem('hive.tasks.filter')).toContain('done')
+    expect(localStorage.getItem('hive.tasks.repo@2')).toContain('acme/other')
+  })
+
+  it('forgets a closed Tasks tab, so one opened under its name starts clean', async () => {
+    useTasks('tasks:2').setFilter('done')
+    await flushPromises()
+    expect(localStorage.getItem('hive.tasks.filter@2')).not.toBeNull()
+
+    forgetTasksInstance('tasks:2')
+    expect(localStorage.getItem('hive.tasks.filter@2')).toBeNull()
+    expect(useTasks('tasks:2').filter.value).not.toBe('done')
+  })
+
+  it('never forgets the first Tasks tab, which a Code session shares', async () => {
+    useTasks().setFilter('done')
+    await flushPromises()
+    forgetTasksInstance('tasks')
+    expect(useTasks().filter.value).toBe('done')
   })
 })

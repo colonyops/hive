@@ -3328,6 +3328,136 @@ describe('App', () => {
     wrapper.unmount()
   })
 
+  it('opens another Tasks tab from the + menu, each with its own layout', async () => {
+    const { wrapper, router } = await mountAppWithRouter()
+    const addTasks = async () => {
+      await wrapper.get('[data-testid="titlebar-add-tab"]').trigger('click')
+      await wrapper.get('[data-testid="titlebar-add-tab-tasks"]').trigger('click')
+      await flushPromises()
+    }
+    const pressed = (mode: string) => wrapper.get(`[data-testid="tasks-view-mode-${mode}"]`).attributes('aria-pressed')
+
+    await addTasks()
+    expect(router.currentRoute.value.fullPath).toBe('/tasks')
+    await addTasks()
+    expect(router.currentRoute.value.fullPath).toBe('/tasks/2')
+    expect(wrapper.get('[data-testid="titlebar-tab-tasks-2"]').text()).toContain('Tasks 2')
+    expect(wrapper.get('[data-testid="titlebar-tab-tasks-2"]').attributes('aria-selected')).toBe('true')
+
+    await wrapper.get('[data-testid="tasks-view-mode-board"]').trigger('click')
+    await flushPromises()
+    expect(pressed('board')).toBe('true')
+
+    await wrapper.get('[data-testid="titlebar-tab-tasks"]').trigger('click')
+    await flushPromises()
+    expect(pressed('list')).toBe('true')
+
+    await wrapper.get('[data-testid="titlebar-tab-tasks-2"]').trigger('click')
+    await flushPromises()
+    expect(pressed('board')).toBe('true')
+    expect(JSON.parse(localStorage.getItem('hive.titlebar.tabs') ?? '[]')).toEqual(['tasks', 'tasks:2'])
+
+    wrapper.unmount()
+  })
+
+  it('brings back the Tasks tab visited last on mod+shift+T', async () => {
+    const { wrapper, router } = await mountAppWithRouter()
+    for (let i = 0; i < 2; i++) {
+      await wrapper.get('[data-testid="titlebar-add-tab"]').trigger('click')
+      await wrapper.get('[data-testid="titlebar-add-tab-tasks"]').trigger('click')
+      await flushPromises()
+    }
+    await wrapper.get('[data-testid="titlebar-mode-hub"]').trigger('click')
+    await flushPromises()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', metaKey: true, shiftKey: true }))
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/tasks/2')
+
+    wrapper.unmount()
+  })
+
+  it('starts a closed Tasks tab over when the + menu opens it again', async () => {
+    const { wrapper, router } = await mountAppWithRouter()
+    for (let i = 0; i < 2; i++) {
+      await wrapper.get('[data-testid="titlebar-add-tab"]').trigger('click')
+      await wrapper.get('[data-testid="titlebar-add-tab-tasks"]').trigger('click')
+      await flushPromises()
+    }
+    await wrapper.get('[data-testid="tasks-view-mode-board"]').trigger('click')
+    await flushPromises()
+    expect(localStorage.getItem('hive.tasks.view@2')).toContain('board')
+
+    await wrapper.get('[data-testid="titlebar-tab-tasks-2-close"]').trigger('click')
+    await flushPromises()
+    expect(localStorage.getItem('hive.tasks.view@2')).toBeNull()
+    expect(router.currentRoute.value.fullPath).toBe('/tasks')
+
+    await wrapper.get('[data-testid="titlebar-add-tab"]').trigger('click')
+    await wrapper.get('[data-testid="titlebar-add-tab-tasks"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/tasks/2')
+    expect(wrapper.get('[data-testid="tasks-view-mode-list"]').attributes('aria-pressed')).toBe('true')
+
+    wrapper.unmount()
+  })
+
+  it('opens another Drive tab from the + menu and remembers where each one was', async () => {
+    const { wrapper, router } = await mountAppWithRouter()
+    for (let i = 0; i < 2; i++) {
+      await wrapper.get('[data-testid="titlebar-add-tab"]').trigger('click')
+      await wrapper.get('[data-testid="titlebar-add-tab-drive"]').trigger('click')
+      await flushPromises()
+    }
+    expect(router.currentRoute.value.fullPath).toBe('/drive/2')
+    await router.replace({ name: 'drive', params: { instance: '2' }, query: { space: 'acme/site' } })
+    await flushPromises()
+
+    await wrapper.get('[data-testid="titlebar-tab-drive"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/drive')
+    expect(JSON.parse(localStorage.getItem('hive.titlebar.paths') ?? '{}')).toMatchObject({
+      drive: '/drive',
+      'drive:2': '/drive/2?space=acme/site',
+    })
+
+    await wrapper.get('[data-testid="titlebar-tab-drive-2"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/drive/2?space=acme/site')
+
+    wrapper.unmount()
+  })
+
+  it('brings back the open Drive copy on mod+shift+P rather than opening another', async () => {
+    const { wrapper, router } = await mountAppWithRouter()
+    for (let i = 0; i < 2; i++) {
+      await wrapper.get('[data-testid="titlebar-add-tab"]').trigger('click')
+      await wrapper.get('[data-testid="titlebar-add-tab-drive"]').trigger('click')
+      await flushPromises()
+    }
+    await wrapper.get('[data-testid="titlebar-tab-drive-close"]').trigger('click')
+    await wrapper.get('[data-testid="titlebar-mode-hub"]').trigger('click')
+    await flushPromises()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', metaKey: true, shiftKey: true }))
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/drive/2')
+    expect(JSON.parse(localStorage.getItem('hive.titlebar.tabs') ?? '[]')).toEqual(['drive:2'])
+
+    wrapper.unmount()
+  })
+
+  it('keeps only the stored paths of Drive and Tasks tabs still in the strip', async () => {
+    localStorage.setItem('hive.titlebar.tabs', JSON.stringify(['drive:2']))
+    localStorage.setItem(
+      'hive.titlebar.paths',
+      JSON.stringify({ 'drive:2': '/drive/2?space=a', 'tasks:3': '/tasks/3', 'applet:x': '/applets/x' }),
+    )
+    const { wrapper } = await mountAppWithRouter()
+    expect(JSON.parse(localStorage.getItem('hive.titlebar.paths') ?? '{}')).toEqual({ 'drive:2': '/drive/2?space=a' })
+    wrapper.unmount()
+  })
+
   it('replaces the hand-written tasks palette row with the bindable command, carrying its live shortcut', async () => {
     const wrapper = await mountApp()
     const { results, query } = useCommandPalette()

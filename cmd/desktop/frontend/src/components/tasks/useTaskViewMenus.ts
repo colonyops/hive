@@ -27,9 +27,9 @@ function splitId(id: string): [TaskFilterField | null, string] {
 }
 
 /** The view switcher's menu and the Filter menu. Both read and write the search box's query. */
-export function useTaskViewMenus(items: Ref<readonly TaskItem[]>) {
-  const views = useTaskViews()
-  const { repoKey, repoKeys } = useTasks()
+export function useTaskViewMenus(items: Ref<readonly TaskItem[]>, instance: string) {
+  const views = useTaskViews(instance)
+  const { repoKey, repoKeys } = useTasks(instance)
 
   const knownTags = computed(() => {
     const tags = new Map<string, string>()
