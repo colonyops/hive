@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import { useAppTabs } from '../useAppTabs'
 
 describe('useAppTabs', () => {
@@ -54,6 +55,31 @@ describe('useAppTabs', () => {
     expect(tabs.latest('tasks')).toBe('tasks:2')
     tabs.remove('tasks:2')
     expect(tabs.latest('tasks')).toBe('tasks')
+  })
+
+  it('names a Drive or Tasks tab, and a blank name goes back to the default', async () => {
+    const tabs = useAppTabs()
+    tabs.add('tasks:2')
+    tabs.add('runs')
+    tabs.rename('tasks:2', '  Release triage ')
+    tabs.rename('runs', 'Mine')
+    expect(tabs.names.value).toEqual({ 'tasks:2': 'Release triage' })
+    await nextTick()
+    expect(JSON.parse(localStorage.getItem('hive.titlebar.names') ?? '{}')).toEqual({ 'tasks:2': 'Release triage' })
+
+    tabs.rename('tasks:2', '  ')
+    expect(tabs.names.value).toEqual({})
+  })
+
+  it('drops a name with its tab, and ignores one for a tab not in the strip', () => {
+    localStorage.setItem('hive.titlebar.tabs', JSON.stringify(['drive:2']))
+    localStorage.setItem('hive.titlebar.names', JSON.stringify({ 'drive:2': 'Specs', 'tasks:3': 'Old', settings: 'X' }))
+    const tabs = useAppTabs()
+    expect(tabs.names.value).toEqual({ 'drive:2': 'Specs' })
+
+    tabs.remove('drive:2')
+    tabs.add('drive:2')
+    expect(tabs.names.value).toEqual({})
   })
 
   it('falls back to Inbox with nothing visited', () => {

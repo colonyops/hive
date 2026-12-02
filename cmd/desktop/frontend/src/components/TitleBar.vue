@@ -53,6 +53,7 @@ const props = defineProps<{
   mode?: AppMode
   activeTab?: AppTabId | null
   tabs?: readonly GlobalTabId[]
+  tabNames?: Readonly<Record<string, string>>
   activityActive?: boolean
   errorCount?: number
   unseenActivity?: number
@@ -73,6 +74,7 @@ const emit = defineEmits<{
   'close-tab': [id: GlobalTabId]
   'move-tab': [id: GlobalTabId, before: GlobalTabId | null]
   'open-new-tab': [view: MultiViewTabId]
+  'rename-tab': [id: GlobalTabId, name: string]
   'manage-applets': []
   back: []
   forward: []
@@ -172,10 +174,12 @@ function onTitlebarDblclick(event: MouseEvent): void {
         class="ml-1.5"
         :active-tab="activeTab ?? null"
         :tabs="tabs ?? []"
+        :names="tabNames ?? {}"
         @activate="emit('activate-tab', $event)"
         @close="emit('close-tab', $event)"
         @move="(id, before) => emit('move-tab', id, before)"
         @open-new="emit('open-new-tab', $event)"
+        @rename="(id, name) => emit('rename-tab', id, name)"
         @manage-applets="emit('manage-applets')"
       />
     </div>

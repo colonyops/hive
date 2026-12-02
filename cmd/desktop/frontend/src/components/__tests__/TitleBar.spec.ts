@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import TitleBar from '../TitleBar.vue'
 
 describe('TitleBar', () => {
@@ -227,6 +227,56 @@ describe('TitleBar', () => {
     expect(wrapper.get('[data-testid="titlebar-tab-tasks"]').attributes('aria-label')).toBe('Tasks')
     expect(wrapper.get('[data-testid="titlebar-tab-tasks-2"]').attributes('aria-label')).toBe('Tasks 2')
     expect(wrapper.get('[data-testid="titlebar-tab-tasks-2"]').attributes('aria-selected')).toBe('true')
+  })
+
+  it('renames a Drive or Tasks tab from its menu, and resets a custom name', async () => {
+    const wrapper = mount(TitleBar, {
+      props: {
+        profileName: 'Triage',
+        activeTab: 'tasks:2',
+        tabs: ['settings', 'tasks:2'],
+        tabNames: { 'tasks:2': 'Release triage' },
+      },
+      attachTo: document.body,
+    })
+    const el = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    const openMenu = async (tab: string) => {
+      await wrapper.get(`[data-testid="${tab}-wrap"]`).trigger('contextmenu')
+      await flushPromises()
+    }
+    const rename = async (name: string) => {
+      await openMenu('titlebar-tab-tasks-2')
+      el('titlebar-tab-menu-rename')!.click()
+      await flushPromises()
+      const input = el('titlebar-tab-rename-input') as HTMLInputElement
+      input.value = name
+      input.dispatchEvent(new Event('input'))
+      await flushPromises()
+      el('titlebar-tab-rename-save')!.click()
+      await flushPromises()
+    }
+    expect(wrapper.get('[data-testid="titlebar-tab-tasks-2"]').attributes('aria-label')).toBe('Release triage')
+
+    await openMenu('titlebar-tab-settings')
+    expect(el('titlebar-tab-menu-close')).not.toBeNull()
+    expect(el('titlebar-tab-menu-rename')).toBeNull()
+
+    await openMenu('titlebar-tab-tasks-2')
+    el('titlebar-tab-menu-reset-name')!.click()
+    expect(wrapper.emitted('rename-tab')).toEqual([['tasks:2', '']])
+
+    await openMenu('titlebar-tab-tasks-2')
+    el('titlebar-tab-menu-rename')!.click()
+    await flushPromises()
+    expect((el('titlebar-tab-rename-input') as HTMLInputElement).value).toBe('Release triage')
+    el('titlebar-tab-rename-cancel')!.click()
+    await flushPromises()
+
+    await rename('Bugs')
+    expect(wrapper.emitted('rename-tab')?.at(-1)).toEqual(['tasks:2', 'Bugs'])
+    await rename('Tasks 2')
+    expect(wrapper.emitted('rename-tab')?.at(-1)).toEqual(['tasks:2', ''])
+    wrapper.unmount()
   })
 
   it('closes a global tab on a middle click', async () => {

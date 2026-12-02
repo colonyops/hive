@@ -134,6 +134,7 @@ const appTabs = useAppTabs()
         :mode="mode"
         :active-tab="appMode.activeTab.value"
         :tabs="appTabs.tabs.value"
+        :tab-names="appTabs.names.value"
         :activity-active="activityOpen"
         :error-count="reveal.errorCount.value"
         :unseen-activity="unseenActivity"
@@ -152,6 +153,7 @@ const appTabs = useAppTabs()
         @close-tab="appMode.closeTab"
         @move-tab="appTabs.move"
         @open-new-tab="appMode.openNewInstance"
+        @rename-tab="appTabs.rename"
         @manage-applets="nav.selectApplicationSettingsSection('applets')"
         @back="router.back()"
         @forward="router.forward()"
@@ -227,6 +229,7 @@ const appTabs = useAppTabs()
         <div v-show="appletActive" class="flex min-h-0 min-w-0 flex-1 flex-col">
           <AppletPageTabs
             :tabs="appTabs.tabs.value"
+            :tab-names="appTabs.names.value"
             :active-id="appMode.openAppletId.value"
             :on-screen="appletActive && !palette.open.value && !activityOpen"
             @close="appMode.closeTab"
