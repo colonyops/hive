@@ -220,24 +220,38 @@ describe('TitleBar', () => {
     expect(wrapper.emitted('activate-tab')).toHaveLength(1)
   })
 
+  it('names a second copy of a page by its number', () => {
+    const wrapper = mount(TitleBar, {
+      props: { profileName: 'Triage', activeTab: 'tasks:2', tabs: ['tasks', 'tasks:2'] },
+    })
+    expect(wrapper.get('[data-testid="titlebar-tab-tasks"]').attributes('aria-label')).toBe('Tasks')
+    expect(wrapper.get('[data-testid="titlebar-tab-tasks-2"]').attributes('aria-label')).toBe('Tasks 2')
+    expect(wrapper.get('[data-testid="titlebar-tab-tasks-2"]').attributes('aria-selected')).toBe('true')
+  })
+
   it('closes a global tab on a middle click', async () => {
     const wrapper = mount(TitleBar, { props: { profileName: 'Triage', activeTab: 'inbox', tabs: ['drive'] } })
     await wrapper.get('[data-testid="titlebar-tab-drive-wrap"]').trigger('auxclick', { button: 1 })
     expect(wrapper.emitted('close-tab')).toEqual([['drive']])
   })
 
-  it('adds a page from the + menu, marking the ones already open', async () => {
+  it('adds a page from the + menu, marking the single pages already open', async () => {
     const wrapper = mount(TitleBar, {
-      props: { profileName: 'Triage', activeTab: 'inbox', tabs: ['drive'] },
+      props: { profileName: 'Triage', activeTab: 'inbox', tabs: ['settings', 'drive'] },
       attachTo: document.body,
     })
     await wrapper.get('[data-testid="titlebar-add-tab"]').trigger('click')
     expect(wrapper.get('[data-testid="titlebar-add-tab-menu"]').text()).toContain('No applets yet')
-    expect(wrapper.get('[data-testid="titlebar-add-tab-drive"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('[data-testid="titlebar-add-tab-settings"]').attributes('aria-checked')).toBe('true')
+    expect(wrapper.get('[data-testid="titlebar-add-tab-drive"]').attributes('aria-checked')).not.toBe('true')
 
-    await wrapper.get('[data-testid="titlebar-add-tab-tasks"]').trigger('click')
-    expect(wrapper.emitted('activate-tab')).toEqual([['tasks']])
+    await wrapper.get('[data-testid="titlebar-add-tab-runs"]').trigger('click')
+    expect(wrapper.emitted('activate-tab')).toEqual([['runs']])
     expect(wrapper.find('[data-testid="titlebar-add-tab-menu"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="titlebar-add-tab"]').trigger('click')
+    await wrapper.get('[data-testid="titlebar-add-tab-drive"]').trigger('click')
+    expect(wrapper.emitted('open-new-tab')).toEqual([['drive']])
 
     await wrapper.get('[data-testid="titlebar-add-tab"]').trigger('click')
     await wrapper.get('[data-testid="titlebar-add-tab-manage-applets"]').trigger('click')

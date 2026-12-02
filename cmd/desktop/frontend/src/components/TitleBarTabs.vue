@@ -28,10 +28,12 @@ import { appletIdOfTabId, appletTabId, isAppletTabId } from '../lib/appletTabs'
 import {
   VIEW_TABS,
   instanceNumber,
+  isMultiViewTabId,
   tabStripDensity,
   viewOfTab,
   type AppTabId,
   type GlobalTabId,
+  type MultiViewTabId,
   type PinnedTabId,
   type ViewTabId,
 } from '../lib/appTabs'
@@ -47,6 +49,8 @@ const emit = defineEmits<{
   activate: [id: AppTabId]
   close: [id: GlobalTabId]
   move: [id: GlobalTabId, before: GlobalTabId | null]
+  /** The "+" menu's Drive or Tasks, which opens another copy rather than the one already open. */
+  'open-new': [view: MultiViewTabId]
   'manage-applets': []
 }>()
 
@@ -125,7 +129,7 @@ const addEntries = computed<MenuEntry[]>(() => {
     label: VIEWS[id].label,
     icon: VIEWS[id].icon,
     kbd: kbdFor(VIEWS[id].command),
-    checked: open.has(id),
+    checked: !isMultiViewTabId(id) && open.has(id),
     testid: `titlebar-add-tab-${id}`,
   }))
   const appletEntries: MenuEntry[] = applets.globalTabApplets.value.map((applet) => ({
@@ -166,6 +170,7 @@ const addEntries = computed<MenuEntry[]>(() => {
 function selectAdd(id: string): void {
   addOpen.value = false
   if (id === MANAGE_APPLETS) emit('manage-applets')
+  else if (isMultiViewTabId(id)) emit('open-new', id)
   else emit('activate', id as GlobalTabId)
 }
 

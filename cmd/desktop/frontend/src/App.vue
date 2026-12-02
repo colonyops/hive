@@ -151,6 +151,7 @@ const appTabs = useAppTabs()
         @activate-tab="appMode.activateTab"
         @close-tab="appMode.closeTab"
         @move-tab="appTabs.move"
+        @open-new-tab="appMode.openNewInstance"
         @manage-applets="nav.selectApplicationSettingsSection('applets')"
         @back="router.back()"
         @forward="router.forward()"
@@ -198,17 +199,22 @@ const appTabs = useAppTabs()
           @close="appMode.closeTab('settings')"
           @select-category="nav.selectApplicationSettingsSection"
         />
+        <!-- Keyed by the tab, so a second Drive or Tasks tab is its own page
+             with its own state rather than this one re-rendered. -->
         <DrivePage
           v-if="driveActive"
+          :key="appMode.activeInstance.value ?? 'drive'"
           :scope="appMode.driveScope.value"
           :sidebar-collapsed="appMode.driveSidebarCollapsed.value"
           @update:scope="appMode.updateDriveScope"
-          @close="appMode.closeTab('drive')"
+          @close="appMode.closeTab(appMode.activeInstance.value ?? 'drive')"
           @open-url="feed.openUrl"
           @setup="nav.selectApplicationSettingsSection('mcp')"
         />
         <TasksView
           v-if="tasksActive"
+          :key="appMode.activeInstance.value ?? 'tasks'"
+          :instance="appMode.activeInstance.value ?? 'tasks'"
           embedded
           :keys-active="!palette.open.value && !activityOpen && !applets.open.value"
         />

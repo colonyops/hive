@@ -14,7 +14,7 @@ import IconArrowUpCircle from '~icons/lucide/arrow-up-circle'
 import AppletTitlebarSlot from './applets/AppletTitlebarSlot.vue'
 import JobsPopover from './JobsPopover.vue'
 import TitleBarTabs from './TitleBarTabs.vue'
-import type { AppMode, AppTabId, GlobalTabId } from '../lib/appTabs'
+import type { AppMode, AppTabId, GlobalTabId, MultiViewTabId } from '../lib/appTabs'
 import type { Job } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/app/jobs/models'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import Kbd from '@hive/ui/components/ui/Kbd.vue'
@@ -72,6 +72,7 @@ const emit = defineEmits<{
   'activate-tab': [id: AppTabId]
   'close-tab': [id: GlobalTabId]
   'move-tab': [id: GlobalTabId, before: GlobalTabId | null]
+  'open-new-tab': [view: MultiViewTabId]
   'manage-applets': []
   back: []
   forward: []
@@ -174,6 +175,7 @@ function onTitlebarDblclick(event: MouseEvent): void {
         @activate="emit('activate-tab', $event)"
         @close="emit('close-tab', $event)"
         @move="(id, before) => emit('move-tab', id, before)"
+        @open-new="emit('open-new-tab', $event)"
         @manage-applets="emit('manage-applets')"
       />
     </div>

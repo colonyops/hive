@@ -104,7 +104,6 @@ export function useAppCommands(deps: AppCommandDeps) {
   })
 
   const applets = useApplets()
-  const tasks = useTasks()
   const appTabs = useAppTabs()
 
   // Launchers are palette and keymap commands before any pop-up has opened.
@@ -151,7 +150,7 @@ export function useAppCommands(deps: AppCommandDeps) {
       // Only opening re-resolves the scope, and no resolved repo leaves the
       // persisted last-picked scope alone.
       if (!appMode.tasksActive.value && terminalActive.value && appMode.codeSessionRepoKey.value) {
-        tasks.setRepoKey(appMode.codeSessionRepoKey.value)
+        useTasks(appMode.targetOf('tasks')).setRepoKey(appMode.codeSessionRepoKey.value)
       }
       appMode.toggleTab('tasks')
     },

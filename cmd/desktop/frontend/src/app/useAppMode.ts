@@ -6,15 +6,21 @@ import { docsScopeOf } from '../components/terminal/panelViews'
 import { workspaceSpaceKey, type DriveAuthor, type DriveScope } from '../lib/drive'
 import {
   globalTabLocation,
+  instanceNumber,
+  isMultiViewTabId,
   isPinnedTabId,
   modeOfTab,
+  nextViewInstance,
   tabOfRoute,
+  viewOfTab,
   type AppMode,
   type AppTabId,
   type GlobalTabId,
+  type MultiViewTabId,
 } from '../lib/appTabs'
 import { useAgentSessionsAll } from '../stores/useAgentSessionsAll'
 import { useAppTabs } from '../stores/useAppTabs'
+import { forgetTasksInstance } from '../stores/useTasks'
 import { useDriveReview } from '../stores/useDriveReview'
 import { useChatPanelLayouts, usePanelLayouts } from '../stores/usePanelLayouts'
 import { useTerminalSessions } from '../stores/useTerminalSessions'
@@ -97,7 +103,8 @@ export function useAppMode(
   const tabs = useAppTabs()
   let lastHubPath = ''
   let lastTerminalPath = ''
-  const lastGlobalPaths = new Map<GlobalTabId, string>()
+  // Persisted, so each Drive and Tasks tab comes back on its own page after a relaunch.
+  const lastGlobalPaths = useStorage<Record<string, string>>('hive.titlebar.paths', {})
   const lastAgentsPath = useStorage('hive.mode.agents.path', '')
   if (!lastAgentsPath.value.startsWith('/workspaces')) lastAgentsPath.value = ''
 
@@ -113,7 +120,7 @@ export function useAppMode(
       else {
         // A link, a chord or the palette can open a page that is not in the strip yet.
         tabs.add(tab)
-        lastGlobalPaths.set(tab, path)
+        lastGlobalPaths.value = { ...lastGlobalPaths.value, [tab]: path }
       }
     },
     { immediate: true },
@@ -133,20 +140,53 @@ export function useAppMode(
       return
     }
     tabs.add(id)
-    void router.push(lastGlobalPaths.get(id) ?? globalTabLocation(id))
+    void router.push(lastPathOf(id) ?? globalTabLocation(id))
+  }
+
+  // A stored path from an older build, or a hand edit, must not open a different tab.
+  function lastPathOf(id: GlobalTabId): string | undefined {
+    const path = lastGlobalPaths.value[id]
+    if (!path) return undefined
+    const resolved = router.resolve(path)
+    return tabOfRoute(resolved.name, resolved.params) === id ? path : undefined
   }
 
   function closeTab(id: GlobalTabId): void {
     const wasActive = activeTab.value === id
     tabs.remove(id)
-    lastGlobalPaths.delete(id)
+    const { [id]: _closed, ...paths } = lastGlobalPaths.value
+    lastGlobalPaths.value = paths
+    if (viewOfTab(id) === 'tasks') forgetTasksInstance(id)
     if (wasActive) activateTab(tabs.previous(id))
   }
 
-  /** A chord's toggle: brings the tab forward, or steps back from it without closing it. */
+  /** The "+" menu's Drive or Tasks: always a new tab, beside any already open. */
+  function openNewInstance(view: MultiViewTabId): void {
+    activateTab(nextViewInstance(view, tabs.tabs.value))
+  }
+
+  /** The tab showing `view` that a chord or link means: the one in front, else the one visited last. */
+  function targetOf(view: MultiViewTabId): GlobalTabId {
+    const front = activeTab.value
+    if (front && !isPinnedTabId(front) && viewOfTab(front) === view) return front
+    return tabs.latest(view) ?? view
+  }
+
+  /** The Drive or Tasks tab in front, or null. Its page renders that tab's own state. */
+  const activeInstance = computed<GlobalTabId | null>(() => {
+    const front = activeTab.value
+    return front && !isPinnedTabId(front) && isMultiViewTabId(viewOfTab(front)) ? front : null
+  })
+
+  /**
+   * A chord's toggle: brings the tab forward, or steps back from it without
+   * closing it. For Drive or Tasks it means whichever copy is in front or was
+   * visited last.
+   */
   function toggleTab(id: GlobalTabId): void {
-    if (activeTab.value === id) activateTab(tabs.previous(id))
-    else activateTab(id)
+    const target = isMultiViewTabId(id) ? targetOf(id) : id
+    if (activeTab.value === target) activateTab(tabs.previous(target))
+    else activateTab(target)
   }
 
   // A run rides the query, so a link opens on it and Back walks the runs opened. A pick
@@ -265,7 +305,8 @@ export function useAppMode(
     if (scope.space) query.space = scope.space
     if (scope.path) query.doc = scope.path
     if (scope.session) query.session = scope.session
-    return { name: 'drive' as const, query }
+    const n = instanceNumber(targetOf('drive'))
+    return { name: 'drive' as const, params: n > 1 ? { instance: String(n) } : {}, query }
   }
 
   function openDrive(scope: DriveScope): void {
@@ -317,6 +358,9 @@ export function useAppMode(
     activateTab,
     closeTab,
     toggleTab,
+    openNewInstance,
+    targetOf,
+    activeInstance,
     tasksActive,
     runsActive,
     runsRunId,
