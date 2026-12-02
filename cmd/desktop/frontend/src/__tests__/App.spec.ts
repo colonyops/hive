@@ -3428,6 +3428,36 @@ describe('App', () => {
     wrapper.unmount()
   })
 
+  it('brings back the open Drive copy on mod+shift+P rather than opening another', async () => {
+    const { wrapper, router } = await mountAppWithRouter()
+    for (let i = 0; i < 2; i++) {
+      await wrapper.get('[data-testid="titlebar-add-tab"]').trigger('click')
+      await wrapper.get('[data-testid="titlebar-add-tab-drive"]').trigger('click')
+      await flushPromises()
+    }
+    await wrapper.get('[data-testid="titlebar-tab-drive-close"]').trigger('click')
+    await wrapper.get('[data-testid="titlebar-mode-hub"]').trigger('click')
+    await flushPromises()
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', metaKey: true, shiftKey: true }))
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/drive/2')
+    expect(JSON.parse(localStorage.getItem('hive.titlebar.tabs') ?? '[]')).toEqual(['drive:2'])
+
+    wrapper.unmount()
+  })
+
+  it('keeps only the stored paths of Drive and Tasks tabs still in the strip', async () => {
+    localStorage.setItem('hive.titlebar.tabs', JSON.stringify(['drive:2']))
+    localStorage.setItem(
+      'hive.titlebar.paths',
+      JSON.stringify({ 'drive:2': '/drive/2?space=a', 'tasks:3': '/tasks/3', 'applet:x': '/applets/x' }),
+    )
+    const { wrapper } = await mountAppWithRouter()
+    expect(JSON.parse(localStorage.getItem('hive.titlebar.paths') ?? '{}')).toEqual({ 'drive:2': '/drive/2?space=a' })
+    wrapper.unmount()
+  })
+
   it('replaces the hand-written tasks palette row with the bindable command, carrying its live shortcut', async () => {
     const wrapper = await mountApp()
     const { results, query } = useCommandPalette()

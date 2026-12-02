@@ -7,6 +7,7 @@ import { workspaceSpaceKey, type DriveAuthor, type DriveScope } from '../lib/dri
 import {
   globalTabLocation,
   instanceNumber,
+  isGlobalTabId,
   isMultiViewTabId,
   isPinnedTabId,
   modeOfTab,
@@ -103,8 +104,13 @@ export function useAppMode(
   const tabs = useAppTabs()
   let lastHubPath = ''
   let lastTerminalPath = ''
-  // Persisted, so each Drive and Tasks tab comes back on its own page after a relaunch.
-  const lastGlobalPaths = useStorage<Record<string, string>>('hive.titlebar.paths', {})
+  const lastGlobalPaths = new Map<GlobalTabId, string>()
+  // Drive's and Tasks' persist, so each of their tabs comes back on its own page
+  // after a relaunch. A tab no longer in the strip has no path to come back to.
+  const storedViewPaths = useStorage<Record<string, string>>('hive.titlebar.paths', {})
+  storedViewPaths.value = Object.fromEntries(
+    Object.entries(storedViewPaths.value).filter(([id]) => isGlobalTabId(id) && tabs.has(id)),
+  )
   const lastAgentsPath = useStorage('hive.mode.agents.path', '')
   if (!lastAgentsPath.value.startsWith('/workspaces')) lastAgentsPath.value = ''
 
@@ -120,7 +126,8 @@ export function useAppMode(
       else {
         // A link, a chord or the palette can open a page that is not in the strip yet.
         tabs.add(tab)
-        lastGlobalPaths.value = { ...lastGlobalPaths.value, [tab]: path }
+        if (isMultiViewTabId(viewOfTab(tab))) storedViewPaths.value = { ...storedViewPaths.value, [tab]: path }
+        else lastGlobalPaths.set(tab, path)
       }
     },
     { immediate: true },
@@ -145,7 +152,7 @@ export function useAppMode(
 
   // A stored path from an older build, or a hand edit, must not open a different tab.
   function lastPathOf(id: GlobalTabId): string | undefined {
-    const path = lastGlobalPaths.value[id]
+    const path = lastGlobalPaths.get(id) ?? storedViewPaths.value[id]
     if (!path) return undefined
     const resolved = router.resolve(path)
     return tabOfRoute(resolved.name, resolved.params) === id ? path : undefined
@@ -154,8 +161,11 @@ export function useAppMode(
   function closeTab(id: GlobalTabId): void {
     const wasActive = activeTab.value === id
     tabs.remove(id)
-    const { [id]: _closed, ...paths } = lastGlobalPaths.value
-    lastGlobalPaths.value = paths
+    lastGlobalPaths.delete(id)
+    if (id in storedViewPaths.value) {
+      const { [id]: _closed, ...paths } = storedViewPaths.value
+      storedViewPaths.value = paths
+    }
     if (viewOfTab(id) === 'tasks') forgetTasksInstance(id)
     if (wasActive) activateTab(tabs.previous(id))
   }
@@ -322,7 +332,7 @@ export function useAppMode(
   function toggleDrive(): void {
     if (mode.value === 'drive') toggleTab('drive')
     else if (viewDriveScope.value) openDrive(viewDriveScope.value)
-    else activateTab('drive')
+    else activateTab(targetOf('drive'))
   }
 
   // The hidden-inset title bar loses the native double-click-to-zoom, so it is

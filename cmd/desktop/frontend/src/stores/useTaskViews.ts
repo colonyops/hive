@@ -1,11 +1,6 @@
 import { useStorage } from '@vueuse/core'
 import { computed, readonly } from 'vue'
 import {
-  SetTaskViews as PersistTaskViews,
-  TaskViews as GetTaskViews,
-} from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/settingsservice'
-import type { TaskView as WireTaskView } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
-import {
   BUILT_IN_TASK_VIEWS,
   normalizeTaskQuery,
   parseTaskQuery,
@@ -14,25 +9,14 @@ import {
   type SavedTaskView,
   type TaskFilterField,
 } from '../lib/taskViews'
-import { defineKeyedStore, defineStore } from './defineStore'
+import { createLogger } from '../lib/log'
+import { defineKeyedStore } from './defineStore'
 import { taskStorageKey, TASKS_FIRST_INSTANCE } from './taskInstances'
-import { usePersistedSetting } from './usePersistedSetting'
+import { useSavedTaskViews } from './useSavedTaskViews'
 
-function fromWire(views: WireTaskView[] | null): SavedTaskView[] {
-  return (views ?? []).map((view) => ({ id: view.id, name: view.name, query: view.query ?? '' }))
-}
+const log = createLogger('task-views')
 
 const QUERY_KEY = 'hive.tasks.query'
-
-/** The saved views, which every Tasks tab shares. */
-const useSavedTaskViews = defineStore('savedTaskViews', () =>
-  usePersistedSetting<SavedTaskView[]>({
-    initial: [],
-    read: async () => fromWire(await GetTaskViews()),
-    write: (next) => PersistTaskViews(next.map((view) => ({ ...view }))),
-    label: 'the task views',
-  }),
-)
 
 /**
  * One Tasks tab's search box, over the saved views. The query is the state; a
@@ -106,7 +90,7 @@ export function forgetTaskViews(instance: string): void {
   taskViewsStores.forget(instance)
   try {
     localStorage.removeItem(taskStorageKey(QUERY_KEY, instance))
-  } catch {
-    // Storage that refuses a removal keeps a query nobody reads.
+  } catch (error) {
+    log.debug('could not clear a closed Tasks tab from storage', error)
   }
 }

@@ -221,7 +221,11 @@ export function useTasks(instance: string = TASKS_FIRST_INSTANCE) {
   return tasksStores.use(instance)
 }
 
-/** A closed Tasks tab's state goes with it, so a new tab under the same name starts clean. */
+/**
+ * A closed Tasks tab's state goes with it, so a new tab under the same name
+ * starts clean. The first instance keeps its state, as the single Tasks tab
+ * always did, because a Code session's Tasks tab shares it.
+ */
 export function forgetTasksInstance(instance: string): void {
   if (instance === TASKS_FIRST_INSTANCE) return
   tasksStores.forget(instance)

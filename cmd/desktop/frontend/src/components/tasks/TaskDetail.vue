@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The selected task, laid out after Linear's issue panel. The list docks it in
 // TaskDetailPane; the board opens it in a drawer. Self-contained via useTaskInstance()
-// (the same module singleton TasksView reads) rather than props/emit — it owns
+// (the Tasks tab's state, which TasksView provides) rather than props/emit — it owns
 // everything about the selection: identity, the status control, description,
 // sub-tasks, blockers, activity, and delete.
 import InlineError from '@hive/ui/components/ui/InlineError.vue'
