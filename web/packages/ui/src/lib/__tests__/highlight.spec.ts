@@ -28,6 +28,29 @@ describe('highlight', () => {
     expect(highlight(code, 'go')).toContain('class="shiki')
   })
 
+  it('waits for queued fences to drain without settling them in one pass', async () => {
+    const { highlight, idle } = useCodeHighlight()
+    const fences = Array.from({ length: 5 }, (_, i) => `x := ${i}`)
+    const render = () => fences.map((code) => highlight(code, 'go'))
+    expect(render().every((html) => html === null)).toBe(true)
+    await idle()
+    expect(render().every((html) => html?.includes('class="shiki'))).toBe(true)
+  })
+
+  it('loads a theme switched to before it waits for the queue', async () => {
+    const { theme } = fakePlatform
+    const { highlight, idle } = useCodeHighlight()
+    theme.value = 'tokyo-night'
+    try {
+      await idle()
+      highlight('func idle() {}\n', 'go')
+      await idle()
+      expect(highlight('func idle() {}\n', 'go')).toContain('class="shiki')
+    } finally {
+      theme.value = 'dark'
+    }
+  })
+
   it('highlights a one-line Go struct with a block comment without stalling', async () => {
     const code =
       'type SignIn struct{ store Store; allow func(string) bool; users map[string]string /* email -> hash */; outbox OutboxStore; limits Limits; now func() time.Time; code func() string }\n'
@@ -149,6 +172,7 @@ describe('highlight with a failing engine', () => {
   it('leaves every fence unhighlighted when the engine does not load', async () => {
     const store = await storeWith(() => Promise.reject(new Error('no wasm')))
     await expect(store.load()).resolves.toBeUndefined()
+    await expect(store.idle()).resolves.toBeUndefined()
     expect(store.highlight('x', 'go')).toBeNull()
   })
 

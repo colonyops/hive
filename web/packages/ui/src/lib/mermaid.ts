@@ -1,4 +1,5 @@
 import type { MermaidConfig } from 'mermaid'
+import { lightThemes, type Theme } from './themes'
 
 export interface MermaidPalette {
   background: string
@@ -81,6 +82,32 @@ function config(palette: MermaidPalette): MermaidConfig {
       activationBorderColor: palette.border,
     },
   }
+}
+
+function cssValue(styles: CSSStyleDeclaration, name: string, fallback: string): string {
+  return styles.getPropertyValue(name).trim() || fallback
+}
+
+/** The palette of the app theme in view, read from the document's theme tokens. */
+export function documentMermaidPalette(theme: Theme): MermaidPalette {
+  const styles = getComputedStyle(document.documentElement)
+  return {
+    background: cssValue(styles, '--hv-pane', '#151922'),
+    surface: cssValue(styles, '--hv-raised', '#1b2029'),
+    surfaceAlt: cssValue(styles, '--hv-chip', '#232a36'),
+    border: cssValue(styles, '--hv-strong', '#414d5e'),
+    text: cssValue(styles, '--hv-text', '#e9edf4'),
+    mutedText: cssValue(styles, '--hv-text-2', '#a6b0c0'),
+    accent: cssValue(styles, '--hv-accent', '#f5b23f'),
+    darkMode: !lightThemes.has(theme),
+    fontFamily: cssValue(styles, '--font-sans', 'Inter, system-ui, sans-serif'),
+  }
+}
+
+export function mermaidErrorMessage(value: unknown): string {
+  if (!(value instanceof Error) || !value.message.trim()) return 'Could not render Mermaid diagram.'
+  const detail = value.message.trim().split('\n', 1)[0]
+  return `Could not render Mermaid diagram: ${detail}`
 }
 
 export function renderMermaid(source: string, palette: MermaidPalette): Promise<string> {

@@ -6,7 +6,10 @@ import type { ReaderDocument } from '../../../lib/document'
 const mermaid = vi.hoisted(() => ({
   render: vi.fn().mockResolvedValue('<svg viewBox="0 0 100 40"><text>Request</text></svg>'),
 }))
-vi.mock('../../../lib/mermaid', () => ({ renderMermaid: mermaid.render }))
+vi.mock('../../../lib/mermaid', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/mermaid')>()),
+  renderMermaid: mermaid.render,
+}))
 
 function markdownDocument(markdown: string, front: Record<string, unknown> = {}, path = 'plans/x.md'): ReaderDocument {
   return { entry: { path, kind: 'markdown', front: front as never }, markdown }

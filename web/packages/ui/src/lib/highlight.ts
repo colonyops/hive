@@ -209,6 +209,19 @@ export function createCodeHighlight(platform: HiveUiPlatform) {
   }
 
   /**
+   * Resolves once the engine and the theme in view have loaded and every
+   * queued fence is highlighted. Unlike settle, the queue keeps draining in
+   * frame slices, so a caller outside a render can wait without freezing the
+   * window.
+   */
+  async function idle(): Promise<void> {
+    await load()
+    if (!highlighter) return
+    await ensureTheme(codeTheme())
+    while (queue.size) await new Promise<void>((resolve) => nextFrame(resolve))
+  }
+
+  /**
    * Shiki's HTML (a `pre.shiki` carrying a `--shiki-app` variable per token)
    * for a known language the cache holds under the app theme in view, or
    * null so the renderer keeps its own escaped output. Shiki escapes the code
@@ -244,7 +257,7 @@ export function createCodeHighlight(platform: HiveUiPlatform) {
     return null
   }
 
-  return { highlight, load, settle }
+  return { highlight, idle, load, settle }
 }
 
 export type CodeHighlight = ReturnType<typeof createCodeHighlight>

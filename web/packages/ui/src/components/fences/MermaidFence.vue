@@ -6,9 +6,8 @@ import IconMinus from '~icons/lucide/minus'
 import IconPlus from '~icons/lucide/plus'
 import InlineError from '../ui/InlineError.vue'
 import IconButton from '../ui/IconButton.vue'
-import { renderMermaid, type MermaidPalette } from '../../lib/mermaid'
+import { documentMermaidPalette, mermaidErrorMessage, renderMermaid } from '../../lib/mermaid'
 import { useHiveUiPlatform } from '../../platform'
-import { lightThemes } from '../../lib/themes'
 import type { FenceProps } from './registry'
 
 // eslint-disable-next-line vue/no-unused-properties -- data and ctx are part of the FenceProps contract
@@ -41,31 +40,6 @@ const viewBox = computed(() => {
   return bounds ? `${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}` : ''
 })
 const zoomLabel = computed(() => `${Math.round(zoom.value * 100)}%`)
-
-function cssValue(styles: CSSStyleDeclaration, name: string, fallback: string): string {
-  return styles.getPropertyValue(name).trim() || fallback
-}
-
-function currentPalette(): MermaidPalette {
-  const styles = getComputedStyle(document.documentElement)
-  return {
-    background: cssValue(styles, '--hv-pane', '#151922'),
-    surface: cssValue(styles, '--hv-raised', '#1b2029'),
-    surfaceAlt: cssValue(styles, '--hv-chip', '#232a36'),
-    border: cssValue(styles, '--hv-strong', '#414d5e'),
-    text: cssValue(styles, '--hv-text', '#e9edf4'),
-    mutedText: cssValue(styles, '--hv-text-2', '#a6b0c0'),
-    accent: cssValue(styles, '--hv-accent', '#f5b23f'),
-    darkMode: !lightThemes.has(theme.value),
-    fontFamily: cssValue(styles, '--font-sans', 'Inter, system-ui, sans-serif'),
-  }
-}
-
-function errorMessage(value: unknown): string {
-  if (!(value instanceof Error) || !value.message.trim()) return 'Could not render Mermaid diagram.'
-  const detail = value.message.trim().split('\n', 1)[0]
-  return `Could not render Mermaid diagram: ${detail}`
-}
 
 function parseViewBox(element: SVGSVGElement): Bounds | null {
   const values = element
@@ -205,13 +179,13 @@ async function render(): Promise<void> {
   viewBounds.value = null
   autoFit.value = true
   try {
-    const rendered = await renderMermaid(props.source, currentPalette())
+    const rendered = await renderMermaid(props.source, documentMermaidPalette(theme.value))
     if (requestedRevision !== revision) return
     svg.value = rendered
     await nextTick()
     if (requestedRevision === revision) layout()
   } catch (cause: unknown) {
-    if (requestedRevision === revision) error.value = errorMessage(cause)
+    if (requestedRevision === revision) error.value = mermaidErrorMessage(cause)
   }
 }
 

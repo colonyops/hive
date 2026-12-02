@@ -57,6 +57,10 @@ A foreign page in the frame can load any of your pages with a query or hash it c
 - `hive.terminal(command, {cwd})` opens the command in the pop-up terminal, for anything interactive.
 - `hive.toast(message, {severity, body})` shows a Hive toast. `severity` is `info`, `success`, `warning`, or `error`.
 - `hive.copy(text)` puts text on the clipboard.
+- `hive.markdown(text)` resolves to HTML from Hive's Markdown renderer and installs its stylesheet in the page the first time. Set a container's `innerHTML` to the result. The HTML sits in a `.hive-markdown.markdown-body` wrapper and has tables, task lists, GitHub alerts, details, code blocks highlighted in Hive's code theme with copy buttons, and `mermaid` fences drawn as diagrams. Raw HTML is escaped except the details tags, and unsafe link schemes are dropped. A link opens in the browser, or follows the document when the applet is a Drive fence; a `#` link scrolls the page. Other Drive fences and wikilinks stay code or text. Use this instead of bundling a Markdown parser, a highlighter or Mermaid.
+- `hive.highlight(code, lang)` resolves to one highlighted code block in the same wrapper, with a copy button. An unknown or empty `lang` gives plain, escaped code.
+- `hive.openURL(url)` opens an `https`, `http` or `mailto` URL in the browser and rejects anything else. Use it instead of `exec('open ...')`.
+- `hive.on('theme', fn)` runs after Hive sends a new theme or text size. The colours of highlighted code and diagrams are fixed when they render, so render them again here.
 - `hive.context()` resolves to `{id, title, dir, cwd, sessionSlug}`.
 - `hive.close()` closes the applet's pop-up or tab. In a title bar page it closes the page's dropdown.
 - `hive.surface` is `tab`, `page`, `popup`, `titlebar`, `dropdown` or `markdown`, for one file that serves several. In a `page`, `hive.context()` has no session.
@@ -85,13 +89,13 @@ navigates to any other site, that page gets no `window.hive`.
 
 Hive sets its theme on the page's root element as CSS variables, and updates them when
 the user changes theme. They are empty for a moment while the page loads, so give each
-`var()` a fallback: `--hv-app`, `--hv-sidebar`, `--hv-pane`, `--hv-raised`, `--hv-list`, `--hv-chip`, `--hv-hover`, `--hv-row`, `--hv-row-hover`, `--hv-card`, `--hv-border`, `--hv-strong`, `--hv-text`, `--hv-text-2`, `--hv-text-3`, `--hv-text-4`, `--hv-accent`, `--hv-accent-contrast`, `--hv-accent-tint`, `--hv-selection`, `--hv-backdrop`, `--hv-code-key`, `--hv-code-string`, `--hv-code-comment`, and `--hv-severity-info`, `-success`, `-warning`, `-error` and `-running`, each with a `-tint`.
+`var()` a fallback: `--hv-app`, `--hv-sidebar`, `--hv-pane`, `--hv-raised`, `--hv-list`, `--hv-chip`, `--hv-hover`, `--hv-row`, `--hv-row-hover`, `--hv-card`, `--hv-border`, `--hv-strong`, `--hv-text`, `--hv-text-2`, `--hv-text-3`, `--hv-text-4`, `--hv-accent`, `--hv-accent-contrast`, `--hv-accent-tint`, `--hv-selection`, `--hv-backdrop`, `--hv-code-key`, `--hv-code-string`, `--hv-code-comment`, `--hv-kind-pr`, `--hv-kind-issue`, and `--hv-severity-info`, `-success`, `-warning`, `-error` and `-running`, each with a `-tint`.
 
 Hive also sends the interface text size, and sends it again when the user changes it:
 `--hv-interface-scale` is a number (`1.1` at 110%) and `--hv-font-size` is Hive's root font
 size in px. For a page sized in px, scale it with `body { zoom: var(--hv-interface-scale, 1); }`.
-For a page sized in rem, use `html { font-size: var(--hv-font-size, 16px); }`. Do not read
-`settings.yaml` for it.
+For a page sized in rem, including the output of `hive.markdown`, use `html { font-size: var(--hv-font-size, 16px); }`. Choose one approach, not both, so text does not scale twice. Do not read
+`settings.yaml` for it. To change Hive's interface size explicitly, use `hive.command('interface.text-size-increase')`, `interface.text-size-decrease`, or `interface.text-size-reset`. For applet-only A-/A+ controls, keep a separate multiplier in `localStorage` rather than change Hive's setting.
 
 Escape closes a pop-up or dropdown unless your keydown handler calls `preventDefault()`. Use
 that to let Escape back out of a dialog or a filter first. Command, Control and Option

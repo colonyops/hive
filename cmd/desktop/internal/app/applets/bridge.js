@@ -4,7 +4,13 @@
   let nextID = 0
   const pending = new Map()
   const surface = new URLSearchParams(location.search).get('surface') ?? 'popup'
-  const listeners = { message: new Set(), session: new Set(), command: new Set(), render: new Set() }
+  const listeners = {
+    message: new Set(),
+    session: new Set(),
+    command: new Set(),
+    render: new Set(),
+    theme: new Set(),
+  }
   // A command can be why this page opened, and arrive before its scripts have listened.
   const heldCommands = []
   // A render is the page's whole input and each one replaces the last, so only the latest waits.
@@ -17,6 +23,7 @@
   const receive = ({ data }) => {
     if (data.theme) {
       applyTheme(data.theme)
+      for (const listener of listeners.theme) listener()
       return
     }
     if (data.storage) {
@@ -114,6 +121,9 @@
     terminal: (command, options = {}) => call('terminal', { command, ...options }),
     toast: (message, options = {}) => call('toast', { message, ...options }),
     copy: (text) => call('copy', { text }),
+    markdown: (source) => styled('markdown', { source: String(source ?? '') }),
+    highlight: (code, lang = '') => styled('highlight', { code: String(code ?? ''), lang: String(lang) }),
+    openURL: (url) => call('openURL', { url: String(url) }),
     startChat: (options) => call('startChat', options),
     pinChat: (id) => call('pinChat', { id }),
     unpinChat: (id) => call('unpinChat', { id }),
@@ -125,6 +135,51 @@
   }
 
   const notify = (method, args) => call(method, args).catch(() => {})
+  const toastError = (error) => notify('toast', { message: error.message, severity: 'error' })
+
+  const styleID = 'hive-markdown-style'
+
+  // The stylesheet crosses the port only while the page has none, so a live preview does
+  // not pay for it on every keystroke.
+  async function styled(method, args) {
+    const { html, css } = await call(method, { ...args, styles: !document.getElementById(styleID) })
+    if (css && !document.getElementById(styleID)) {
+      const style = document.createElement('style')
+      style.id = styleID
+      style.textContent = css
+      document.head.append(style)
+    }
+    return html
+  }
+
+  const copiedTimers = new WeakMap()
+
+  function copyCode(button) {
+    const text = button.parentElement?.querySelector('pre')?.textContent ?? ''
+    call('copy', { text: text.replace(/\n$/, '') }).then(() => {
+      clearTimeout(copiedTimers.get(button))
+      button.classList.add('is-copied')
+      copiedTimers.set(button, setTimeout(() => button.classList.remove('is-copied'), 1500))
+    }, toastError)
+  }
+
+  // Rendered HTML is plain markup, so its copy buttons and links are handled here. A link
+  // must not navigate the frame: the page that loads next has no bridge. A page that
+  // handles a click itself calls preventDefault, and this leaves it alone.
+  addEventListener('click', (event) => {
+    if (event.defaultPrevented || !event.target?.closest?.('.hive-markdown')) return
+    const button = event.target.closest('.markdown-code-copy')
+    if (button) {
+      event.preventDefault()
+      copyCode(button)
+      return
+    }
+    const anchor = event.target.closest('a')
+    const href = anchor?.getAttribute('href') ?? ''
+    if (!anchor || href.startsWith('#')) return
+    event.preventDefault()
+    call('markdownLink', { href }).catch(toastError)
+  })
 
   call('theme').then(applyTheme, () => {})
   notify('ready')

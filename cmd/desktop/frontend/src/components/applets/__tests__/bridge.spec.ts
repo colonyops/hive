@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import bridgeSource from '../../../../../internal/app/applets/bridge.js?raw'
 import { useKeybindings } from '../../../composables/useKeybindings'
 import { resetStores } from '../../../stores/defineStore'
@@ -32,7 +32,22 @@ vi.mock(
   () => service,
 )
 
+const runtime = vi.hoisted(() => ({ OpenURL: vi.fn(), SetText: vi.fn() }))
+
+vi.mock('@wailsio/runtime', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@wailsio/runtime')>()
+  return {
+    ...original,
+    Browser: { ...original.Browser, OpenURL: runtime.OpenURL },
+    Clipboard: { ...original.Clipboard, SetText: runtime.SetText },
+    Events: { ...original.Events, On: vi.fn(() => () => {}) },
+  }
+})
+
 const render = vi.hoisted(() => vi.fn())
+
+const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn() }))
+vi.mock('mermaid', () => ({ default: mermaid }))
 
 vi.mock('../../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/promptsservice', () => ({
   Render: render,
@@ -43,6 +58,9 @@ const applet = { id: 'applet-builder', title: 'Pong', entry: 'index.html', revis
 interface Hive {
   exec(command: string, options?: object): Promise<unknown>
   spawn(command: string, options: object): Promise<{ write(data: string): Promise<void>; kill(): Promise<void> }>
+  markdown(source: string): Promise<string>
+  highlight(code: string, lang?: string): Promise<string>
+  openURL(url: string): Promise<void>
   readFile(path: string): Promise<string>
   writeFile(path: string, content: string): Promise<void>
   context(): Promise<unknown>
@@ -64,7 +82,14 @@ interface PageWindow {
   __hiveStorage?: Record<string, string>
 }
 
-type Listener = (event: { source?: unknown; data?: unknown; key?: string; defaultPrevented?: boolean }) => void
+type Listener = (event: {
+  source?: unknown
+  data?: unknown
+  key?: string
+  defaultPrevented?: boolean
+  target?: Element
+  preventDefault?: () => void
+}) => void
 
 // Delivers as a real port does: cloned, so what cannot cross throws, and held until the far
 // end listens.
@@ -158,10 +183,17 @@ function runBridge(wrapper: ReturnType<typeof mount>, storage: Record<string, st
 }
 
 describe('bridge.js', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   beforeEach(() => {
+    // The page script runs below; fetching its iframe URL would reach a real socket.
+    vi.spyOn(HTMLIFrameElement.prototype, 'src', 'set').mockImplementation(() => {})
     resetStores()
     for (const mock of Object.values(service)) mock.mockReset()
     service.BridgeToken.mockResolvedValue('secret')
+    runtime.OpenURL.mockReset().mockResolvedValue(undefined)
+    runtime.SetText.mockReset().mockResolvedValue(undefined)
+    mermaid.render.mockReset().mockResolvedValue({ svg: '<svg class="diagram"></svg>' })
   })
 
   it('sends nothing to a parent that is not the top window, and rejects every call', async () => {
@@ -196,6 +228,149 @@ describe('bridge.js', () => {
 
     wrapper.unmount()
     root.removeAttribute('style')
+  })
+
+  it('renders styled Markdown through the host and sends its styles only once', async () => {
+    const { wrapper, page, pageRoot } = loadPage()
+    const source = '# Notes\n\n**Bold** and ~~old~~\n\n- [x] Done\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n> [!TIP]\n> Tip'
+    const html = await page.hive.markdown(source)
+    const body = pageRoot.ownerDocument.createElement('main')
+    body.innerHTML = html
+    expect(body.querySelector('.hive-markdown h1')?.textContent).toBe('Notes')
+    expect(body.querySelector('strong')?.textContent).toBe('Bold')
+    expect(body.querySelector('s')?.textContent).toBe('old')
+    expect(body.querySelector('input')?.checked).toBe(true)
+    expect(body.querySelector('table')).not.toBeNull()
+    expect(body.querySelector('.markdown-alert-tip')).not.toBeNull()
+    const replies = vi.spyOn(FakePort.prototype, 'postMessage')
+    await page.hive.markdown('Another render')
+    expect(JSON.stringify(replies.mock.calls)).not.toContain('.markdown-body h1')
+    const styles = pageRoot.querySelectorAll('#hive-markdown-style')
+    expect(styles).toHaveLength(1)
+    expect(styles[0]?.textContent).toContain('--color-text: var(--hv-text)')
+    expect(styles[0]?.textContent).toContain('--color-kind-issue: var(--hv-kind-issue)')
+    expect(styles[0]?.textContent).toContain('.markdown-body h1')
+    wrapper.unmount()
+  })
+
+  it('highlights fenced code in the app theme, and code on its own', async () => {
+    const { wrapper, page } = loadPage()
+    const body = document.createElement('main')
+    body.innerHTML = await page.hive.markdown('```go\nfunc main() {}\n```\n\n```nonsense\nplain\n```')
+    const [go, plain] = body.querySelectorAll('.markdown-code')
+    expect(go?.querySelector('pre.shiki span[style*="--shiki-app"]')).not.toBeNull()
+    expect(go?.querySelector('pre')?.textContent).toBe('func main() {}')
+    expect(go?.querySelector('.markdown-code-copy')).not.toBeNull()
+    expect(plain?.querySelector('pre.shiki')).toBeNull()
+    expect(plain?.querySelector('pre code')?.textContent).toBe('plain\n')
+
+    body.innerHTML = await page.hive.highlight('const answer = 42', 'ts')
+    expect(body.querySelector('.hive-markdown .markdown-code pre.shiki')?.textContent).toBe('const answer = 42')
+    body.innerHTML = await page.hive.highlight('<b>not markup</b>')
+    expect(body.querySelector('b')).toBeNull()
+    expect(body.querySelector('pre code')?.textContent).toBe('<b>not markup</b>\n')
+    wrapper.unmount()
+  })
+
+  it('draws Mermaid fences as diagrams, and shows the source with the error when one fails', async () => {
+    const { wrapper, page } = loadPage()
+    const body = document.createElement('main')
+    body.innerHTML = await page.hive.markdown('Before\n\n```mermaid\nflowchart LR\nA --> B\n```\n\nAfter')
+    expect(mermaid.render).toHaveBeenCalledWith(expect.any(String), 'flowchart LR\nA --> B\n')
+    expect(body.querySelector('.hive-markdown-diagram svg')).not.toBeNull()
+    expect(body.textContent).toMatch(/Before[\s\S]*After/)
+
+    mermaid.render.mockRejectedValueOnce(new Error('Parse error on line 1'))
+    body.innerHTML = await page.hive.markdown('```mermaid\nnot a diagram\n```')
+    expect(body.querySelector('svg.diagram')).toBeNull()
+    expect(body.querySelector('pre code')?.textContent).toBe('not a diagram\n')
+    expect(body.querySelector('.hive-markdown-diagram-error')?.textContent).toBe(
+      'Could not render Mermaid diagram: Parse error on line 1',
+    )
+    wrapper.unmount()
+  })
+
+  it('escapes untrusted HTML and rejects unsafe Markdown URLs', async () => {
+    const { wrapper, page } = loadPage()
+    const html = await page.hive.markdown('<img src=x onerror="alert(1)">\n\n[bad](javascript:alert(1))')
+    const body = document.createElement('main')
+    body.innerHTML = html
+    expect(body.querySelector('img, script, [onerror], a')).toBeNull()
+    expect(body.textContent).toContain('<img src=x onerror="alert(1)">')
+    expect(await page.hive.markdown('')).toBe('<div class="markdown-body hive-markdown"></div>')
+    wrapper.unmount()
+  })
+
+  it('copies Markdown code and opens safe links without navigating the frame', async () => {
+    const { OpenURL: open, SetText: copy } = runtime
+    const { wrapper, page, pageRoot, listeners } = loadPage()
+    pageRoot.ownerDocument.body.innerHTML = await page.hive.markdown(
+      '```go\nx := 1\n```\n\n[docs](https://example.com)\n\n[up](#notes)',
+    )
+    const click = (target: Element) => {
+      const preventDefault = vi.fn()
+      for (const listener of listeners.click ?? []) listener({ target, preventDefault })
+      return preventDefault
+    }
+    const button = pageRoot.querySelector('.markdown-code-copy')!
+    expect(click(button.querySelector('svg')!)).toHaveBeenCalled()
+    await flushPromises()
+    expect(copy).toHaveBeenCalledWith('x := 1')
+    expect(button.classList.contains('is-copied')).toBe(true)
+    const [docs, up] = pageRoot.querySelectorAll('a')
+    expect(click(docs)).toHaveBeenCalled()
+    await flushPromises()
+    expect(open).toHaveBeenCalledWith('https://example.com')
+    expect(click(up)).not.toHaveBeenCalled()
+    docs.setAttribute('href', 'javascript:alert(1)')
+    expect(click(docs)).toHaveBeenCalled()
+    await flushPromises()
+    expect(open).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('leaves a click the page handled itself alone', async () => {
+    const { wrapper, page, pageRoot, listeners } = loadPage()
+    pageRoot.ownerDocument.body.innerHTML = await page.hive.markdown('[docs](https://example.com)')
+    for (const listener of listeners.click ?? []) {
+      listener({ target: pageRoot.querySelector('a')!, defaultPrevented: true, preventDefault: vi.fn() })
+    }
+    await flushPromises()
+    expect(runtime.OpenURL).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('opens http, https and mailto URLs in the browser and refuses the rest', async () => {
+    const { wrapper, page } = loadPage()
+    await page.hive.openURL('mailto:team@example.com')
+    expect(runtime.OpenURL).toHaveBeenCalledWith('mailto:team@example.com')
+    await expect(page.hive.openURL('file:///etc/passwd')).rejects.toThrow('only https, http and mailto')
+    expect(runtime.OpenURL).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('tells the page when the theme changes, after it applies the new tokens', async () => {
+    const { wrapper, page, pageRoot } = loadPage()
+    await flushPromises()
+    const seen: string[] = []
+    page.hive.on('theme', () => seen.push(pageRoot.style.getPropertyValue('--hv-font-size')))
+    document.documentElement.style.fontSize = '21px'
+    await flushPromises()
+    expect(seen).toEqual(['21px'])
+    wrapper.unmount()
+    document.documentElement.removeAttribute('style')
+  })
+
+  it('follows links from rendered Markdown inside a Drive fence through its document', async () => {
+    const follow = vi.fn()
+    const { wrapper, page, pageRoot, listeners } = loadHostedPage({ onFollow: follow }, () => 'markdown')
+    pageRoot.ownerDocument.body.innerHTML = await page.hive.markdown('[doc](../notes.md)')
+    for (const listener of listeners.click ?? []) {
+      listener({ target: pageRoot.querySelector('a')!, preventDefault: vi.fn() })
+    }
+    await flushPromises()
+    expect(follow).toHaveBeenCalledWith('../notes.md')
+    wrapper.unmount()
   })
 
   it('sends no theme when a root style change leaves it the same', async () => {

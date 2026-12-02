@@ -1438,6 +1438,14 @@ opened in `AppletFrame`
   crosses the port, because a navigated frame keeps its window. The page sends the token
   only when its parent is the top window, and `guardWailsRuntime` refuses a bound-method
   call that is not the app's own.
+- **Presentation helpers stay in the frontend bridge.** `hive.markdown` and
+  `hive.highlight` use the shared `@hive/ui` renderer, highlighter, Mermaid palette and
+  stylesheet, return HTML, and send styles scoped to the rendered wrapper only while the
+  page has none. Code-copy and link clicks cross the existing page port; links in a
+  Drive fence follow its document, and other links open externally through the same
+  scheme check as `hive.openURL`. Theme and text-size tokens stay live CSS variables;
+  shiki and Mermaid bake colours into their output, so `hive.on('theme')` tells a page
+  to render again.
 - **A page's files are served by `appletAssets` on the Wails asset handler**, so in the
   native build nothing outside the webview can reach them. The server build's asset
   handler is a TCP listener, so it refuses applets outside the e2e harness

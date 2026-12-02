@@ -1,6 +1,9 @@
 import { useEventListener, useMutationObserver } from '@vueuse/core'
+import { Browser } from '@wailsio/runtime'
 import { onBeforeUnmount, watch, type Ref } from 'vue'
 import { useClipboard } from '@hive/ui/composables/useClipboard'
+import { useCodeHighlight } from '@hive/ui/lib/highlight'
+import { useHiveUiPlatform } from '@hive/ui/platform'
 import {
   BridgeToken,
   Context,
@@ -26,6 +29,7 @@ import { router } from '../../router'
 import { SURFACES, type AppletSurface } from '../../stores/appletSurfaces'
 import { BUILDER_ID, useApplets, type AppletFrameHandle, type AppletPageRow } from '../../stores/useApplets'
 import { usePopupTerminal } from '../../stores/usePopupTerminal'
+import { createAppletMarkdown } from './markdown'
 
 const DEFAULT_DROPDOWN_WIDTH = 320
 const DEFAULT_DROPDOWN_HEIGHT = 360
@@ -65,6 +69,8 @@ const THEME_PROPERTIES = [
     'code-key',
     'code-string',
     'code-comment',
+    'kind-pr',
+    'kind-issue',
     ...['info', 'success', 'warning', 'error', 'running'].flatMap((severity) => [
       `severity-${severity}`,
       `severity-${severity}-tint`,
@@ -81,6 +87,11 @@ function readTheme(): Record<string, string> {
     '--hv-interface-scale': computed.getPropertyValue('--interface-scale').trim() || '1',
     '--hv-font-size': computed.fontSize,
   }
+}
+
+function openExternal(url: string): Promise<void> {
+  if (!/^(https?:|mailto:)/i.test(url)) throw new Error('hive opens only https, http and mailto links.')
+  return Browser.OpenURL(url)
 }
 
 const rowText = (value: unknown): string =>
@@ -149,6 +160,8 @@ export function useAppletBridge(options: AppletBridgeOptions): void {
   const popupTerminal = usePopupTerminal()
   const { showToast } = useToasts()
   const clipboard = useClipboard()
+  const { theme } = useHiveUiPlatform()
+  const rendering = createAppletMarkdown(useCodeHighlight(), () => theme.value)
   const token = BridgeToken(id)
 
   // The page's own end of the channel. It stays with that page when the frame navigates, so
@@ -238,6 +251,14 @@ export function useAppletBridge(options: AppletBridgeOptions): void {
   const methods: Record<string, (args: BridgeArgs) => unknown> = {
     context: () => Context(id, options.sessionSlug()),
     theme: readTheme,
+    markdown: (args) => rendering.markdown(String(args.source ?? ''), args.styles === true),
+    highlight: (args) => rendering.highlight(String(args.code ?? ''), String(args.lang ?? ''), args.styles === true),
+    openURL: (args) => openExternal(String(args.url ?? '')),
+    markdownLink(args) {
+      const href = String(args.href ?? '')
+      if (options.surface() === 'markdown' && options.onFollow) return options.onFollow(href)
+      return openExternal(href)
+    },
     exec: (args) => Exec(id, execRequest(args)),
     async spawn(args) {
       const handle = await Spawn(id, execRequest(args))
