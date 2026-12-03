@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 )
@@ -23,18 +24,23 @@ const (
 // left out because nothing reads it between opens.
 func IsWatchedFile(path string) bool {
 	switch filepath.Base(path) {
-	case libraryFileName, skillLibraryFileName, manifestFileName:
+	case libraryFileName, skillLibraryFileName, manifestFileName, externalFileName:
 		return true
 	}
 	return false
 }
 
-// WorkspaceStatus is one workspace directory's load outcome, keyed by the
-// directory name. A valid manifest carries Workspace; a broken one carries
-// Err and the last-good Workspace, so a listing UI shows why it broke rather
-// than having it vanish.
+// WorkspaceStatus is one workspace's load outcome, keyed by Dir: the
+// directory name under the root, or ExternalID for an external one. A valid
+// manifest carries Workspace; a broken one carries Err and the last-good
+// Workspace, so a listing UI shows why it broke rather than having it vanish.
 type WorkspaceStatus struct {
-	Dir       string
+	Dir string
+	// Path is the absolute workspace directory.
+	Path string
+	// External marks a workspace registered from outside the root. Hive
+	// reads its manifest but never writes into its directory.
+	External  bool
 	Workspace Workspace
 	Valid     bool
 	Err       error
@@ -72,6 +78,10 @@ type Store struct {
 	library  LibraryStatus
 	skills   SkillLibraryStatus
 	statuses map[string]WorkspaceStatus
+	// external is the last-good registry, so a hand edit that breaks the file
+	// keeps listing what was registered.
+	external []string
+	onReload func()
 }
 
 // NewStore returns a store over root (typically settings.Paths.AgentWorkspacesDir).
@@ -91,8 +101,29 @@ func (s *Store) Root() string { return s.root }
 // error; they land in Library()/Statuses() instead.
 func (s *Store) Reload() error {
 	s.mu.Lock()
+	err := s.reloadLocked()
+	onReload := s.onReload
+	s.mu.Unlock()
+	if onReload != nil {
+		onReload()
+	}
+	return err
+}
+
+// OnReload sets a callback that runs after every Reload, outside the lock.
+// The external watchers hang off it, because only a reload knows which
+// paths are registered.
+func (s *Store) OnReload(fn func()) {
+	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.reloadLocked()
+	s.onReload = fn
+}
+
+// ExternalPaths returns the registered external paths, reachable or not.
+func (s *Store) ExternalPaths() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.external)
 }
 
 // Statuses returns one WorkspaceStatus per recognized workspace directory,
@@ -163,13 +194,71 @@ func (s *Store) reloadLocked() error {
 			}
 			prev := s.statuses[name].Workspace
 			prev.Dir = name
-			statuses[name] = WorkspaceStatus{Dir: name, Workspace: prev, Valid: false, Err: wsErr}
+			statuses[name] = WorkspaceStatus{Dir: name, Path: filepath.Join(s.root, name), Workspace: prev, Valid: false, Err: wsErr}
 			continue
 		}
-		statuses[name] = WorkspaceStatus{Dir: name, Workspace: ws, Valid: true}
+		statuses[name] = WorkspaceStatus{Dir: name, Path: filepath.Join(s.root, name), Workspace: ws, Valid: true}
 	}
+	s.reloadExternalLocked(statuses)
 	s.statuses = statuses
 	return nil
+}
+
+// reloadExternalLocked adds every registered path to statuses. An external
+// workspace never drops out on its own: a path that is unmounted, deleted, or
+// has lost its manifest stays listed as broken, because only the user can say
+// it is gone for good.
+func (s *Store) reloadExternalLocked(statuses map[string]WorkspaceStatus) {
+	paths, registryErr := LoadExternal(s.root)
+	if registryErr != nil {
+		paths = s.external
+	}
+	s.external = paths
+
+	for _, path := range paths {
+		id := ExternalID(path)
+		st := WorkspaceStatus{Dir: id, Path: path, External: true}
+		// A root directory named exactly like an id would have to be made on
+		// purpose; it keeps the id, since that is what its records store.
+		if _, clash := statuses[id]; clash {
+			continue
+		}
+		if registryErr != nil {
+			st.Err = registryErr
+			statuses[id] = s.brokenExternal(st)
+			continue
+		}
+		if info, err := os.Stat(path); err != nil || !info.IsDir() {
+			st.Err = fmt.Errorf("agentws: %s is not reachable", path)
+			statuses[id] = s.brokenExternal(st)
+			continue
+		}
+		ws, err := LoadWorkspace(filepath.Join(path, manifestFileName))
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			st.Err = fmt.Errorf("%w: %s", ErrExternalNoManifest, path)
+			statuses[id] = s.brokenExternal(st)
+		case err != nil:
+			st.Err = err
+			statuses[id] = s.brokenExternal(st)
+		default:
+			st.Workspace = ws.withDir(id)
+			st.Valid = true
+			statuses[id] = st
+		}
+	}
+}
+
+func (s *Store) brokenExternal(st WorkspaceStatus) WorkspaceStatus {
+	prev := s.statuses[st.Dir]
+	if prev.External {
+		st.Workspace = prev.Workspace
+	}
+	st.Workspace.Dir = st.Dir
+	if st.Workspace.Name == "" {
+		st.Workspace.Name = filepath.Base(st.Path)
+	}
+	return st
 }
 
 // reloadLibraryLocked loads mcps.yaml, keeping the previous last-good Library
