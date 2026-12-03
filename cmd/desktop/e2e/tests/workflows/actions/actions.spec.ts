@@ -1,6 +1,7 @@
 import { type Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
 import { serverURL } from '../../../fixtures/servers.js'
+import { screenshotPath } from '../../../fixtures/paths.js'
 import { expect, resetServerState, tag, test } from '../../../fixtures/test.js'
 
 type SmokeState = {
@@ -218,6 +219,26 @@ test.describe('actions', { tag: [tag.actions, tag.critical] }, () => {
       status: 'done',
       result: { message: { topic: `smoke.${state.runId}`, sender: 'hive-desktop' } },
     }))
+
+    await page.getByTestId('titlebar-add-tab').click()
+    await page.getByTestId('titlebar-add-tab-messages').click()
+    await expect(page.getByTestId('messages-row')).toHaveCount(1)
+    await expect(page.getByTestId('messages-payload')).toHaveText('message for pr2841')
+    await page.getByTestId('messages-search').fill('no matching message')
+    await expect(page.getByTestId('messages-empty')).toContainText('No messages match')
+    await page.getByTestId('messages-clear').click()
+    await expect(page.getByTestId('messages-row')).toHaveCount(1)
+    await page.screenshot({ path: screenshotPath('messages-queue-chromium.png'), fullPage: true })
+    await page.getByTestId('messages-view-mode-graph').click()
+    await expect(page.getByTestId('messages-graph-edge')).toHaveCount(1)
+    await expect(page.getByTestId('messages-graph-node')).toHaveCount(2)
+    await expect(page.getByTestId('messages-graph-node').filter({ hasText: `smoke.${state.runId}` })).toBeInViewport({ ratio: 1 })
+    await page.screenshot({ path: screenshotPath('messages-graph-chromium.png'), fullPage: true })
+    await page.getByTestId('messages-graph-node').filter({ hasText: `smoke.${state.runId}` }).click()
+    await expect(page.getByTestId('messages-row')).toHaveCount(1)
+    await expect(page.getByTestId('messages-detail')).toContainText('hive-desktop')
+    await page.getByTestId('titlebar-tab-messages-close').click()
+    await expect(page.getByTestId('messages-view')).toBeHidden()
 
     const templated = action(state.runId, 'template-launch')
     await page.locator(`[data-id="${templated}"]`).click()

@@ -156,6 +156,7 @@ export function useAppCommands(deps: AppCommandDeps) {
     },
     'canvas.toggle': appMode.toggleDrive,
     'action-runs.toggle': () => appMode.toggleTab('runs'),
+    'messages.toggle': () => appMode.toggleTab('messages'),
     'terminal.popup.toggle': togglePopupTerminal,
     'terminal.toggle-sidebar': appMode.toggleSidebar,
     'view.toggle-panel': appMode.togglePreview,

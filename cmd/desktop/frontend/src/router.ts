@@ -11,6 +11,7 @@ export type AppRouteName =
   | 'drive'
   | 'tasks'
   | 'action-runs'
+  | 'messages'
   | 'applet'
   | 'dev'
 
@@ -112,6 +113,7 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
     // the first.
     { path: '/tasks/:instance(\\d+)?', name: 'tasks', component: ShellPage },
     { path: '/runs', name: 'action-runs', component: ShellPage },
+    { path: '/messages', name: 'messages', component: ShellPage },
     { path: '/applets/:id', name: 'applet', component: ShellPage },
   ]
 

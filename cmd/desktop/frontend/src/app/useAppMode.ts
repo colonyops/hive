@@ -66,6 +66,7 @@ export function useAppMode(
   const driveActive = shown('drive')
   const tasksActive = shown('tasks')
   const runsActive = shown('runs')
+  const messagesActive = shown('messages')
   const runsRunId = computed(() => {
     const id = runsActive.value ? Number(route.query.run) : NaN
     return Number.isInteger(id) && id > 0 ? id : null
@@ -373,6 +374,7 @@ export function useAppMode(
     activeInstance,
     tasksActive,
     runsActive,
+    messagesActive,
     runsRunId,
     openActionRuns,
     selectActionRun,

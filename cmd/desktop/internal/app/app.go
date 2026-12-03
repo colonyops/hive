@@ -142,6 +142,7 @@ type App struct {
 	Applets         *AppletsService
 	AgentWorkspaces *AgentWorkspacesService
 	Tasks           *TasksService
+	Messages        *MessagesService
 	Drive           *DriveService
 	Review          *ReviewService
 	DiffReviews     *DiffReviewsService
@@ -572,6 +573,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	})
 	a.Diagnostics = &DiagnosticsService{paths: cfg.Paths, jobs: a.Jobs, build: cfg.Build, environ: a.execEnv.Environ, hive: a.HiveConfig, commands: a.profileCommands, webhooks: a.Webhooks, reveal: a.System.revealPath}
 	a.Tasks = newTasksService(a.hive)
+	a.Messages = newMessagesService(a.hive)
 	a.reviewRecorder = a.buildReviewRecorder(cfg.Logger)
 	a.Settings.OnReviewKeepSentChange(a.reviewRecorder.Prune)
 	a.DiffReviews = newDiffReviewsService(DiffReviewsDeps{

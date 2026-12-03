@@ -856,6 +856,16 @@ export const commandCatalog: BindableCommand[] = [
     scope: 'goto',
   },
   {
+    id: 'messages.toggle',
+    title: 'Open Messages page',
+    group: 'View',
+    keywords: ['messages', 'bus', 'agents', 'topics', 'graph', 'queue'],
+    icon: IconMessagesSquare,
+    defaultCombos: [],
+    context: 'global',
+    scope: 'goto',
+  },
+  {
     id: 'action-runs.toggle',
     title: 'Open Action runs page',
     group: 'View',

@@ -46,6 +46,10 @@ func (m *Service) Publish(ctx context.Context, msg messaging.Message, topics []s
 	return result, nil
 }
 
+func (m *Service) Browse(ctx context.Context, filter messaging.BrowseFilter) ([]messaging.Message, error) {
+	return m.store.Browse(ctx, filter)
+}
+
 // Subscribe returns all messages for a topic, optionally filtered by since timestamp.
 func (m *Service) Subscribe(ctx context.Context, topic string, since time.Time) ([]messaging.Message, error) {
 	return m.store.Subscribe(ctx, topic, since)

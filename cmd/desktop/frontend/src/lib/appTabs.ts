@@ -4,7 +4,7 @@ import { appletIdOfTabId, appletTabId, isAppletTabId, type AppletTabId } from '.
 /** The three areas every window has. They hold the left of the strip and never close. */
 export type PinnedTabId = 'inbox' | 'code' | 'chats'
 /** A built-in page the user can add to the strip. */
-export type ViewTabId = 'drive' | 'tasks' | 'runs' | 'settings'
+export type ViewTabId = 'drive' | 'tasks' | 'runs' | 'messages' | 'settings'
 /** A page the strip can hold more than once, each with its own state. */
 export type MultiViewTabId = 'drive' | 'tasks'
 /**
@@ -17,7 +17,7 @@ export type GlobalTabId = ViewTabId | ViewInstanceTabId | AppletTabId
 export type AppTabId = PinnedTabId | GlobalTabId
 
 /** The area that owns the frame under the title bar. */
-export type AppMode = 'hub' | 'terminal' | 'agents' | 'settings' | 'drive' | 'tasks' | 'runs' | 'applet'
+export type AppMode = 'hub' | 'terminal' | 'agents' | 'settings' | 'drive' | 'tasks' | 'runs' | 'messages' | 'applet'
 
 const TAB_MODES: Record<PinnedTabId | ViewTabId, AppMode> = {
   inbox: 'hub',
@@ -26,6 +26,7 @@ const TAB_MODES: Record<PinnedTabId | ViewTabId, AppMode> = {
   drive: 'drive',
   tasks: 'tasks',
   runs: 'runs',
+  messages: 'messages',
   settings: 'settings',
 }
 
@@ -37,7 +38,7 @@ export function modeOfTab(tab: AppTabId | null): AppMode {
 }
 
 export const PINNED_TABS: readonly PinnedTabId[] = ['inbox', 'code', 'chats']
-export const VIEW_TABS: readonly ViewTabId[] = ['drive', 'tasks', 'runs', 'settings']
+export const VIEW_TABS: readonly ViewTabId[] = ['drive', 'tasks', 'runs', 'messages', 'settings']
 
 export function isViewTabId(value: unknown): value is ViewTabId {
   return typeof value === 'string' && (VIEW_TABS as readonly string[]).includes(value)
@@ -119,6 +120,8 @@ export function tabOfRoute(
     case 'drive':
     case 'tasks':
       return viewInstanceTabId(name, instanceParam(params))
+    case 'messages':
+      return 'messages'
     case 'action-runs':
       return 'runs'
     case 'application-settings':
@@ -140,6 +143,8 @@ export function globalTabLocation(id: GlobalTabId): RouteLocationRaw {
       return { name: 'drive' }
     case 'tasks':
       return { name: 'tasks' }
+    case 'messages':
+      return { name: 'messages' }
     case 'runs':
       return { name: 'action-runs' }
     case 'settings':

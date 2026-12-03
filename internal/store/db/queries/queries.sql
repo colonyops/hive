@@ -51,6 +51,20 @@ SELECT * FROM messages
 WHERE topic = ? AND created_at > ?
 ORDER BY created_at ASC;
 
+-- name: BrowseMessages :many
+SELECT * FROM messages
+WHERE (CAST(sqlc.arg(topic) AS TEXT) = '' OR topic = sqlc.arg(topic))
+  AND (CAST(sqlc.arg(sender) AS TEXT) = '' OR sender = sqlc.arg(sender))
+  AND (CAST(sqlc.arg(participant) AS TEXT) = '' OR sender = sqlc.arg(participant)
+       OR session_id = sqlc.arg(participant) OR topic = 'agent.' || sqlc.arg(participant) || '.inbox')
+  AND (CAST(sqlc.arg(kind) AS TEXT) = '' OR sqlc.arg(kind) = 'all'
+       OR (sqlc.arg(kind) = 'direct' AND topic GLOB 'agent.*.inbox')
+       OR (sqlc.arg(kind) = 'topic' AND topic NOT GLOB 'agent.*.inbox'))
+  AND (CAST(sqlc.arg(search) AS TEXT) = '' OR instr(lower(payload || ' ' || topic || ' ' || coalesce(sender, '') || ' ' || coalesce(session_id, '')), lower(sqlc.arg(search))) > 0)
+  AND (CAST(sqlc.arg(before_id) AS TEXT) = '' OR (created_at, id) < (CAST(sqlc.arg(before_created_at) AS INTEGER), sqlc.arg(before_id)))
+ORDER BY created_at DESC, id DESC
+LIMIT sqlc.arg(page_size);
+
 -- name: ListTopics :many
 SELECT name FROM topics
 ORDER BY name ASC;

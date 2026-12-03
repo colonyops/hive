@@ -87,6 +87,7 @@ const VIEWS: Record<ViewTabId, { label: string; icon: Component; command: string
   drive: { label: 'Drive', icon: IconFolderTree, command: 'canvas.toggle' },
   tasks: { label: 'Tasks', icon: IconListTodo, command: 'tasks.toggle' },
   runs: { label: 'Action runs', icon: IconSquareTerminal, command: 'action-runs.toggle' },
+  messages: { label: 'Messages', icon: IconMessagesSquare, command: 'messages.toggle' },
   settings: { label: 'Settings', icon: IconSettings, command: 'settings.open' },
 }
 

@@ -32,6 +32,10 @@ func (m *mockMsgStore) Subscribe(context.Context, string, time.Time) ([]messagin
 	return nil, nil
 }
 
+func (m *mockMsgStore) Browse(context.Context, messaging.BrowseFilter) ([]messaging.Message, error) {
+	return nil, nil
+}
+
 func (m *mockMsgStore) Acknowledge(context.Context, string, []string) error { return nil }
 
 func (m *mockMsgStore) GetUnread(context.Context, string, string) ([]messaging.Message, error) {

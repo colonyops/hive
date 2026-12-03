@@ -22,6 +22,7 @@ describe('tabOfRoute', () => {
     ['/workspaces/hive', 'chats'],
     ['/drive', 'drive'],
     ['/tasks', 'tasks'],
+    ['/messages', 'messages'],
     ['/tasks/1', 'tasks'],
     ['/tasks/3', 'tasks:3'],
     ['/drive/2', 'drive:2'],

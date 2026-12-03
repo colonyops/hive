@@ -1526,7 +1526,7 @@ exists; an unavailable mode explains itself inside the mode rather than
 disabling its tab (ADR terminal-agents-grafana-and-commands-graduate-out-of-experimental).
 
 The title bar shows the modes as a tab strip (`TitleBarTabs`). Inbox, Code
-and Chats are pinned tabs. Drive, Tasks, Action runs, Settings and applets are global tabs
+and Chats are pinned tabs. Drive, Tasks, Action runs, Messages, Settings and applets are global tabs
 the user adds, reorders and closes; `stores/useAppTabs` holds their order in
 local storage and the order of visits. Every tab is a route, and
 `lib/appTabs.ts` maps a route to its tab, so the route is still the one source
@@ -1534,6 +1534,14 @@ of what is on screen: navigating to a global tab's route adds it to the
 strip, and closing the tab in front returns to the last tab visited. An
 applet tab mounts its frame on first view and is then only hidden, for the
 same reason Code and Chats are.
+
+The Messages page is a read-only projection of the shared engine's messaging
+service. `App.Messages` exposes bounded, filtered history through the Wails
+adapter; the store orders pages by `(created_at, id)` and never reads or
+writes consumer acknowledgements. The frontend polls while the newest page
+is live so messages written by another CLI process appear too. Its graph
+summarizes publications on the loaded page, not subscriptions or delivery
+receipts.
 
 The routes are internal. Anything outside the app addresses a place with a
 `hive://` URL from `internal/domain/deeplink`, and `useReveal` is the one

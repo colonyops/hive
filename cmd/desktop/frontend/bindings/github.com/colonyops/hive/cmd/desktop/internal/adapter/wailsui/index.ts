@@ -21,6 +21,7 @@ import * as JobService from "./jobservice.js";
 import * as LayoutService from "./layoutservice.js";
 import * as LinkService from "./linkservice.js";
 import * as MenuBarService from "./menubarservice.js";
+import * as MessagesService from "./messagesservice.js";
 import * as NotificationService from "./notificationservice.js";
 import * as ObservabilityService from "./observabilityservice.js";
 import * as PerfService from "./perfservice.js";
@@ -61,6 +62,7 @@ export {
     LayoutService,
     LinkService,
     MenuBarService,
+    MessagesService,
     NotificationService,
     ObservabilityService,
     PerfService,

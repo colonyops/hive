@@ -32,6 +32,8 @@ type Store interface {
 	// Supports wildcard topic patterns.
 	GetUnread(ctx context.Context, consumerID string, topic string) ([]Message, error)
 
+	Browse(ctx context.Context, filter BrowseFilter) ([]Message, error)
+
 	// List returns all topic names.
 	List(ctx context.Context) ([]string, error)
 

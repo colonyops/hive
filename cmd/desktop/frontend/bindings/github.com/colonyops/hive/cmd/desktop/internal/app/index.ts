@@ -42,6 +42,7 @@ export type {
     ItemSessionView,
     MenuBarFeedChoice,
     MenuBarPin,
+    MessagePage,
     PopupLauncher,
     ReplyInput,
     ScratchTerminal,

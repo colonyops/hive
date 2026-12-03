@@ -114,6 +114,26 @@ func (m *MessageStore) Publish(ctx context.Context, msg messaging.Message, topic
 	return messaging.PublishResult{Topics: resolvedTopics}, nil
 }
 
+func (m *MessageStore) Browse(ctx context.Context, filter messaging.BrowseFilter) ([]messaging.Message, error) {
+	limit := filter.Limit
+	if limit <= 0 || limit > 501 {
+		limit = 201
+	}
+	rows, err := m.db.Ctx(ctx).BrowseMessages(ctx, db.BrowseMessagesParams{
+		Topic: filter.Topic, Sender: filter.Sender, Participant: filter.Participant,
+		Kind: filter.Kind, Search: filter.Query, BeforeID: filter.BeforeID,
+		BeforeCreatedAt: filter.BeforeCreatedAt.UnixNano(), PageSize: int64(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("browse messages: %w", err)
+	}
+	messages := make([]messaging.Message, 0, len(rows))
+	for _, row := range rows {
+		messages = append(messages, rowToMessage(row))
+	}
+	return messages, nil
+}
+
 // Subscribe returns all messages for a topic pattern, optionally filtered by since timestamp.
 // The topic parameter supports wildcards:
 //   - "*" or "" returns messages from all topics

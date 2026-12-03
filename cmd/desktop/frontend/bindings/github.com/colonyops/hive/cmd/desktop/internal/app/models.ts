@@ -12,6 +12,9 @@ import * as hivecli$0 from "./hivecli/models.js";
 import * as hiveconf$0 from "./hiveconf/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as messaging$0 from "../../../../internal/domain/messaging/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as server$0 from "../../../../internal/domain/server/models.js";
 
 export interface ActionRunLocation {
@@ -525,6 +528,12 @@ export interface MenuBarFeedChoice {
 export interface MenuBarPin {
     "feed": string;
     "limit": number;
+}
+
+export interface MessagePage {
+    "messages": messaging$0.Message[] | null;
+    "topics": string[] | null;
+    "more": boolean;
 }
 
 /**

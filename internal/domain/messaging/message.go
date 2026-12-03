@@ -39,6 +39,19 @@ type Message struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// BrowseFilter selects retained messages without changing consumer acknowledgements.
+// BeforeID and BeforeCreatedAt form an exclusive cursor in descending (created_at, id) order.
+type BrowseFilter struct {
+	Query           string    `json:"query"`
+	Topic           string    `json:"topic"`
+	Sender          string    `json:"sender"`
+	Participant     string    `json:"participant"`
+	Kind            string    `json:"kind"`
+	BeforeID        string    `json:"beforeId"`
+	BeforeCreatedAt time.Time `json:"beforeCreatedAt,omitempty"`
+	Limit           int       `json:"limit"`
+}
+
 // Topic represents a named channel for messages.
 type Topic struct {
 	Name      string    `json:"name"`

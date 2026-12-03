@@ -28,6 +28,71 @@ func (q *Queries) AcknowledgeMessages(ctx context.Context, arg AcknowledgeMessag
 	return err
 }
 
+const browseMessages = `-- name: BrowseMessages :many
+SELECT id, topic, payload, sender, session_id, created_at FROM messages
+WHERE (CAST(?1 AS TEXT) = '' OR topic = ?1)
+  AND (CAST(?2 AS TEXT) = '' OR sender = ?2)
+  AND (CAST(?3 AS TEXT) = '' OR sender = ?3
+       OR session_id = ?3 OR topic = 'agent.' || ?3 || '.inbox')
+  AND (CAST(?4 AS TEXT) = '' OR ?4 = 'all'
+       OR (?4 = 'direct' AND topic GLOB 'agent.*.inbox')
+       OR (?4 = 'topic' AND topic NOT GLOB 'agent.*.inbox'))
+  AND (CAST(?5 AS TEXT) = '' OR instr(lower(payload || ' ' || topic || ' ' || coalesce(sender, '') || ' ' || coalesce(session_id, '')), lower(?5)) > 0)
+  AND (CAST(?6 AS TEXT) = '' OR (created_at, id) < (CAST(?7 AS INTEGER), ?6))
+ORDER BY created_at DESC, id DESC
+LIMIT ?8
+`
+
+type BrowseMessagesParams struct {
+	Topic           string `json:"topic"`
+	Sender          string `json:"sender"`
+	Participant     string `json:"participant"`
+	Kind            string `json:"kind"`
+	Search          string `json:"search"`
+	BeforeID        string `json:"before_id"`
+	BeforeCreatedAt int64  `json:"before_created_at"`
+	PageSize        int64  `json:"page_size"`
+}
+
+func (q *Queries) BrowseMessages(ctx context.Context, arg BrowseMessagesParams) ([]Message, error) {
+	rows, err := q.db.QueryContext(ctx, browseMessages,
+		arg.Topic,
+		arg.Sender,
+		arg.Participant,
+		arg.Kind,
+		arg.Search,
+		arg.BeforeID,
+		arg.BeforeCreatedAt,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Message{}
+	for rows.Next() {
+		var i Message
+		if err := rows.Scan(
+			&i.ID,
+			&i.Topic,
+			&i.Payload,
+			&i.Sender,
+			&i.SessionID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countMessagesInTopic = `-- name: CountMessagesInTopic :one
 SELECT COUNT(*) FROM messages
 WHERE topic = ?

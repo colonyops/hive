@@ -33,6 +33,7 @@ nav = [
       "desktop/code/terminal-mode.md",
       "desktop/code/agent-layout.md",
       "desktop/code/servers.md",
+      "desktop/code/messages.md",
     ]},
     { "Chats" = [
       "desktop/chats/agent-workspaces.md",

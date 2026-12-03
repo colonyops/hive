@@ -11,6 +11,7 @@ import DrivePage from './components/drive/DrivePage.vue'
 import AppletPageTabs from './components/applets/AppletPageTabs.vue'
 import TasksView from './components/tasks/TasksView.vue'
 import ActionRunsView from './components/ActionRunsView.vue'
+import MessagesView from './components/messages/MessagesView.vue'
 import FlowsView from './pipeline/components/FlowsView.vue'
 import FeedHub from './app/FeedHub.vue'
 import AppDialogs from './app/AppDialogs.vue'
@@ -220,6 +221,7 @@ const appTabs = useAppTabs()
           embedded
           :keys-active="!palette.open.value && !activityOpen && !applets.open.value"
         />
+        <MessagesView v-if="appMode.messagesActive.value" />
         <ActionRunsView
           v-if="appMode.runsActive.value"
           :initial-run-id="appMode.runsRunId.value"
