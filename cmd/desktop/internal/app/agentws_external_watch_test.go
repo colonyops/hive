@@ -21,6 +21,7 @@ func newReloadingWatchers(t *testing.T, paths func() []string) (*externalWatcher
 		changed <- struct{}{}
 		w.reconcile(paths())
 	}, zerolog.Nop())
+	w.recheck = 20 * time.Millisecond
 	w.reconcile(paths())
 	w.start()
 	t.Cleanup(w.close)
@@ -77,6 +78,26 @@ func TestExternalWatchersFollowAReplacedDirectory(t *testing.T) {
 
 	require.NoError(t, os.WriteFile(manifest, []byte("name: c\n"), 0o600))
 	waitChanged(t, changed, "an edit in the replaced directory must reload")
+}
+
+// A reload that runs while the directory is gone drops its watch; the
+// recheck must find the directory when it comes back.
+func TestExternalWatchersRewatchAPathThatComesBack(t *testing.T) {
+	t.Parallel()
+	dir, manifest := externalWatchDir(t)
+	require.NoError(t, os.RemoveAll(dir))
+	w, changed := newReloadingWatchers(t, func() []string { return []string{dir} })
+	w.mu.Lock()
+	assert.Empty(t, w.watchers)
+	w.mu.Unlock()
+
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(manifest, []byte("name: b\n"), 0o600))
+	waitChanged(t, changed, "a path that came back must reload")
+	drainChanged(changed)
+
+	require.NoError(t, os.WriteFile(manifest, []byte("name: c\n"), 0o600))
+	waitChanged(t, changed, "an edit in the directory that came back must reload")
 }
 
 func TestExternalWatchersDropAnUnregisteredPath(t *testing.T) {

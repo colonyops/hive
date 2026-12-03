@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"sync"
+	"time"
 
 	"github.com/rs/zerolog"
 
@@ -16,11 +17,18 @@ import (
 type externalWatchers struct {
 	onChange func()
 	logger   zerolog.Logger
+	// recheck is how often an unreachable path is looked at again. A reload
+	// that runs while a re-clone has the directory gone drops its watch, and
+	// no event reaches a watch that does not exist, so only a look finds the
+	// directory when it comes back.
+	recheck time.Duration
 
-	mu       sync.Mutex
-	watchers map[string]externalWatch
-	started  bool
-	closed   bool
+	mu          sync.Mutex
+	watchers    map[string]externalWatch
+	unreachable []string
+	started     bool
+	closed      bool
+	stop        chan struct{}
 }
 
 // externalWatch remembers which directory a watch was made on: a checkout or
@@ -32,7 +40,10 @@ type externalWatch struct {
 }
 
 func newExternalWatchers(onChange func(), logger zerolog.Logger) *externalWatchers {
-	return &externalWatchers{onChange: onChange, logger: logger, watchers: map[string]externalWatch{}}
+	return &externalWatchers{
+		onChange: onChange, logger: logger, recheck: 5 * time.Second,
+		watchers: map[string]externalWatch{}, stop: make(chan struct{}),
+	}
 }
 
 // reconcile runs inside a store reload, which a watcher callback can be the
@@ -49,9 +60,12 @@ func (w *externalWatchers) reconcile(paths []string) {
 	}
 
 	want := make(map[string]os.FileInfo, len(paths))
+	w.unreachable = w.unreachable[:0]
 	for _, path := range paths {
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
 			want[path] = info
+		} else {
+			w.unreachable = append(w.unreachable, path)
 		}
 	}
 	for path, watch := range w.watchers {
@@ -80,14 +94,49 @@ func (w *externalWatchers) reconcile(paths []string) {
 func (w *externalWatchers) start() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.started || w.closed {
+		return
+	}
 	w.started = true
 	for _, watch := range w.watchers {
 		watch.watcher.Start()
 	}
+	go w.recheckUnreachable()
+}
+
+// recheckUnreachable reloads once an unreachable path is a directory again.
+// It only stats, so an unmounted volume that stays away costs nothing more.
+func (w *externalWatchers) recheckUnreachable() {
+	ticker := time.NewTicker(w.recheck)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-w.stop:
+			return
+		case <-ticker.C:
+		}
+		if w.anyCameBack() {
+			w.onChange()
+		}
+	}
+}
+
+func (w *externalWatchers) anyCameBack() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, path := range w.unreachable {
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 func (w *externalWatchers) close() {
 	w.mu.Lock()
+	if !w.closed {
+		close(w.stop)
+	}
 	w.closed = true
 	watchers := w.watchers
 	w.watchers = map[string]externalWatch{}
