@@ -13,7 +13,7 @@ import CopyButton from '@hive/ui/components/ui/CopyButton.vue'
 import EmptyState from '@hive/ui/components/ui/EmptyState.vue'
 import InlineError from '@hive/ui/components/ui/InlineError.vue'
 import SegmentedControl from '@hive/ui/components/ui/SegmentedControl.vue'
-import { mcpSetup, mcpSetupAgents, type McpSetupAgent } from '../lib/mcpSetup'
+import { mcpServerLaunch, mcpSetup, mcpSetupAgents, type McpSetupAgent } from '../lib/mcpSetup'
 import { useAgentWorkspaces } from '../stores/useAgentWorkspaces'
 import { AddDriveMCP } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/agentsservice'
 
@@ -24,8 +24,11 @@ const HOSTED_SERVERS = ['hive-drive', 'hive-desktop']
 // restates the port or a path.
 const { checking, available, reason, mcpCatalogue, reloadMCPCatalogue } = useAgentWorkspaces()
 const servers = computed(() =>
-  HOSTED_SERVERS.flatMap((id) => mcpCatalogue.value.filter((entry) => entry.shipped && entry.id === id)),
+  HOSTED_SERVERS.flatMap((id) => mcpCatalogue.value.filter((entry) => entry.shipped && entry.id === id)).map(
+    (entry) => ({ ...entry, stdio: mcpServerLaunch(entry).transport === 'stdio' }),
+  ),
 )
+const setupFor = (server: (typeof servers.value)[number]) => mcpSetup(agent.value, server.id, mcpServerLaunch(server))
 
 const agent = ref<McpSetupAgent>('claude')
 const addingDrive = ref(false)
@@ -95,9 +98,13 @@ onMounted(() => {
              and a row's control column would squeeze the label to a sliver. -->
         <div class="flex flex-col gap-2 px-4 py-3.5">
           <div>
-            <div class="text-body font-semibold text-text">Address</div>
+            <div class="text-body font-semibold text-text">{{ server.stdio ? 'Command' : 'Address' }}</div>
             <p class="mt-1 text-small leading-relaxed text-text-3">
-              An HTTP MCP server on this machine. The address stays the same across restarts.
+              {{
+                server.stdio
+                  ? 'The hive CLI serves it over stdio, so no port is involved.'
+                  : 'An HTTP MCP server on this machine. The address stays the same across restarts.'
+              }}
             </p>
           </div>
           <div class="flex min-w-0 items-start gap-2">
@@ -117,10 +124,10 @@ onMounted(() => {
         <div class="flex flex-col gap-2 px-4 py-3.5">
           <div class="flex items-center justify-between gap-3">
             <p class="min-w-0 text-small leading-relaxed text-text-3">
-              {{ mcpSetup(agent, server.id, server.command).hint }}
+              {{ setupFor(server).hint }}
             </p>
             <CopyButton
-              :text="mcpSetup(agent, server.id, server.command).text"
+              :text="setupFor(server).text"
               size="xs"
               class="shrink-0"
               :data-testid="`settings-mcp-${server.id}-setup-copy`"
@@ -129,7 +136,7 @@ onMounted(() => {
           <pre
             class="whitespace-pre-wrap break-all rounded-lg border border-card bg-app p-3 font-mono text-caption leading-relaxed text-text-2"
             :data-testid="`settings-mcp-${server.id}-setup`"
-            >{{ mcpSetup(agent, server.id, server.command).text }}</pre>
+            >{{ setupFor(server).text }}</pre>
           <div v-if="server.id === 'hive-drive'" class="flex flex-wrap items-center gap-3">
             <BaseButton
               size="sm"
