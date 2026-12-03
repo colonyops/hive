@@ -2935,7 +2935,11 @@ run's chat is live; a failed launch is recorded and never retried.
 
 `App.scheduler` is one `*schedule.Scheduler` on the App-owned lifecycle,
 started after the agent-workspace watcher and stopped before
-`terminals.Stop`. It reloads on `AgentWorkspacesService.OnSchedulesChanged`
+`terminals.Stop`. Startup skips the loop when
+`development.disable_automations` is true, including its catch-up pass; manual
+`RunNow` remains available. The generated dev environment sets
+`HIVE_DESKTOP_DEVELOPMENT_DISABLE_AUTOMATIONS=true`, while installed builds keep
+the false default. It reloads on `AgentWorkspacesService.OnSchedulesChanged`
 and on the watcher's reload. `AgentWorkspacesService` publishes
 `events.SchedulesUpdated{Workspace}` after a manifest write and after a
 scheduled chat ends itself, and the scheduler's `OnRun` publishes it after a

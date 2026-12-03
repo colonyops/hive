@@ -694,11 +694,13 @@ func (a *App) Start(ctx context.Context) error {
 			a.logger.Warn().Err(err).Msg("drive watcher unavailable; documents written outside the app will not refresh")
 		}
 	}
-	// After the watcher, so the first pass evaluates the workspace set the
-	// watcher is already keeping current. That pass is the catch-up for
-	// everything that came due while the app was closed, so it runs in mock
-	// modes too -- a fixture root simply declares no schedules.
-	a.scheduler.Start(ctx)
+	// The first pass catches up missed runs, so even starting the loop can
+	// launch agents from schedules copied into a development instance.
+	if a.settings.Development.DisableAutomations {
+		a.logger.Info().Msg("scheduled chat automations disabled; manual launches remain available")
+	} else {
+		a.scheduler.Start(ctx)
+	}
 	if a.mock == "" {
 		a.outputs.Start(ctx)
 	}

@@ -574,15 +574,18 @@ type GitHubDevSettings struct {
 }
 
 type DevelopmentSettings struct {
-	Mocks    MockSettings      `yaml:"mocks"`
-	GitHub   GitHubDevSettings `yaml:"github,omitempty"`
-	Vite     ServerSettings    `yaml:"vite"             envPrefix:"HIVE_DESKTOP_DEVELOPMENT_VITE_"`
-	Wails    ServerSettings    `yaml:"wails"            envPrefix:"HIVE_DESKTOP_DEVELOPMENT_WAILS_"`
-	Pprof    PprofSettings     `yaml:"pprof"`
-	Perf     PerfSettings      `yaml:"perf"`
-	Metrics  MetricsSettings   `yaml:"metrics"`
-	DevTools DevToolsSettings  `yaml:"devtools"`
-	Debug    DebugSettings     `yaml:"debug"`
+	// DisableAutomations stops scheduled chats, including startup catch-up,
+	// but leaves manual launches available. Requires a restart.
+	DisableAutomations bool              `yaml:"disable_automations" env:"HIVE_DESKTOP_DEVELOPMENT_DISABLE_AUTOMATIONS"`
+	Mocks              MockSettings      `yaml:"mocks"`
+	GitHub             GitHubDevSettings `yaml:"github,omitempty"`
+	Vite               ServerSettings    `yaml:"vite"                envPrefix:"HIVE_DESKTOP_DEVELOPMENT_VITE_"`
+	Wails              ServerSettings    `yaml:"wails"               envPrefix:"HIVE_DESKTOP_DEVELOPMENT_WAILS_"`
+	Pprof              PprofSettings     `yaml:"pprof"`
+	Perf               PerfSettings      `yaml:"perf"`
+	Metrics            MetricsSettings   `yaml:"metrics"`
+	DevTools           DevToolsSettings  `yaml:"devtools"`
+	Debug              DebugSettings     `yaml:"debug"`
 }
 
 // Settings is the typed settings.yaml schema. Environment override provenance

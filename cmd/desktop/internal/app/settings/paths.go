@@ -34,7 +34,8 @@ const (
 	// provenance by name.
 	EnvAgentWorkspacesDir = "HIVE_DESKTOP_AGENT_WORKSPACES_DIR"
 
-	EnvPerfEnabled = "HIVE_DESKTOP_DEVELOPMENT_PERF_ENABLED"
+	EnvPerfEnabled        = "HIVE_DESKTOP_DEVELOPMENT_PERF_ENABLED"
+	EnvDisableAutomations = "HIVE_DESKTOP_DEVELOPMENT_DISABLE_AUTOMATIONS"
 
 	// EnvDaemonHivePath is the environment name behind daemon.hive_path,
 	// duplicated for the same reason as EnvAgentWorkspacesDir.
