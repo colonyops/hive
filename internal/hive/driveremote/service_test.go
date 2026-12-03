@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -46,6 +47,8 @@ type fakeServer struct {
 	// threads are the threads of every document, by path.
 	threads map[string][]driveapi.Thread
 	replies []string
+	// links are the share links, by slug; each names a path in threads.
+	links map[string]driveapi.PublicDocument
 }
 
 func (f *fakeServer) rejectAll() {
@@ -56,7 +59,7 @@ func (f *fakeServer) rejectAll() {
 
 func newFakeServer(t *testing.T) *fakeServer {
 	t.Helper()
-	f := &fakeServer{docs: map[string]string{}, tooLarge: map[string]bool{}, features: []string{driveapi.FeatureComments}, threads: map[string][]driveapi.Thread{}}
+	f := &fakeServer{docs: map[string]string{}, tooLarge: map[string]bool{}, features: []string{driveapi.FeatureComments}, threads: map[string][]driveapi.Thread{}, links: map[string]driveapi.PublicDocument{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/me", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -77,6 +80,39 @@ func newFakeServer(t *testing.T) *fakeServer {
 		f.writeJSON(w, driveapi.Comment{ID: "c-new", ThreadID: r.PathValue("id"), Body: in.Body})
 	})
 	mux.HandleFunc("PATCH /api/v1/threads/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var in driveapi.ThreadStateUpdate
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		out := driveapi.Thread{ID: r.PathValue("id")}
+		if in.Resolved {
+			now := time.Now()
+			out.ResolvedAt = &now
+		}
+		f.writeJSON(w, out)
+	})
+	mux.HandleFunc("GET /api/v1/public/{slug}", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		doc, ok := f.links[r.PathValue("slug")]
+		if !ok {
+			f.fail(w, http.StatusNotFound, "not_found")
+			return
+		}
+		f.writeJSON(w, doc)
+	})
+	mux.HandleFunc("GET /api/v1/public/{slug}/threads", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.writeJSON(w, driveapi.ThreadList{Threads: f.threads[f.links[r.PathValue("slug")].Document.Path]})
+	})
+	mux.HandleFunc("POST /api/v1/links/{slug}/threads/{id}/comments", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		var in driveapi.CommentBody
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		f.replies = append(f.replies, r.PathValue("slug")+"/"+r.PathValue("id")+": "+in.Body)
+		f.writeJSON(w, driveapi.Comment{ID: "c-new", ThreadID: r.PathValue("id"), Body: in.Body})
+	})
+	mux.HandleFunc("PATCH /api/v1/links/{slug}/threads/{id}", func(w http.ResponseWriter, r *http.Request) {
 		var in driveapi.ThreadStateUpdate
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		out := driveapi.Thread{ID: r.PathValue("id")}
@@ -129,7 +165,8 @@ func newFakeServer(t *testing.T) *fakeServer {
 		f.tokens = append(f.tokens, r.Header.Get("Authorization"))
 		rejected := f.rejected
 		f.mu.Unlock()
-		if rejected || r.Header.Get("Authorization") == "" {
+		public := strings.HasPrefix(r.URL.Path, "/api/v1/public/")
+		if rejected || (r.Header.Get("Authorization") == "" && !public) {
 			f.fail(w, http.StatusUnauthorized, "unauthenticated")
 			return
 		}

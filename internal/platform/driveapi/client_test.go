@@ -119,3 +119,73 @@ func TestGetReturnsBodyWithKnownMetadata(t *testing.T) {
 	assert.Equal(t, int64(5), doc.Size)
 	assert.Equal(t, "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", doc.SHA256)
 }
+
+func TestParseShareURL(t *testing.T) {
+	tests := map[string][2]string{
+		"https://drive.example.com/s/abc123":         {"https://drive.example.com", "abc123"},
+		"https://drive.example.com/s/abc123/":        {"https://drive.example.com", "abc123"},
+		"https://drive.example.com/s/abc123/raw":     {"https://drive.example.com", "abc123"},
+		"https://drive.example.com:8443/s/abc?x=1#y": {"https://drive.example.com:8443", "abc"},
+		"  http://127.0.0.1:8080/s/abc  ":            {"http://127.0.0.1:8080", "abc"},
+	}
+	for in, want := range tests {
+		server, slug, err := driveapi.ParseShareURL(in)
+		require.NoError(t, err, in)
+		assert.Equal(t, want, [2]string{server, slug}, in)
+	}
+}
+
+func TestParseShareURLRejects(t *testing.T) {
+	for _, in := range []string{
+		"plans/ship.md",
+		"https://drive.example.com/",
+		"https://drive.example.com/s/",
+		"https://drive.example.com/docs/abc",
+		"https://drive.example.com/s/abc/edit",
+		"http://drive.example.com/s/abc",
+		"ftp://drive.example.com/s/abc",
+	} {
+		_, _, err := driveapi.ParseShareURL(in)
+		assert.Error(t, err, in)
+	}
+}
+
+func TestClientReachesTheLinkRoutes(t *testing.T) {
+	var seen []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.Method+" "+r.URL.EscapedPath()+" auth="+r.Header.Get("Authorization"))
+		switch {
+		case r.URL.Path == "/api/v1/public/a b":
+			_ = json.NewEncoder(w).Encode(driveapi.PublicDocument{Document: driveapi.Document{Space: "acme/site", Path: "plans/ship.md", Kind: drive.KindMarkdown}})
+		case r.URL.Path == "/api/v1/public/a b/threads":
+			_ = json.NewEncoder(w).Encode(driveapi.ThreadList{Threads: []driveapi.Thread{{ID: "t1"}}})
+		case r.Method == http.MethodPost:
+			_ = json.NewEncoder(w).Encode(driveapi.Comment{ID: "c1", ThreadID: "t1"})
+		default:
+			_ = json.NewEncoder(w).Encode(driveapi.Thread{ID: "t1"})
+		}
+	}))
+	t.Cleanup(srv.Close)
+	anonymous, err := driveapi.NewClient(srv.URL, func() string { return "" })
+	require.NoError(t, err)
+	signedIn, err := driveapi.NewClient(srv.URL, token())
+	require.NoError(t, err)
+
+	doc, err := anonymous.Shared(t.Context(), "a b")
+	require.NoError(t, err)
+	assert.Equal(t, "plans/ship.md", doc.Document.Path)
+	list, err := anonymous.LinkThreads(t.Context(), "a b")
+	require.NoError(t, err)
+	require.Len(t, list.Threads, 1)
+	_, err = signedIn.LinkReply(t.Context(), "a b", "t1", "ok")
+	require.NoError(t, err)
+	_, err = signedIn.LinkSetResolved(t.Context(), "a b", "t1", true)
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{
+		"GET /api/v1/public/a%20b auth=",
+		"GET /api/v1/public/a%20b/threads auth=",
+		"POST /api/v1/links/a%20b/threads/t1/comments auth=Bearer tok",
+		"PATCH /api/v1/links/a%20b/threads/t1 auth=Bearer tok",
+	}, seen)
+}

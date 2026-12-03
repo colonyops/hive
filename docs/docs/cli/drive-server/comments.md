@@ -45,6 +45,20 @@ hive drive comments reopen plans/ship.md 5d0e77b1
 - `reply`, `resolve`, and `reopen` need a token with `push` scope. A reply written with a token shows an agent badge with the token's name.
 - The command picks the space and server the way [push](cli.md#choose-a-space) does.
 
+### From a share link
+
+Every `comments` command also takes a [share link](sharing.md) in place of the path. The link names its own server and document, so the command needs no space or `--drive-server`.
+
+```bash
+hive drive resolve https://drive.example.com/s/Xy7k2
+hive drive comments https://drive.example.com/s/Xy7k2
+hive drive comments reply https://drive.example.com/s/Xy7k2 5d0e77b1 "Changed to 48h."
+```
+
+- `hive drive resolve` prints the server, space, path, title, and owner the link points at. `--json` prints them as one object.
+- `resolve` and the thread list need no login.
+- `reply`, `resolve`, and `reopen` need a token for the link's server. Anyone who can sign in can reply. The owner and the thread's author can resolve or reopen it.
+
 ## Limits
 
 | Limit | Value |

@@ -216,6 +216,72 @@ func (c *Client) SetResolved(ctx context.Context, threadID string, resolved bool
 	return decode[Thread](resp)
 }
 
+// ParseShareURL splits a share link, <server>/s/<slug>, into the server URL
+// and the link's slug. It also takes the link's /raw form.
+func ParseShareURL(raw string) (server, slug string, err error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return "", "", fmt.Errorf("share link %q is not a URL", raw)
+	}
+	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(parts) < 2 || len(parts) > 3 || parts[0] != "s" || parts[1] == "" || (len(parts) == 3 && parts[2] != "raw") {
+		return "", "", fmt.Errorf("share link %q: want <server>/s/<token>", raw)
+	}
+	server = u.Scheme + "://" + u.Host
+	if _, err := parseServer(server); err != nil {
+		return "", "", err
+	}
+	return server, parts[1], nil
+}
+
+// Shared reads the document a share link names. It needs no token.
+func (c *Client) Shared(ctx context.Context, slug string) (PublicDocument, error) {
+	resp, err := c.http.Get(ctx, "/api/v1/public/"+url.PathEscape(slug))
+	if err != nil {
+		return PublicDocument{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return decode[PublicDocument](resp)
+}
+
+// LinkThreads lists the threads on the document a share link names. It needs
+// no token.
+func (c *Client) LinkThreads(ctx context.Context, slug string) (ThreadList, error) {
+	resp, err := c.http.Get(ctx, "/api/v1/public/"+url.PathEscape(slug)+"/threads")
+	if err != nil {
+		return ThreadList{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return decode[ThreadList](resp)
+}
+
+// LinkReply adds a comment to a thread on the document a share link names.
+func (c *Client) LinkReply(ctx context.Context, slug, threadID, body string) (Comment, error) {
+	resp, err := c.http.Post(ctx, linkThreadPath(slug, threadID)+"/comments",
+		httpclient.JSONBody(CommentBody{Body: body}), httpclient.JSONContent())
+	if err != nil {
+		return Comment{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return decode[Comment](resp)
+}
+
+// LinkSetResolved resolves or reopens a thread on the document a share link
+// names. The server allows it for the document's owner and the thread's author.
+func (c *Client) LinkSetResolved(ctx context.Context, slug, threadID string, resolved bool) (Thread, error) {
+	resp, err := c.http.Patch(ctx, linkThreadPath(slug, threadID),
+		httpclient.JSONBody(ThreadStateUpdate{Resolved: resolved}), httpclient.JSONContent())
+	if err != nil {
+		return Thread{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return decode[Thread](resp)
+}
+
+func linkThreadPath(slug, threadID string) string {
+	return "/api/v1/links/" + url.PathEscape(slug) + "/threads/" + url.PathEscape(threadID)
+}
+
 // The caller closes the body.
 func decode[T any](resp *http.Response) (T, error) {
 	var zero T
