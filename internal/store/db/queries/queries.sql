@@ -55,8 +55,9 @@ ORDER BY created_at ASC;
 SELECT * FROM messages
 WHERE (CAST(sqlc.arg(topic) AS TEXT) = '' OR topic = sqlc.arg(topic))
   AND (CAST(sqlc.arg(sender) AS TEXT) = '' OR sender = sqlc.arg(sender))
-  AND (CAST(sqlc.arg(participant) AS TEXT) = '' OR sender = sqlc.arg(participant)
-       OR session_id = sqlc.arg(participant) OR topic = 'agent.' || sqlc.arg(participant) || '.inbox')
+  AND (CAST(sqlc.arg(participant) AS TEXT) = ''
+       OR coalesce(nullif(session_id, ''), sender, '') = sqlc.arg(participant)
+       OR topic = 'agent.' || sqlc.arg(participant) || '.inbox')
   AND (CAST(sqlc.arg(kind) AS TEXT) = '' OR sqlc.arg(kind) = 'all'
        OR (sqlc.arg(kind) = 'direct' AND topic GLOB 'agent.*.inbox')
        OR (sqlc.arg(kind) = 'topic' AND topic NOT GLOB 'agent.*.inbox'))

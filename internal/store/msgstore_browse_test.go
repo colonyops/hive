@@ -35,7 +35,8 @@ func TestMessageBrowseFilters(t *testing.T) {
 		{"exact topic", messaging.BrowseFilter{Topic: "build.events"}, []string{"Deploy _ready_"}},
 		{"direct", messaging.BrowseFilter{Kind: "direct"}, []string{"Thanks", "Build 100% complete"}},
 		{"other", messaging.BrowseFilter{Kind: "topic"}, []string{"Deploy _ready_"}},
-		{"participant either direction", messaging.BrowseFilter{Participant: "alice"}, []string{"Thanks", "Build 100% complete"}},
+		{"participant either direction", messaging.BrowseFilter{Participant: "bob"}, []string{"Thanks", "Build 100% complete"}},
+		{"participant ignores another session sender alias", messaging.BrowseFilter{Participant: "alice"}, []string{"Thanks"}},
 		{"participant session", messaging.BrowseFilter{Participant: "session-a"}, []string{"Build 100% complete"}},
 		{"combined", messaging.BrowseFilter{Sender: "alice", Kind: "topic"}, []string{}},
 		{"missing", messaging.BrowseFilter{Topic: "missing"}, []string{}},
@@ -55,7 +56,7 @@ func TestMessageBrowseFilters(t *testing.T) {
 	require.Len(t, unread, 1)
 }
 
-func TestMessageBrowseCursorOrdersEqualTimestamps(t *testing.T) {
+func TestMessageBrowseCursorSurvivesDeletedRowsAndEqualTimestamps(t *testing.T) {
 	t.Parallel()
 	store := NewMessageStore(db.OpenForTest(t), 0)
 	ctx := t.Context()

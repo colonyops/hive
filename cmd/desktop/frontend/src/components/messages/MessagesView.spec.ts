@@ -65,6 +65,8 @@ describe('MessagesView', () => {
     const wrapper = mount(MessagesView)
     await flushPromises()
     await wrapper.get('[data-testid="messages-view-mode-graph"]').trigger('click')
+    expect(wrapper.get('[data-testid="messages-view-mode-graph"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="messages-view-mode-queue"]').attributes('aria-pressed')).toBe('false')
     expect(wrapper.findAll('[data-testid="messages-graph-edge"]')).toHaveLength(2)
     const bob = wrapper.findAll('[data-testid="messages-graph-node"]').find((node) => node.text().includes('bob'))!
     await bob.trigger('click')

@@ -32,8 +32,9 @@ const browseMessages = `-- name: BrowseMessages :many
 SELECT id, topic, payload, sender, session_id, created_at FROM messages
 WHERE (CAST(?1 AS TEXT) = '' OR topic = ?1)
   AND (CAST(?2 AS TEXT) = '' OR sender = ?2)
-  AND (CAST(?3 AS TEXT) = '' OR sender = ?3
-       OR session_id = ?3 OR topic = 'agent.' || ?3 || '.inbox')
+  AND (CAST(?3 AS TEXT) = ''
+       OR coalesce(nullif(session_id, ''), sender, '') = ?3
+       OR topic = 'agent.' || ?3 || '.inbox')
   AND (CAST(?4 AS TEXT) = '' OR ?4 = 'all'
        OR (?4 = 'direct' AND topic GLOB 'agent.*.inbox')
        OR (?4 = 'topic' AND topic NOT GLOB 'agent.*.inbox'))
