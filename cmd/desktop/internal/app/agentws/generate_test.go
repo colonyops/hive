@@ -144,6 +144,7 @@ func TestGenerateDoesNotRewriteUnchangedFiles(t *testing.T) {
 	require.NoError(t, err)
 
 	paths := []string{
+		"AGENTS.gen.md",
 		"CLAUDE.md",
 		".mcp.json",
 		filepath.Join(".codex", "config.toml"),
@@ -176,6 +177,7 @@ func TestGenerateReplacesGeneratedAndLeavesAuthored(t *testing.T) {
 	require.NoError(t, err)
 
 	writeFile(t, filepath.Join(dir, "CLAUDE.md"), "hand edited\n")
+	writeFile(t, filepath.Join(dir, "AGENTS.gen.md"), "hand edited\n")
 	writeFile(t, filepath.Join(dir, ".mcp.json"), "{}")
 	writeFile(t, filepath.Join(dir, ".codex", "config.toml"), "# edited\n")
 
@@ -184,7 +186,11 @@ func TestGenerateReplacesGeneratedAndLeavesAuthored(t *testing.T) {
 
 	claude, err := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
 	require.NoError(t, err)
-	assert.Equal(t, "# Demo\n", string(claude), "CLAUDE.md is regenerated from AGENTS.md")
+	assert.Equal(t, "# Demo\n\n@AGENTS.gen.md\n", string(claude), "CLAUDE.md is regenerated from AGENTS.md")
+
+	gen, err := os.ReadFile(filepath.Join(dir, "AGENTS.gen.md"))
+	require.NoError(t, err)
+	assert.NotEqual(t, "hand edited\n", string(gen))
 
 	mcpJSON, err := os.ReadFile(filepath.Join(dir, ".mcp.json"))
 	require.NoError(t, err)
@@ -196,7 +202,7 @@ func TestGenerateReplacesGeneratedAndLeavesAuthored(t *testing.T) {
 
 	agentsMD, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
 	require.NoError(t, err)
-	assert.Equal(t, "# Demo\n", string(agentsMD))
+	assert.Equal(t, "# Demo\n\n@AGENTS.gen.md\n", string(agentsMD), "the import line is the only edit Hive makes to AGENTS.md")
 
 	manifest, err := os.ReadFile(filepath.Join(dir, manifestFileName))
 	require.NoError(t, err)
@@ -348,31 +354,107 @@ func TestGenerateInstallsExactlyWhatItIsHanded(t *testing.T) {
 		"a shared skill no enabled package selected must not install")
 }
 
-// TestCLAUDEMDIsACopyOfAGENTSMD covers the write, the update-on-edit, and the
-// removal-on-delete cases in one pass.
-func TestCLAUDEMDIsACopyOfAGENTSMD(t *testing.T) {
+func TestGenerateAddsTheImportToAGENTSMD(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Original\n")
-
 	in := GenerateInput{Dir: dir, Workspace: testWorkspace(), Servers: map[string]mcpcatalog.Server{}}
-	_, err := Generate(in)
-	require.NoError(t, err)
-	data, err := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
-	require.NoError(t, err)
-	assert.Equal(t, "# Original\n", string(data))
+	generate := func(agents string) (agentsMD, claudeMD string) {
+		t.Helper()
+		writeFile(t, filepath.Join(dir, "AGENTS.md"), agents)
+		_, err := Generate(in)
+		require.NoError(t, err)
+		a, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+		require.NoError(t, err)
+		c, err := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
+		require.NoError(t, err)
+		return string(a), string(c)
+	}
 
-	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Updated\n")
-	_, err = Generate(in)
-	require.NoError(t, err)
-	data, err = os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
-	require.NoError(t, err)
-	assert.Equal(t, "# Updated\n", string(data))
+	agents, claude := generate("# Original\n\nBody.\n")
+	assert.Equal(t, "# Original\n\n@AGENTS.gen.md\n\nBody.\n", agents, "the import goes under the title")
+	assert.Equal(t, agents, claude)
+
+	agents, _ = generate("No title.\n")
+	assert.Equal(t, "@AGENTS.gen.md\n\nNo title.\n", agents)
+
+	importing := "# Inline\nSee @./AGENTS.gen.md for the framing.\n"
+	agents, claude = generate(importing)
+	assert.Equal(t, importing, agents, "an AGENTS.md that imports the file is left as it is")
+	assert.Equal(t, importing, claude)
+
+	agents, _ = generate("# Fenced\n```md\n@AGENTS.gen.md\n```\n")
+	assert.Equal(t, "# Fenced\n\n@AGENTS.gen.md\n\n```md\n@AGENTS.gen.md\n```\n", agents, "an import inside a code fence does not count")
 
 	require.NoError(t, os.Remove(filepath.Join(dir, "AGENTS.md")))
-	_, err = Generate(in)
+	_, err := Generate(in)
 	require.NoError(t, err)
-	assert.NoFileExists(t, filepath.Join(dir, "CLAUDE.md"))
+	assert.NoFileExists(t, filepath.Join(dir, "AGENTS.md"), "a deleted AGENTS.md stays deleted")
+	c, err := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
+	require.NoError(t, err)
+	assert.Equal(t, "@AGENTS.gen.md\n", string(c))
+}
+
+// When Hive cannot edit AGENTS.md, CLAUDE.md carries the import so Claude
+// still reads the context, and the open says the other agents do not.
+func TestGenerateFallsBackToCLAUDEMDWhenAGENTSMDCannotBeEdited(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: chmod 0o500 does not block writes")
+	}
+	dir := t.TempDir()
+	in := GenerateInput{Dir: dir, Workspace: testWorkspace(), Servers: map[string]mcpcatalog.Server{}}
+	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Demo\n\n@AGENTS.gen.md\n")
+	_, err := Generate(in)
+	require.NoError(t, err)
+
+	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Demo\n")
+	writeFile(t, filepath.Join(dir, "CLAUDE.md"), "# Demo\n\n@AGENTS.gen.md\n")
+	require.NoError(t, os.Chmod(dir, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+
+	res, err := Generate(in)
+	require.NoError(t, err)
+	require.Len(t, res.Problems, 1)
+	assert.Contains(t, res.Problems[0], "only Claude")
+	agents, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	require.NoError(t, err)
+	assert.Equal(t, "# Demo\n", string(agents))
+}
+
+func TestAgentsGenKeepsTheContextsFirstIndent(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ws := testWorkspace()
+	ws.Context = "\n\n    make test\n\nThen ship.  \n"
+
+	_, err := Generate(GenerateInput{Dir: dir, Workspace: ws})
+	require.NoError(t, err)
+	data, err := os.ReadFile(filepath.Join(dir, "AGENTS.gen.md"))
+	require.NoError(t, err)
+	assert.True(t, strings.HasSuffix(string(data), "## Context\n\n    make test\n\nThen ship.\n"), "%q", string(data))
+}
+
+func TestAgentsGenCarriesTheWorkspaceContext(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ws := testWorkspace()
+	ws.Context = "\nUse the team glossary.\nLinks: {{ .Name }}\n\n"
+
+	_, err := Generate(GenerateInput{Dir: dir, Workspace: ws})
+	require.NoError(t, err)
+	data, err := os.ReadFile(filepath.Join(dir, "AGENTS.gen.md"))
+	require.NoError(t, err)
+	text := string(data)
+	assert.Contains(t, text, `the "Demo" agent workspace`)
+	assert.True(t, strings.HasSuffix(text, "## Context\n\nUse the team glossary.\nLinks: {{ .Name }}\n"),
+		"the context comes last, trimmed, and is never parsed as a template: %q", text)
+
+	ws.Context = ""
+	_, err = Generate(GenerateInput{Dir: dir, Workspace: ws})
+	require.NoError(t, err)
+	data, err = os.ReadFile(filepath.Join(dir, "AGENTS.gen.md"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), "## Context")
+	assert.True(t, strings.HasSuffix(string(data), "sessions.\n"), "%q", string(data))
 }
 
 // TestGenerateReportsAnEvictedAuthoredFile confirms an .icloud placeholder

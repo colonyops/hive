@@ -28,6 +28,9 @@ type Workspace struct {
 	// skills — the unit a workspace enables is the package (ADR skill-packages-are-the-unit-a-workspace-enables).
 	Skills    []string        `yaml:"skills,omitempty"`
 	Schedules []schedule.Spec `yaml:"schedules,omitempty"`
+	// Context is the user's standing prose for the agent, rendered at the end
+	// of the generated AGENTS.gen.md.
+	Context string `yaml:"context,omitempty"`
 }
 
 // withDir stamps dir onto the workspace and onto every schedule it owns. A

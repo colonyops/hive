@@ -145,6 +145,11 @@ skills:
 
 const hiveAgentsMD = `# Hive
 
+@AGENTS.gen.md
+
+Read AGENTS.gen.md as well: Hive Desktop rewrites it each time the workspace
+opens, with a short framing and the context set in the workspace editor.
+
 This workspace drives Hive Desktop itself — settings, the feed, flows,
 actions, keybindings, and webhooks — through the "hive" skill package, which
 tracks the skills this build ships, and the hive-desktop and hive-drive MCP

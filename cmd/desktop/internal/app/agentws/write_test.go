@@ -19,7 +19,7 @@ func TestWriteManifestPreservesCommentsAndUntouchedKeys(t *testing.T) {
 	// loads a manifest: WriteManifest only stamps a version onto a file it
 	// creates, so an editable file is always already at Current.
 	original := `# hand-authored: do not lose me
-version: 5
+version: 6
 name: Demo
 # what runs here
 command: claude
@@ -58,7 +58,7 @@ func TestWriteManifestOwnsTheCapabilityKeys(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "demo")
 	require.NoError(t, os.Mkdir(dir, 0o700))
-	original := "version: 5\nname: Demo\ncommand: claude\nmcps:\n  - playwright\nskills:\n  - hive\n"
+	original := "version: 6\nname: Demo\ncommand: claude\nmcps:\n  - playwright\nskills:\n  - hive\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir, manifestFileName), []byte(original), 0o600))
 
 	require.NoError(t, WriteManifest(root, "demo", ManifestEdit{
@@ -81,6 +81,41 @@ func TestWriteManifestOwnsTheCapabilityKeys(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, ws.MCPs)
 	assert.Empty(t, ws.Skills)
+}
+
+func TestWriteManifestOwnsTheContextKey(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	require.NoError(t, CreateWorkspace(root, "demo", ManifestEdit{
+		Name: "Demo", Command: "claude", Context: "Line one.\nLine two.\n",
+	}))
+	raw, err := os.ReadFile(filepath.Join(root, "demo", manifestFileName))
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "context: |\n  Line one.\n  Line two.\n", "multi-line context is a literal block")
+	ws, err := parseWorkspace(raw)
+	require.NoError(t, err)
+	assert.Equal(t, "Line one.\nLine two.\n", ws.Context)
+
+	require.NoError(t, WriteManifest(root, "demo", ManifestEdit{Name: "Demo", Command: "claude", Context: "  \n"}))
+	raw, err = os.ReadFile(filepath.Join(root, "demo", manifestFileName))
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "context")
+}
+
+func TestWriteManifestKeepsAnUnchangedContextAsWritten(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	dir := filepath.Join(root, "demo")
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	original := "version: 6\nname: Demo\ncommand: claude\ncontext: >\n  One folded\n  line. # kept\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, manifestFileName), []byte(original), 0o600))
+
+	require.NoError(t, WriteManifest(root, "demo", ManifestEdit{Name: "Renamed", Command: "claude", Context: "One folded line. # kept"}))
+	raw, err := os.ReadFile(filepath.Join(dir, manifestFileName))
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "context: >\n", "a save that did not change the context keeps its block style")
 }
 
 func TestCreateWorkspaceWritesALoadableManifest(t *testing.T) {
@@ -114,10 +149,10 @@ func TestCreateWorkspaceScaffoldsAgentsMD(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(root, "fresh", "AGENTS.md"))
 	require.NoError(t, err)
 	assert.Contains(t, string(raw), "# Paperless")
-	assert.Contains(t, string(raw), "agent workspace")
+	assert.Contains(t, string(raw), "\n@AGENTS.gen.md\n")
 
-	// The scaffold is authored from the moment it lands: nothing regenerates
-	// it, so a Generate over the workspace copies it to CLAUDE.md verbatim.
+	// The scaffold imports the generated file itself, so CLAUDE.md is a
+	// verbatim copy.
 	result, err := Generate(GenerateInput{Dir: filepath.Join(root, "fresh")})
 	require.NoError(t, err)
 	assert.Empty(t, result.Problems)

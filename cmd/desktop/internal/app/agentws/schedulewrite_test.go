@@ -32,7 +32,7 @@ func loadManifest(t *testing.T, root string) (Workspace, string) {
 	return w, string(raw)
 }
 
-const baseManifest = "version: 5\nname: Product\ncommand: " + promptedCommand + "\n"
+const baseManifest = "version: 6\nname: Product\ncommand: " + promptedCommand + "\n"
 
 // writeSchedules saves specs the way the editor does: as part of a whole
 // manifest edit through WriteManifest.
@@ -139,7 +139,7 @@ func TestWriteManifestKeepsScheduleComments(t *testing.T) {
 	t.Parallel()
 
 	original := `# hand-authored: do not lose me
-version: 5
+version: 6
 name: Product
 # the agent that runs here
 command: ` + promptedCommand + `

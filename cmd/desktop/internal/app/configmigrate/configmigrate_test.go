@@ -595,3 +595,16 @@ func TestAgentWorkspace_MigratesFromTheBaselineToACommandAlone(t *testing.T) {
 	assert.NotContains(t, doc, "agent")
 	assert.NotContains(t, doc, "autonomy")
 }
+
+// Version 6 only moves the number, so a build that predates context: refuses
+// a newer manifest by version rather than by an unknown key.
+func TestAgentWorkspace_Version6ChangesOnlyTheVersion(t *testing.T) {
+	t.Parallel()
+
+	migrated, changed, err := AgentWorkspaceSet.Apply([]byte("version: 5\nname: Demo\ncommand: claude\nmcps:\n  - playwright\n"))
+	require.NoError(t, err)
+	require.True(t, changed)
+	assert.Equal(t, map[string]any{
+		"version": 6, "name": "Demo", "command": "claude", "mcps": []any{"playwright"},
+	}, decodeDoc(t, migrated))
+}

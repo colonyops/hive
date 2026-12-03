@@ -42,6 +42,7 @@ const demo: AgentWorkspace = {
   mcps: [],
   skills: [],
   schedules: [],
+  context: '',
   problem: '',
   notice: '',
 }
@@ -398,6 +399,7 @@ describe('AgentWorkspaceEditor', () => {
           mcps: [],
           skills: [],
           schedules: [],
+          context: '',
         },
       ],
     ])
@@ -470,6 +472,7 @@ describe('AgentWorkspaceEditor', () => {
           mcps: [],
           skills: [],
           schedules: [],
+          context: '',
         },
       ],
     ])
@@ -528,7 +531,7 @@ describe('AgentWorkspaceEditor', () => {
 
     el<HTMLButtonElement>('agent-workspace-editor-save')!.click()
     expect(wrapper.emitted('save')).toEqual([
-      [{ dir: 'demo', name: 'Demo', command: 'pi --some-flag', mcps: [], skills: [], schedules: [] }],
+      [{ dir: 'demo', name: 'Demo', command: 'pi --some-flag', mcps: [], skills: [], schedules: [], context: '' }],
     ])
     wrapper.unmount()
   })
@@ -543,7 +546,7 @@ describe('AgentWorkspaceEditor', () => {
     el<HTMLButtonElement>('agent-workspace-editor-save')!.click()
 
     expect(wrapper.emitted('save')).toEqual([
-      [{ dir: 'demo', name: 'Demo', command: 'claude', mcps: ['playwright'], skills: [], schedules: [] }],
+      [{ dir: 'demo', name: 'Demo', command: 'claude', mcps: ['playwright'], skills: [], schedules: [], context: '' }],
     ])
     wrapper.unmount()
   })
@@ -560,7 +563,44 @@ describe('AgentWorkspaceEditor', () => {
     el<HTMLButtonElement>('agent-workspace-editor-save')!.click()
 
     expect(wrapper.emitted('save')).toEqual([
-      [{ dir: 'demo', name: 'Demo', command: 'claude', mcps: [], skills: ['hive', 'infra'], schedules: [] }],
+      [
+        {
+          dir: 'demo',
+          name: 'Demo',
+          command: 'claude',
+          mcps: [],
+          skills: ['hive', 'infra'],
+          schedules: [],
+          context: '',
+        },
+      ],
+    ])
+    wrapper.unmount()
+  })
+
+  it('save carries the edited context without blank edges, keeping its first indent', async () => {
+    const wrapper = mountEditor({ ...demo, context: 'Old notes' })
+    await wrapper.vm.$nextTick()
+
+    const input = el<HTMLTextAreaElement>('agent-workspace-editor-context')!
+    expect(input.value).toBe('Old notes')
+    input.value = '\n    make test\nLinks: https://example.com\n\n'
+    input.dispatchEvent(new Event('input'))
+    await wrapper.vm.$nextTick()
+    el<HTMLButtonElement>('agent-workspace-editor-save')!.click()
+
+    expect(wrapper.emitted('save')).toEqual([
+      [
+        {
+          dir: 'demo',
+          name: 'Demo',
+          command: 'claude',
+          mcps: [],
+          skills: [],
+          schedules: [],
+          context: '    make test\nLinks: https://example.com',
+        },
+      ],
     ])
     wrapper.unmount()
   })

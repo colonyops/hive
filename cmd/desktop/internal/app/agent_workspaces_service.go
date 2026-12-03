@@ -311,6 +311,7 @@ type WorkspaceView struct {
 	// Schedules rides the workspace view because the editor that writes it is
 	// the workspace editor, and the sidebar names the next run.
 	Schedules []ScheduleView `json:"schedules"`
+	Context   string         `json:"context"`
 }
 
 // SessionView is one row of a workspace's session list.
@@ -1042,6 +1043,7 @@ type WorkspaceEdit struct {
 	// Schedules is the whole list: a write reconciles the manifest to exactly
 	// this, so an entry the editor dropped is deleted by the same call.
 	Schedules []ScheduleEdit
+	Context   string
 }
 
 type ScheduleEdit struct {
@@ -1098,7 +1100,7 @@ func (p SchedulePatch) apply(base schedule.Spec) schedule.Spec {
 func (e WorkspaceEdit) manifest() agentws.ManifestEdit {
 	return agentws.ManifestEdit{
 		Name: strings.TrimSpace(e.Name), Command: strings.TrimSpace(e.Command),
-		MCPs: e.MCPs, Skills: e.Skills, Schedules: e.specs(),
+		MCPs: e.MCPs, Skills: e.Skills, Schedules: e.specs(), Context: e.Context,
 	}
 }
 
@@ -1884,6 +1886,7 @@ func (s *AgentWorkspacesService) workspaceView(ctx context.Context, st agentws.W
 		Danger:    agentws.CommandIsDangerous(st.Workspace.Command),
 		Notice:    notice,
 		Schedules: s.history.rows(ctx, st.Workspace.Schedules, time.Now()),
+		Context:   st.Workspace.Context,
 	}
 }
 

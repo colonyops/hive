@@ -58,8 +58,8 @@ type Result struct {
 	Problems []string
 }
 
-// Generate writes everything a workspace needs to run an agent against: a
-// CLAUDE.md copy of AGENTS.md, one generated MCP config per known agent, the
+// Generate writes everything a workspace needs to run an agent against:
+// AGENTS.gen.md, a CLAUDE.md that imports it, one MCP config per known agent, the
 // enabled skill set at both tree locations, and an empty docs/. It reconciles
 // rather than clears-and-rewrites: .codex/ and every skill Hive installed are
 // Hive-owned, so a file no longer in the target set is removed and a file
@@ -75,7 +75,7 @@ func Generate(in GenerateInput) (Result, error) {
 	}
 	sort.Strings(res.MissingMCPs)
 
-	problem, err := generateClaudeMD(in.Dir)
+	problem, err := generateAgentsFiles(in.Dir, in.Workspace)
 	if err != nil {
 		return Result{}, err
 	}
@@ -104,37 +104,6 @@ func Generate(in GenerateInput) (Result, error) {
 	}
 
 	return res, nil
-}
-
-// generateClaudeMD keeps CLAUDE.md a byte copy of AGENTS.md. A missing
-// AGENTS.md removes any previously-generated CLAUDE.md — unless AGENTS.md is
-// merely evicted to an iCloud placeholder, in which case that would convert a
-// recoverable state into data loss the user cannot see (spec §4.4): this
-// reports a problem and leaves CLAUDE.md exactly as it is instead.
-func generateClaudeMD(dir string) (problem string, err error) {
-	agentsPath := filepath.Join(dir, "AGENTS.md")
-	claudePath := filepath.Join(dir, "CLAUDE.md")
-
-	data, err := os.ReadFile(agentsPath)
-	if err == nil {
-		return "", writeIfDifferent(claudePath, data)
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("agentws: read AGENTS.md: %w", err)
-	}
-
-	evicted, err := fileExists(filepath.Join(dir, ".AGENTS.md.icloud"))
-	if err != nil {
-		return "", fmt.Errorf("agentws: stat .AGENTS.md.icloud: %w", err)
-	}
-	if evicted {
-		return "AGENTS.md is evicted to iCloud and cannot be read; CLAUDE.md was left untouched", nil
-	}
-
-	if err := os.Remove(claudePath); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("agentws: remove stale CLAUDE.md: %w", err)
-	}
-	return "", nil
 }
 
 // generateMCPFiles writes every known MCP config format into the workspace,

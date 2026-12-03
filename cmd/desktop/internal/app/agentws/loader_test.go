@@ -75,7 +75,7 @@ func TestStrictDecodeRejectsUnknownFields(t *testing.T) {
 
 	t.Run("Workspace", func(t *testing.T) {
 		t.Parallel()
-		_, err := parseWorkspace([]byte("version: 5\nname: X\ncommand: claude\nfoo: bar\n"))
+		_, err := parseWorkspace([]byte("version: 6\nname: X\ncommand: claude\nfoo: bar\n"))
 		require.Error(t, err)
 	})
 
@@ -103,11 +103,11 @@ func TestLoadWorkspaceSetsDirFromPath(t *testing.T) {
 func TestAgentComesFromTheCommandWord(t *testing.T) {
 	t.Parallel()
 
-	w, err := parseWorkspace([]byte("version: 5\nname: X\ncommand: /opt/homebrew/bin/Claude --model opus\n"))
+	w, err := parseWorkspace([]byte("version: 6\nname: X\ncommand: /opt/homebrew/bin/Claude --model opus\n"))
 	require.NoError(t, err)
 	assert.Equal(t, "claude", w.Agent(), "a path and a capital are the same CLI")
 
-	w, err = parseWorkspace([]byte("version: 5\nname: X\ncommand: pi --some-flag\n"))
+	w, err = parseWorkspace([]byte("version: 6\nname: X\ncommand: pi --some-flag\n"))
 	require.NoError(t, err)
 	assert.Equal(t, "pi", w.Agent())
 }
@@ -115,7 +115,7 @@ func TestAgentComesFromTheCommandWord(t *testing.T) {
 func TestAgentKeyIsRejected(t *testing.T) {
 	t.Parallel()
 
-	_, err := parseWorkspace([]byte("version: 5\nname: X\nagent: claude\ncommand: claude\n"))
+	_, err := parseWorkspace([]byte("version: 6\nname: X\nagent: claude\ncommand: claude\n"))
 	require.Error(t, err)
 }
 
@@ -148,7 +148,7 @@ func TestLoadWorkspaceStampsTheDirOntoEverySchedule(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "product")
 	require.NoError(t, os.MkdirAll(dir, 0o700))
-	manifest := `version: 5
+	manifest := `version: 6
 name: Product
 command: ` + promptedCommand + `
 schedules:
@@ -180,7 +180,7 @@ schedules:
 func TestLoadWorkspaceRejectsABrokenSchedule(t *testing.T) {
 	t.Parallel()
 
-	_, err := parseWorkspace([]byte("version: 5\nname: Product\ncommand: " + promptedCommand + "\nschedules:\n  - id: weekly\n    cron: \"nope\"\n    prompt: go\n"))
+	_, err := parseWorkspace([]byte("version: 6\nname: Product\ncommand: " + promptedCommand + "\nschedules:\n  - id: weekly\n    cron: \"nope\"\n    prompt: go\n"))
 	require.Error(t, err)
 }
 
@@ -189,10 +189,10 @@ func TestLoadWorkspaceRejectsABrokenSchedule(t *testing.T) {
 func TestScheduledWorkspaceNeedsACommandThatTakesThePrompt(t *testing.T) {
 	t.Parallel()
 
-	_, err := parseWorkspace([]byte("version: 5\nname: Product\ncommand: claude\n"))
+	_, err := parseWorkspace([]byte("version: 6\nname: Product\ncommand: claude\n"))
 	require.NoError(t, err)
 
-	_, err = parseWorkspace([]byte("version: 5\nname: Product\ncommand: claude\nschedules:\n  - id: weekly\n    cron: \"@daily\"\n    prompt: go\n"))
+	_, err = parseWorkspace([]byte("version: 6\nname: Product\ncommand: claude\nschedules:\n  - id: weekly\n    cron: \"@daily\"\n    prompt: go\n"))
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), ".Prompt")
 }

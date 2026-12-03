@@ -906,6 +906,22 @@ func TestWorkspaceEditOwnsTheMCPList(t *testing.T) {
 	assert.Equal(t, KindInvalid, KindOf(err))
 }
 
+func TestWorkspaceEditOwnsTheContext(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	svc := newManifestOnlyService(t, root, map[string]string{"claude": "true"})
+
+	created, err := svc.CreateWorkspace(t.Context(), WorkspaceEdit{
+		Dir: "demo", Name: "Demo", Command: "claude", Context: "Use the glossary.\nLink: https://example.com\n",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "Use the glossary.\nLink: https://example.com\n", created.Context)
+
+	updated, err := svc.UpdateWorkspace(t.Context(), WorkspaceEdit{Dir: "demo", Name: "Demo", Command: "claude"})
+	require.NoError(t, err)
+	assert.Empty(t, updated.Context)
+}
+
 func TestWorkspaceEditOwnsTheSkillPackageList(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
