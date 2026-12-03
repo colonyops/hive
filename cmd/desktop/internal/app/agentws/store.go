@@ -279,6 +279,13 @@ func (s *Store) reloadExternalLocked(statuses map[string]WorkspaceStatus) {
 				ws.Command = st.LocalCommand
 			}
 			st.Workspace = ws.withDir(id)
+			// The manifest can gain schedules after the local command was
+			// set, and the loader checked only the manifest's command.
+			if len(ws.Schedules) > 0 && !SupportsPrompt(ws.Command) {
+				st.Err = fmt.Errorf("the command on this machine does not pass the prompt, so the manifest's schedules cannot run; add%s or clear it", PromptTail)
+				statuses[id] = st
+				continue
+			}
 			st.Valid = true
 			statuses[id] = st
 		}

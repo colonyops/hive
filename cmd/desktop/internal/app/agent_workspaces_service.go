@@ -1261,6 +1261,9 @@ func (s *AgentWorkspacesService) SetExternalCommand(ctx context.Context, dir, co
 		if err := agentws.ValidateCommand(command); err != nil {
 			return WorkspaceView{}, Wrap(err, KindInvalid, "the command template is not valid")
 		}
+		if len(st.Workspace.Schedules) > 0 && !agentws.SupportsPrompt(command) {
+			return WorkspaceView{}, promptlessCommandError("run schedules")
+		}
 	}
 	if err := local.SetCommand(st.Path, command); err != nil {
 		return WorkspaceView{}, Wrap(err, KindInternal, "recording the command for workspace %q", dir)

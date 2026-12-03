@@ -330,3 +330,29 @@ func TestStartSessionInExternalWorkspaceUsesTheLocalCommand(t *testing.T) {
 		return readErr == nil && strings.TrimSpace(string(got)) == "local"
 	}, 10*time.Second, 10*time.Millisecond)
 }
+
+func TestExternalLocalCommandMustPassThePromptWhenTheManifestHasSchedules(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	path := externalWorkspace(t, agentWorkspaceYAML("Shared", "claude"+agentws.PromptTail, externalScheduleYAML))
+	svc, local := trustedService(t, root)
+	id := addExternal(t, svc, path).Dir
+	_, err := svc.AllowExternalSchedules(t.Context(), id, true)
+	require.NoError(t, err)
+
+	_, err = svc.SetExternalCommand(t.Context(), id, "pi")
+	assert.Equal(t, KindInvalid, KindOf(err), "%v", err)
+	assert.Empty(t, local.Command(path))
+
+	// A command set before the manifest gained schedules: the workspace
+	// reports the problem and nothing reaches the scheduler.
+	require.NoError(t, local.SetCommand(path, "pi"))
+	view, err := svc.savedView(t.Context(), id)
+	require.NoError(t, err)
+	assert.Contains(t, view.Problem, "command on this machine does not pass the prompt")
+	assert.Empty(t, scheduleWorkspaces{store: svc.store}.Snapshot().Specs)
+
+	cleared, err := svc.SetExternalCommand(t.Context(), id, "")
+	require.NoError(t, err, "a broken workspace can still go back to the manifest's command")
+	assert.Empty(t, cleared.Problem)
+}
