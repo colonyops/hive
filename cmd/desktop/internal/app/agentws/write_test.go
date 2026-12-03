@@ -103,6 +103,21 @@ func TestWriteManifestOwnsTheContextKey(t *testing.T) {
 	assert.NotContains(t, string(raw), "context")
 }
 
+func TestWriteManifestKeepsAnUnchangedContextAsWritten(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	dir := filepath.Join(root, "demo")
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	original := "version: 5\nname: Demo\ncommand: claude\ncontext: >\n  One folded\n  line. # kept\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, manifestFileName), []byte(original), 0o600))
+
+	require.NoError(t, WriteManifest(root, "demo", ManifestEdit{Name: "Renamed", Command: "claude", Context: "One folded line. # kept"}))
+	raw, err := os.ReadFile(filepath.Join(dir, manifestFileName))
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "context: >\n", "a save that did not change the context keeps its block style")
+}
+
 func TestCreateWorkspaceWritesALoadableManifest(t *testing.T) {
 	t.Parallel()
 

@@ -61,6 +61,12 @@ const dir = seedRef(() => props.workspace?.dir ?? '')
 const name = seedRef(() => props.workspace?.name ?? '')
 const command = seedRef(() => props.workspace?.command ?? '')
 const context = seedRef(() => props.workspace?.context ?? '')
+
+// Matches agentws.trimContext: the first line's indentation can be Markdown
+// (a code block), so only blank leading lines and trailing whitespace go.
+function trimContext(text: string): string {
+  return text.replace(/^(?:[ \t]*\r?\n)+/, '').trimEnd()
+}
 const selectedMCPs = seedRef<string[]>(() => props.workspace?.mcps ?? [])
 const selectedSkills = seedRef<string[]>(() => props.workspace?.skills ?? [])
 
@@ -81,7 +87,7 @@ function formState(): string {
     dir: dir.value.trim(),
     name: name.value.trim(),
     command: command.value.trim(),
-    context: context.value.trim(),
+    context: trimContext(context.value),
     mcps: [...selectedMCPs.value].sort(),
     skills: [...selectedSkills.value].sort(),
     schedules: schedules.edits(),
@@ -142,7 +148,7 @@ function submit(): void {
     dir: creating.value ? dir.value.trim() : props.workspace!.dir,
     name: name.value.trim(),
     command: command.value.trim(),
-    context: context.value.trim(),
+    context: trimContext(context.value),
     mcps: selectedMCPs.value,
     skills: selectedSkills.value,
     schedules: schedules.edits(),
@@ -307,7 +313,7 @@ onMounted(async () => {
       <FormField
         v-slot="{ id }"
         label="Context"
-        hint="Standing instructions for this workspace's agent: conventions, goals, links. Hive adds them to the end of the generated AGENTS.gen.md, which AGENTS.md imports."
+        hint="Standing instructions for this workspace's agent: conventions, goals, links. Hive writes them to the end of the generated AGENTS.gen.md, which a new workspace's AGENTS.md imports."
       >
         <TextArea
           :id="id"

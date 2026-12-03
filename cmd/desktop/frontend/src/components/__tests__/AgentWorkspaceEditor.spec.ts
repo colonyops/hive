@@ -578,13 +578,13 @@ describe('AgentWorkspaceEditor', () => {
     wrapper.unmount()
   })
 
-  it('save carries the edited context, trimmed', async () => {
+  it('save carries the edited context without blank edges, keeping its first indent', async () => {
     const wrapper = mountEditor({ ...demo, context: 'Old notes' })
     await wrapper.vm.$nextTick()
 
     const input = el<HTMLTextAreaElement>('agent-workspace-editor-context')!
     expect(input.value).toBe('Old notes')
-    input.value = '  Use the team glossary.\nLinks: https://example.com\n\n'
+    input.value = '\n    make test\nLinks: https://example.com\n\n'
     input.dispatchEvent(new Event('input'))
     await wrapper.vm.$nextTick()
     el<HTMLButtonElement>('agent-workspace-editor-save')!.click()
@@ -598,7 +598,7 @@ describe('AgentWorkspaceEditor', () => {
           mcps: [],
           skills: [],
           schedules: [],
-          context: 'Use the team glossary.\nLinks: https://example.com',
+          context: '    make test\nLinks: https://example.com',
         },
       ],
     ])

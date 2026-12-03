@@ -35,7 +35,7 @@ func renderAgentsGen(ws Workspace) ([]byte, error) {
 	var buf bytes.Buffer
 	err := agentsGenTemplate.Execute(&buf, struct{ Name, Context string }{
 		Name:    ws.Name,
-		Context: strings.TrimSpace(ws.Context),
+		Context: trimContext(ws.Context),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("agentws: render %s: %w", agentsGenFileName, err)
@@ -65,7 +65,10 @@ func generateAgentsFiles(dir string, ws Workspace) (problem string, err error) {
 	agents, err := os.ReadFile(filepath.Join(dir, agentsFileName))
 	switch {
 	case err == nil:
-		return "", writeIfDifferent(claudePath, claudeMD(agents))
+		if err := writeIfDifferent(claudePath, claudeMD(agents)); err != nil {
+			return "", err
+		}
+		return unreferencedContextProblem(ws, agents), nil
 	case !errors.Is(err, os.ErrNotExist):
 		return "", fmt.Errorf("agentws: read %s: %w", agentsFileName, err)
 	}
@@ -78,6 +81,31 @@ func generateAgentsFiles(dir string, ws Workspace) (problem string, err error) {
 		return "AGENTS.md is evicted to iCloud and cannot be read; CLAUDE.md was left untouched", nil
 	}
 	return "", writeIfDifferent(claudePath, []byte(agentsGenImport+"\n"))
+}
+
+// unreferencedContextProblem reports a context that only Claude can reach:
+// CLAUDE.md always imports AGENTS.gen.md, but an agent that reads AGENTS.md
+// directly finds it only if AGENTS.md names it, and a scaffold from before
+// AGENTS.gen.md existed does not.
+func unreferencedContextProblem(ws Workspace, agents []byte) string {
+	if trimContext(ws.Context) == "" || bytes.Contains(agents, []byte(agentsGenFileName)) {
+		return ""
+	}
+	return "AGENTS.md does not mention AGENTS.gen.md, so only Claude reads this workspace's context. " +
+		"Add the line \"Read AGENTS.gen.md as well.\" to AGENTS.md for codex, pi and other agents."
+}
+
+// trimContext drops trailing whitespace and leading blank lines but keeps the
+// first line's indentation, which can carry Markdown meaning (a code block).
+func trimContext(context string) string {
+	context = strings.TrimRight(context, " \t\r\n")
+	for {
+		line, rest, ok := strings.Cut(context, "\n")
+		if !ok || strings.TrimSpace(line) != "" {
+			return context
+		}
+		context = rest
+	}
 }
 
 func claudeMD(agents []byte) []byte {

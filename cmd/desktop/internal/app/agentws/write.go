@@ -159,11 +159,7 @@ func WriteManifest(root, dir string, edit ManifestEdit) error {
 		}
 	}
 	reconcileSchedules(mapping, edit.Schedules)
-	if strings.TrimSpace(edit.Context) == "" {
-		removeManifestKey(mapping, "context")
-	} else {
-		setManifestNode(mapping, "context", promptScalar(edit.Context))
-	}
+	setManifestContext(mapping, edit.Context)
 
 	out, err := encodeManifestDoc(doc)
 	if err != nil {
@@ -173,6 +169,29 @@ func WriteManifest(root, dir string, edit ManifestEdit) error {
 		return fmt.Errorf("agent-workspace.yaml: %w", err)
 	}
 	return nil
+}
+
+// setManifestContext leaves a context whose text the edit does not change as
+// it is, so a save that did not touch it keeps the file's own block style and
+// comments.
+func setManifestContext(mapping *yaml.Node, context string) {
+	context = trimContext(context)
+	if context == "" {
+		removeManifestKey(mapping, "context")
+		return
+	}
+	if node := findManifestValue(mapping, "context"); node != nil {
+		var existing string
+		if err := node.Decode(&existing); err == nil && trimContext(existing) == context {
+			return
+		}
+	}
+	// A trailing newline keeps a multi-line context a plain "|" block rather
+	// than "|-".
+	if strings.Contains(context, "\n") {
+		context += "\n"
+	}
+	setManifestNode(mapping, "context", promptScalar(context))
 }
 
 func parseManifestNode(data []byte) (doc, mapping *yaml.Node, err error) {

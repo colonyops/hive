@@ -388,11 +388,47 @@ func TestCLAUDEMDIsAGENTSMDWithTheGeneratedImport(t *testing.T) {
 	assert.Equal(t, "@AGENTS.gen.md\n", claude())
 }
 
+func TestGenerateReportsAContextAgentsMDDoesNotMention(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ws := testWorkspace()
+	ws.Command = "codex"
+	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Old scaffold\n")
+
+	res, err := Generate(GenerateInput{Dir: dir, Workspace: ws})
+	require.NoError(t, err)
+	assert.Empty(t, res.Problems, "with no context there is nothing to miss")
+
+	ws.Context = "Use the glossary."
+	res, err = Generate(GenerateInput{Dir: dir, Workspace: ws})
+	require.NoError(t, err)
+	require.Len(t, res.Problems, 1)
+	assert.Contains(t, res.Problems[0], "AGENTS.gen.md")
+
+	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Old scaffold\n\nRead AGENTS.gen.md as well.\n")
+	res, err = Generate(GenerateInput{Dir: dir, Workspace: ws})
+	require.NoError(t, err)
+	assert.Empty(t, res.Problems)
+}
+
+func TestAgentsGenKeepsTheContextsFirstIndent(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ws := testWorkspace()
+	ws.Context = "\n\n    make test\n\nThen ship.  \n"
+
+	_, err := Generate(GenerateInput{Dir: dir, Workspace: ws})
+	require.NoError(t, err)
+	data, err := os.ReadFile(filepath.Join(dir, "AGENTS.gen.md"))
+	require.NoError(t, err)
+	assert.True(t, strings.HasSuffix(string(data), "## Context\n\n    make test\n\nThen ship.\n"), "%q", string(data))
+}
+
 func TestAgentsGenCarriesTheWorkspaceContext(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	ws := testWorkspace()
-	ws.Context = "  Use the team glossary.\nLinks: {{ .Name }}\n\n"
+	ws.Context = "\nUse the team glossary.\nLinks: {{ .Name }}\n\n"
 
 	_, err := Generate(GenerateInput{Dir: dir, Workspace: ws})
 	require.NoError(t, err)
