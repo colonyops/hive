@@ -126,6 +126,33 @@ func (q *Queries) ListItemSessions(ctx context.Context, arg ListItemSessionsPara
 	return items, nil
 }
 
+const listLinkedSessionIDs = `-- name: ListLinkedSessionIDs :many
+SELECT DISTINCT session_id FROM item_session ORDER BY session_id
+`
+
+func (q *Queries) ListLinkedSessionIDs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listLinkedSessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var session_id string
+		if err := rows.Scan(&session_id); err != nil {
+			return nil, err
+		}
+		items = append(items, session_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rescopeItemSessions = `-- name: RescopeItemSessions :exec
 UPDATE OR IGNORE item_session SET source_scope = ?1
 WHERE profile_id = ?2

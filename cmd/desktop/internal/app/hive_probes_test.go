@@ -4,10 +4,12 @@ import (
 	"context"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/rs/zerolog"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/colonyops/hive/cmd/desktop/internal/app/events"
@@ -65,7 +67,7 @@ func TestSessionsProbe_OrderIsNotAChange(t *testing.T) {
 	bus := newTestBus(t)
 	updates := subscribeEvents[events.SessionsUpdated](t, bus)
 	lister := &fakeSessionLister{sessions: []session.Session{summary("a", "one"), summary("b", "two")}}
-	w := watcherFor(sessionsProbe(lister.ListSessions, bus))
+	w := watcherFor(sessionsProbe(lister.ListSessions, bus, func(context.Context) {}))
 
 	w.Tick(t.Context())
 	w.Tick(t.Context())
@@ -78,7 +80,7 @@ func TestSessionsProbe_PublishesTheDelta(t *testing.T) {
 	bus := newTestBus(t)
 	updates := subscribeEvents[events.SessionsUpdated](t, bus)
 	lister := &fakeSessionLister{sessions: []session.Session{summary("a", "one"), summary("b", "two"), summary("c", "three")}}
-	w := watcherFor(sessionsProbe(lister.ListSessions, bus))
+	w := watcherFor(sessionsProbe(lister.ListSessions, bus, func(context.Context) {}))
 	w.Tick(t.Context())
 
 	recycled := summary("b", "two")
@@ -88,6 +90,23 @@ func TestSessionsProbe_PublishesTheDelta(t *testing.T) {
 
 	got := requireEvents(t, updates, 1)
 	require.Equal(t, events.SessionsUpdated{Added: []string{"d"}, Changed: []string{"b"}, Removed: []string{"c"}}, got[0])
+}
+
+func TestSessionsProbe_RunsOnRemovedOnlyWhenASessionGoes(t *testing.T) {
+	t.Parallel()
+	bus := newTestBus(t)
+	lister := &fakeSessionLister{sessions: []session.Session{summary("a", "one"), summary("b", "two")}}
+	var removals atomic.Int32
+	w := watcherFor(sessionsProbe(lister.ListSessions, bus, func(context.Context) { removals.Add(1) }))
+	w.Tick(t.Context())
+
+	lister.set(summary("a", "renamed"), summary("b", "two"), summary("c", "three"))
+	w.Tick(t.Context())
+	assert.Zero(t, removals.Load(), "an add or a change removes no link")
+
+	lister.set(summary("a", "renamed"), summary("c", "three"))
+	w.Tick(t.Context())
+	assert.Equal(t, int32(1), removals.Load())
 }
 
 func TestTasksProbe_PublishesOnlyWhenTheFingerprintChanges(t *testing.T) {

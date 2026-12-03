@@ -119,6 +119,23 @@ func TestUnlinkItemSessions_DropsOnlyTheNamedSessions(t *testing.T) {
 	assert.Equal(t, "kept", links[0].SessionID)
 }
 
+func TestItemSessions_LinkedSessionIDsListsEachSessionOnce(t *testing.T) {
+	t.Parallel()
+	st, _ := openTestStores(t)
+	ctx := t.Context()
+	first := itemRef()
+	second := first
+	second.ExternalID = "acme/repo#2"
+
+	require.NoError(t, st.ItemSessions.Link(ctx, "sess-b", first))
+	require.NoError(t, st.ItemSessions.Link(ctx, "sess-a", first))
+	require.NoError(t, st.ItemSessions.Link(ctx, "sess-a", second))
+
+	ids, err := st.ItemSessions.LinkedSessionIDs(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"sess-a", "sess-b"}, ids)
+}
+
 // The row id is deliberately not what a link is keyed on: a replay deletes and
 // rebuilds every row a profile owns, and an association must outlive that.
 func TestItemSessions_SurviveAnItemRowBeingRebuilt(t *testing.T) {

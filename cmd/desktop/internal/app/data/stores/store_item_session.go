@@ -45,6 +45,15 @@ func (s *ItemSessionStore) List(ctx context.Context, ref models.ItemRef) ([]Item
 	return MapFunc[queries.ItemSession, ItemSession](mapItemSessionFromDB).Slice(rows), nil
 }
 
+// LinkedSessionIDs returns each session ID that at least one item links to.
+func (s *ItemSessionStore) LinkedSessionIDs(ctx context.Context) ([]string, error) {
+	ids, err := s.q.Ctx(ctx).ListLinkedSessionIDs(ctx)
+	if err != nil {
+		return nil, wrap("listing linked sessions", err)
+	}
+	return ids, nil
+}
+
 // Only unlink IDs absent from a successful hive session listing; an errored
 // listing proves nothing.
 func (s *ItemSessionStore) Unlink(ctx context.Context, sessionIDs []string) error {
