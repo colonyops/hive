@@ -42,6 +42,9 @@ export function useTerminalPool(options: { size: Ref<number>; onEvicted: () => v
   const visible = computed(() => displayed.value ?? current.value)
   // A reorder started during a hold must reach the session on screen, not the selected one.
   const visibleSlug = computed(() => (displayed.value ? displayedSlug.value : activeSlug.value))
+  // A cold attach whose wanted window is not applied yet: its first active
+  // window is tmux's, not the one the route asked for.
+  const opening = ref('')
 
   const revealed = new WeakSet<UseTerminalWindows>()
   let holdTimer: ReturnType<typeof setTimeout> | undefined
@@ -122,9 +125,15 @@ export function useTerminalPool(options: { size: Ref<number>; onEvicted: () => v
     pool.set(slug, opened)
     touch(slug)
     lastAttachedSlug.value = slug
-    void opened.start().then(() => {
-      if (pool.get(slug) === opened) selectIfWanted(opened, wantedWindow)
-    })
+    opening.value = slug
+    void opened
+      .start()
+      .then(() => {
+        if (pool.get(slug) === opened) selectIfWanted(opened, wantedWindow)
+      })
+      .finally(() => {
+        if (opening.value === slug) opening.value = ''
+      })
   }
 
   // Leaving for the picker keeps the pool warm.
@@ -166,6 +175,7 @@ export function useTerminalPool(options: { size: Ref<number>; onEvicted: () => v
     current,
     visible,
     visibleSlug,
+    opening,
     endedSlugs,
     paneSessions,
     open,

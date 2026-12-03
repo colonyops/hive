@@ -89,8 +89,21 @@ export function useSessionPanels(source: PanelWindowSource, layouts: PanelLayout
       }
       if (pending) return
       const target = newWindowPanel.value ?? undefined
+      // tmux makes a new window active, so an attach that lands with one the
+      // user asked for already made finds it active and without a tab, and it
+      // must win over the restored layout's focus.
+      const askedFor = windowExpected.value && !!active && !panelWithTab(layout.value, windowTabId(active))
       apply((current) => reconcileWindows(current, ids, { active, target }))
-      if (!before || before[0] !== sessionKey) return
+      // An attach landing lists every window, so none of them is new.
+      if (!before || before[0] !== sessionKey || before[4]) {
+        if (askedFor) {
+          apply((current) => revealWindow(current, active))
+          newWindowPanel.value = null
+          windowExpected.value = false
+          keepPending()
+        }
+        return
+      }
       const known = before[1] ?? []
       const created = ids.find((id) => !known.includes(id))
       if (created) {
