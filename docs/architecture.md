@@ -2464,6 +2464,17 @@ the file; `CLAUDE.md` is a copy of `AGENTS.md`, and carries the import itself
 when Hive cannot write `AGENTS.md`
 (ADR the-generated-agents-file-carries-a-workspace-s-context).
 
+An **external** workspace is a directory outside the root, listed by
+absolute path in the root's `external-workspaces.yml` and loaded by the same
+`agentws.Store` under the id `<base>~<8 hex of sha256(path)>`
+(`agentws.ExternalID`). Every status carries its absolute `Path`, so callers
+never join the root and the id. Hive only references such a workspace: it
+reads the manifest and launches chats in the directory, but open skips
+`Generate`, manifest and schedule writes are refused, and delete only
+unregisters it (ADR external-workspaces-are-referenced-never-written). The app
+keeps one `dirwatch` watch per reachable external path, made with
+`dirwatch.WithoutCreate` and reconciled after every store reload.
+
 Deleting a workspace deletes that directory
 (ADR deleting-a-workspace-deletes-its-directory): the live terminals its
 sessions hold are killed, the directory and everything under it goes, and the

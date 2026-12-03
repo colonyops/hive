@@ -22,6 +22,13 @@ tools are not here: they live in the workspace's Hive Drive space,
 prose you write by hand in `AGENTS.md`. `AGENTS.gen.md` holds Hive's framing
 and the manifest's `context:`. `AGENTS.md` imports it with an `@AGENTS.gen.md`
 line, which an open adds back when it is missing.
+
+A workspace can also be **external**: a directory outside the root, often in
+a repository, that the user added with "Add existing workspace". The root's
+`external-workspaces.yml` lists those paths. Hive never writes into an
+external workspace: an open generates nothing there, and the app refuses to
+edit its manifest or schedules. Do not edit an external workspace's files
+from here; its repository manages them.
 {{template "yaml-strict" .}}
 ## agent-workspace.yaml schema
 
