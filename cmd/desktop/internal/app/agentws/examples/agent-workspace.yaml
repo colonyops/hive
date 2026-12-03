@@ -1,4 +1,4 @@
-version: 5
+version: 6
 name: Home Assistant
 # The whole invocation, as a Go template. Available fields: .Dir, .MCPConfig,
 # .SessionID and .Resume; shq quotes a value for the shell.

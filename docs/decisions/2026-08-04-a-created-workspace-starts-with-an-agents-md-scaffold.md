@@ -1,6 +1,6 @@
 # A created workspace starts with an AGENTS.md scaffold
 
-- **Status:** accepted; the scaffold's framing moved to a generated `AGENTS.gen.md` it imports, by [the-generated-agents-file-carries-a-workspace-s-context](2026-12-03-the-generated-agents-file-carries-a-workspace-s-context.md)
+- **Status:** accepted; the scaffold's framing moved to a generated `AGENTS.gen.md` it imports, and an open adds that import to an `AGENTS.md` that lacks it, by [the-generated-agents-file-carries-a-workspace-s-context](2026-12-03-the-generated-agents-file-carries-a-workspace-s-context.md)
 - **Date:** 2026-08-04
 
 ## Context

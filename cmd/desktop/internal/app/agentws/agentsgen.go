@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"text/template"
+
+	"github.com/colonyops/hive/pkg/atomicfile"
 )
 
 const (
@@ -24,9 +26,9 @@ var agentsGenSource string
 
 var agentsGenTemplate = template.Must(template.New(agentsGenFileName).Option("missingkey=error").Parse(agentsGenSource))
 
-// importsAgentsGen matches the import anywhere Claude Code would resolve it:
-// a whitespace-delimited @AGENTS.gen.md or @./AGENTS.gen.md token.
-var importsAgentsGen = regexp.MustCompile(`(?m)(^|\s)@(\./)?AGENTS\.gen\.md(\s|$)`)
+// agentsGenToken matches a whitespace-delimited @AGENTS.gen.md or
+// @./AGENTS.gen.md token on one line.
+var agentsGenToken = regexp.MustCompile(`(^|\s)@(\./)?AGENTS\.gen\.md(\s|$)`)
 
 // renderAgentsGen renders AGENTS.gen.md: Hive's framing, then the manifest's
 // context at the end. Context is template data, never parsed as a template,
@@ -43,15 +45,16 @@ func renderAgentsGen(ws Workspace) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// generateAgentsFiles writes AGENTS.gen.md and derives CLAUDE.md from
-// AGENTS.md. AGENTS.md is authored and Hive never writes it
-// (ADR the-generated-agents-file-carries-a-workspace-s-context): when it does
-// not import AGENTS.gen.md, the import goes on the end of CLAUDE.md instead,
-// so a workspace created before the generated file existed still reaches it.
-// A missing AGENTS.md leaves CLAUDE.md as the bare import, unless AGENTS.md is
-// only evicted to an iCloud placeholder: replacing CLAUDE.md then would turn
-// a recoverable state into data loss the user cannot see (spec §4.4), so this
-// reports a problem and leaves CLAUDE.md as it is.
+// generateAgentsFiles writes AGENTS.gen.md, makes AGENTS.md import it, and
+// derives CLAUDE.md from AGENTS.md
+// (ADR the-generated-agents-file-carries-a-workspace-s-context). The import
+// line is the only edit Hive makes to the authored AGENTS.md. When that edit
+// fails, the import goes on the end of CLAUDE.md instead, so Claude still
+// reaches the context. A missing AGENTS.md is not recreated and leaves
+// CLAUDE.md as the bare import, unless AGENTS.md is only evicted to an iCloud
+// placeholder: replacing CLAUDE.md then would turn a recoverable state into
+// data loss the user cannot see (spec §4.4), so this reports a problem and
+// leaves CLAUDE.md as it is.
 func generateAgentsFiles(dir string, ws Workspace) (problem string, err error) {
 	gen, err := renderAgentsGen(ws)
 	if err != nil {
@@ -61,14 +64,20 @@ func generateAgentsFiles(dir string, ws Workspace) (problem string, err error) {
 		return "", err
 	}
 
+	agentsPath := filepath.Join(dir, agentsFileName)
 	claudePath := filepath.Join(dir, claudeFileName)
-	agents, err := os.ReadFile(filepath.Join(dir, agentsFileName))
+	agents, err := os.ReadFile(agentsPath)
 	switch {
 	case err == nil:
-		if err := writeIfDifferent(claudePath, claudeMD(agents)); err != nil {
-			return "", err
+		if !importsAgentsGen(agents) {
+			withImport := insertAgentsGenImport(agents)
+			if err := writeAuthoredFile(agentsPath, withImport); err != nil {
+				problem = fmt.Sprintf("could not add %s to AGENTS.md (%v); only Claude reads this workspace's context", agentsGenImport, err)
+				withImport = appendAgentsGenImport(agents)
+			}
+			agents = withImport
 		}
-		return unreferencedContextProblem(ws, agents), nil
+		return problem, writeIfDifferent(claudePath, agents)
 	case !errors.Is(err, os.ErrNotExist):
 		return "", fmt.Errorf("agentws: read %s: %w", agentsFileName, err)
 	}
@@ -83,16 +92,55 @@ func generateAgentsFiles(dir string, ws Workspace) (problem string, err error) {
 	return "", writeIfDifferent(claudePath, []byte(agentsGenImport+"\n"))
 }
 
-// unreferencedContextProblem reports a context that only Claude can reach:
-// CLAUDE.md always imports AGENTS.gen.md, but an agent that reads AGENTS.md
-// directly finds it only if AGENTS.md names it, and a scaffold from before
-// AGENTS.gen.md existed does not.
-func unreferencedContextProblem(ws Workspace, agents []byte) string {
-	if trimContext(ws.Context) == "" || bytes.Contains(agents, []byte(agentsGenFileName)) {
-		return ""
+// writeAuthoredFile replaces an authored file atomically and keeps its mode.
+func writeAuthoredFile(path string, data []byte) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
 	}
-	return "AGENTS.md does not mention AGENTS.gen.md, so only Claude reads this workspace's context. " +
-		"Add the line \"Read AGENTS.gen.md as well.\" to AGENTS.md for codex, pi and other agents."
+	return atomicfile.Write(path, data, info.Mode().Perm())
+}
+
+// importsAgentsGen reports whether agents has the import where Claude Code
+// resolves it: outside fenced code blocks.
+func importsAgentsGen(agents []byte) bool {
+	inFence := false
+	for line := range strings.SplitSeq(string(agents), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
+			inFence = !inFence
+			continue
+		}
+		if !inFence && agentsGenToken.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
+// insertAgentsGenImport puts the import under the file's title when its first
+// line is one, and at the top otherwise.
+func insertAgentsGenImport(agents []byte) []byte {
+	text := string(agents)
+	if first, rest, _ := strings.Cut(text, "\n"); strings.HasPrefix(first, "# ") {
+		out := first + "\n\n" + agentsGenImport + "\n"
+		if rest = strings.TrimLeft(rest, "\n"); rest != "" {
+			out += "\n" + rest
+		}
+		return []byte(out)
+	}
+	if strings.TrimSpace(text) == "" {
+		return []byte(agentsGenImport + "\n")
+	}
+	return []byte(agentsGenImport + "\n\n" + text)
+}
+
+func appendAgentsGenImport(agents []byte) []byte {
+	out := bytes.TrimRight(agents, "\n")
+	if len(out) > 0 {
+		out = append(out, "\n\n"...)
+	}
+	return append(out, agentsGenImport+"\n"...)
 }
 
 // trimContext drops trailing whitespace and leading blank lines but keeps the
@@ -106,15 +154,4 @@ func trimContext(context string) string {
 		}
 		context = rest
 	}
-}
-
-func claudeMD(agents []byte) []byte {
-	if importsAgentsGen.Match(agents) {
-		return agents
-	}
-	out := bytes.TrimRight(agents, "\n")
-	if len(out) > 0 {
-		out = append(out, "\n\n"...)
-	}
-	return append(out, agentsGenImport+"\n"...)
 }

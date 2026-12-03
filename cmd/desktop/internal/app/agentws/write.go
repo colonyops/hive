@@ -34,7 +34,8 @@ const agentsScaffold = `# %[1]s
 
 Read AGENTS.gen.md as well: Hive Desktop rewrites it each time the workspace
 opens, with a short framing and the context set in the workspace editor. The
-rest of this file is yours. Hive copies it to CLAUDE.md and never edits it.
+rest of this file is yours. Hive copies it to CLAUDE.md, and edits it only to
+put back the import line above when it is missing.
 
 ## Purpose
 

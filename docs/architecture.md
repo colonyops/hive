@@ -2458,9 +2458,10 @@ scaffold — authored at birth, written exactly once, never regenerated
 (ADR a-created-workspace-starts-with-an-agents-md-scaffold). Hand-authored workspaces get no scaffold.
 Hive's framing and the manifest's `context:` (the editor's Context field)
 render through `agentws/templates/AGENTS.gen.md.tmpl` into the generated
-`AGENTS.gen.md`, which the scaffold imports with `@AGENTS.gen.md`. `CLAUDE.md`
-is `AGENTS.md` plus that import line when `AGENTS.md` lacks it; Hive never
-writes `AGENTS.md` itself
+`AGENTS.gen.md`, which `AGENTS.md` imports with `@AGENTS.gen.md`. An open
+adds that line to an `AGENTS.md` that lacks it, the only edit Hive makes to
+the file; `CLAUDE.md` is a copy of `AGENTS.md`, and carries the import itself
+when Hive cannot write `AGENTS.md`
 (ADR the-generated-agents-file-carries-a-workspace-s-context).
 
 Deleting a workspace deletes that directory

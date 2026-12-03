@@ -19,7 +19,7 @@ func TestWriteManifestPreservesCommentsAndUntouchedKeys(t *testing.T) {
 	// loads a manifest: WriteManifest only stamps a version onto a file it
 	// creates, so an editable file is always already at Current.
 	original := `# hand-authored: do not lose me
-version: 5
+version: 6
 name: Demo
 # what runs here
 command: claude
@@ -58,7 +58,7 @@ func TestWriteManifestOwnsTheCapabilityKeys(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "demo")
 	require.NoError(t, os.Mkdir(dir, 0o700))
-	original := "version: 5\nname: Demo\ncommand: claude\nmcps:\n  - playwright\nskills:\n  - hive\n"
+	original := "version: 6\nname: Demo\ncommand: claude\nmcps:\n  - playwright\nskills:\n  - hive\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir, manifestFileName), []byte(original), 0o600))
 
 	require.NoError(t, WriteManifest(root, "demo", ManifestEdit{
@@ -109,7 +109,7 @@ func TestWriteManifestKeepsAnUnchangedContextAsWritten(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "demo")
 	require.NoError(t, os.Mkdir(dir, 0o700))
-	original := "version: 5\nname: Demo\ncommand: claude\ncontext: >\n  One folded\n  line. # kept\n"
+	original := "version: 6\nname: Demo\ncommand: claude\ncontext: >\n  One folded\n  line. # kept\n"
 	require.NoError(t, os.WriteFile(filepath.Join(dir, manifestFileName), []byte(original), 0o600))
 
 	require.NoError(t, WriteManifest(root, "demo", ManifestEdit{Name: "Renamed", Command: "claude", Context: "One folded line. # kept"}))

@@ -94,7 +94,7 @@ Workspaces live under `~/.config/hive/desktop/workspaces/` by default. **Setting
 
 Each workspace has an `agent-workspace.yaml` manifest and an `AGENTS.md` instruction file. Hive generates agent-specific configuration when the workspace opens. Put lasting instructions in `AGENTS.md` because generated files are replaced.
 
-The workspace editor's **Context** field holds standing notes for the agent, such as conventions, goals, and links. Hive saves it as `context:` in the manifest and writes it, with a short description of the workspace, to `AGENTS.gen.md` each time the workspace opens. `AGENTS.md` imports that file with an `@AGENTS.gen.md` line, so keep the line. Do not edit `AGENTS.gen.md`, because Hive replaces it.
+The workspace editor's **Context** field holds standing notes for the agent, such as conventions, goals, and links. Hive saves it as `context:` in the manifest and writes it, with a short description of the workspace, to `AGENTS.gen.md` each time the workspace opens. `AGENTS.md` imports that file with an `@AGENTS.gen.md` line. If the line is missing, Hive adds it under the title when the workspace opens. Do not edit `AGENTS.gen.md`, because Hive replaces it.
 
 ## Skills
 

@@ -313,7 +313,7 @@ onMounted(async () => {
       <FormField
         v-slot="{ id }"
         label="Context"
-        hint="Standing instructions for this workspace's agent: conventions, goals, links. Hive writes them to the end of the generated AGENTS.gen.md, which a new workspace's AGENTS.md imports."
+        hint="Standing instructions for this workspace's agent: conventions, goals, links. Hive writes them to the end of the generated AGENTS.gen.md, which AGENTS.md imports."
       >
         <TextArea
           :id="id"

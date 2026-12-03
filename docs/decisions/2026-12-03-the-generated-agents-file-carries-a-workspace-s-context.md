@@ -27,14 +27,18 @@ ADR workspace-directories-are-generated-and-disposable declines.
    edits them in place, and a second authored file would need its own writer
    and watcher for one string. `AGENTS.md` stays the home for prose a user
    writes by hand.
-3. **`AGENTS.md` imports it and Hive still never writes `AGENTS.md`.** The
-   scaffold and the seeded hive workspace carry an `@AGENTS.gen.md` line.
-   `CLAUDE.md` is `AGENTS.md` byte for byte when `AGENTS.md` has the import,
-   and `AGENTS.md` plus the import line when it does not, so a workspace
-   created before this change reaches the context without an edit to its
-   authored file. With no `AGENTS.md`, `CLAUDE.md` is the bare import. An
+3. **`AGENTS.md` imports it.** The scaffold and the seeded hive workspace
+   carry an `@AGENTS.gen.md` line. When an existing `AGENTS.md` has no import
+   outside a code fence, an open adds the line under its title. That line is
+   the only edit Hive makes to `AGENTS.md`. Hive does not recreate a deleted
+   `AGENTS.md`. `CLAUDE.md` is a copy of `AGENTS.md`. When Hive cannot write
+   `AGENTS.md`, `CLAUDE.md` gets the import on its end instead and the open
+   reports a problem. With no `AGENTS.md`, `CLAUDE.md` is the bare import. An
    evicted `.AGENTS.md.icloud` still leaves `CLAUDE.md` untouched.
-4. **The framing moves out of the scaffold.** The scaffold keeps the title, the
+4. **The manifest version is 6.** The migration from 5 changes nothing else.
+   A build that predates `context:` then refuses the manifest as newer instead
+   of as an unknown key.
+5. **The framing moves out of the scaffold.** The scaffold keeps the title, the
    import, and the Purpose section. The framing paragraph is in the template,
    so a change to it reaches every workspace on its next open.
 
@@ -43,5 +47,7 @@ ADR workspace-directories-are-generated-and-disposable declines.
 - Claude Code resolves the import. codex and pi do not resolve `@` imports;
   the scaffold tells the agent to read `AGENTS.gen.md`, and a workspace whose
   `AGENTS.md` has no such line gives those agents no context.
-- Removing the import from `AGENTS.md` does not opt out for Claude:
-  `CLAUDE.md` gets the line back. An empty context leaves only the framing.
+- Removing the import from `AGENTS.md` does not opt out: the next open adds
+  it back. An empty context leaves only the framing.
+- This amends ADR a-created-workspace-starts-with-an-agents-md-scaffold, which
+  said nothing regenerates `AGENTS.md`.

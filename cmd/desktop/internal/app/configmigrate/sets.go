@@ -50,14 +50,20 @@ var (
 	// the hive package (ADR skill-packages-are-the-unit-a-workspace-enables);
 	// versions 4 and 5 replace the autonomy posture and then the agent label
 	// with the command template both were derived from
-	// (ADR the-workspace-command-is-a-template).
-	AgentWorkspaceSet = Set{Name: "agent-workspace", Baseline: 1, Current: 5, Migrations: []Migration{
+	// (ADR the-workspace-command-is-a-template); version 6 changes nothing in
+	// the file and exists so a build that predates the context: key reports a
+	// newer version instead of an unknown field
+	// (ADR the-generated-agents-file-carries-a-workspace-s-context).
+	AgentWorkspaceSet = Set{Name: "agent-workspace", Baseline: 1, Current: 6, Migrations: []Migration{
 		{To: 2, Migrate: renameHTTPAPISkill},
 		{To: 3, Migrate: collapseShippedSkillsToHivePackage},
 		{To: 4, Migrate: autonomyToCommandTemplate},
 		{To: 5, Migrate: dropAgentLabel},
+		{To: 6, Migrate: acceptContextKey},
 	}}
 )
+
+func acceptContextKey(map[string]any) error { return nil }
 
 // dropAgentLabel deletes the `agent` key, which AgentFor now reads off the
 // command instead (ADR the-workspace-command-is-a-template).

@@ -20,12 +20,12 @@ documents a chat's agent writes through the `hive-drive` MCP
 tools are not here: they live in the workspace's Hive Drive space,
 `workspaces/<dir>` under hive's context directory. Put
 prose you write by hand in `AGENTS.md`. `AGENTS.gen.md` holds Hive's framing
-and the manifest's `context:`; keep the `@AGENTS.gen.md` line in `AGENTS.md`
-so the agent reads it.
+and the manifest's `context:`. `AGENTS.md` imports it with an `@AGENTS.gen.md`
+line, which an open adds back when it is missing.
 {{template "yaml-strict" .}}
 ## agent-workspace.yaml schema
 
-- `version` — must be `5`.
+- `version` — must be `6`.
 - `name` — display name shown on the workspace's card.
 - `command` — the whole invocation, as a Go template rendered when a session starts. It is required, and it is the only thing that decides what runs. There is no `agent` key: Hive reads the label off the command's first word to pick the icon, the activity indicator and the resume probe, and a CLI it has never heard of is a normal workspace.
 
