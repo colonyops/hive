@@ -293,6 +293,7 @@ type App struct {
 	appletStore            *applets.Store
 	appletsWatcher         *dirwatch.Watcher
 	agentWorkspacesWatcher *dirwatch.Watcher
+	externalWatchers       *externalWatchers
 	hiveWatcher            *hivewatch.Watcher
 }
 
@@ -390,7 +391,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.openActions(cfg.Paths.ActionsPath, cfg.Logger)
 	a.openApplets(cfg.Paths.AppletsDir, cfg.Build.Version, cfg.Logger)
 	a.openFlows(cfg.Paths.FlowsDir, cfg.Logger)
-	a.openAgentWorkspaces(cfg.Paths.AgentWorkspacesDir, cfg.Logger)
+	a.openAgentWorkspaces(cfg.Paths.AgentWorkspacesDir, agentws.NewLocalSettings(filepath.Join(cfg.Paths.StateDir, "external-workspaces.json")), cfg.Logger)
 	a.actionStore.SetUsageChecker(newActionUsage(a.flowStore, a.Stores.OutputCommands))
 
 	a.gitHubConnection = buildGitHubConnection(cfg.MockMode, gitHubClient, a.credentials, func() {
@@ -688,6 +689,9 @@ func (a *App) Start(ctx context.Context) error {
 	if a.agentWorkspacesWatcher != nil {
 		a.agentWorkspacesWatcher.Start()
 	}
+	if a.externalWatchers != nil {
+		a.externalWatchers.start()
+	}
 	go a.dropStaleItemLinks(ctx)
 	a.hiveWatcher.Start(ctx)
 	if a.hive != nil {
@@ -885,6 +889,9 @@ func (a *App) Close() error {
 	if a.agentWorkspacesWatcher != nil {
 		a.agentWorkspacesWatcher.Close()
 	}
+	if a.externalWatchers != nil {
+		a.externalWatchers.close()
+	}
 	if a.hiveWatcher != nil {
 		a.hiveWatcher.Stop()
 	}
@@ -1044,12 +1051,13 @@ func (a *App) openFlows(dir string, logger zerolog.Logger) {
 // still gets built — its Reload on a missing root is already a valid, empty
 // snapshot — so the rest of the app has something non-nil to read; the
 // Agents area (phase 6) is what surfaces the unavailable root to the user.
-func (a *App) openAgentWorkspaces(root string, logger zerolog.Logger) {
+func (a *App) openAgentWorkspaces(root string, local *agentws.LocalSettings, logger zerolog.Logger) {
 	created, err := agentws.EnsureRoot(root)
 	if err != nil {
 		logger.Warn().Err(err).Str("root", root).Str("setting", "agent_workspaces.dir").Msg("agent workspace root unavailable")
 		a.agentWorkspaceRootProblem = err.Error()
 		a.agentWorkspaceStore = agentws.NewStore(root)
+		a.agentWorkspaceStore.SetLocalSettings(local)
 		if err := a.agentWorkspaceStore.Reload(); err != nil {
 			logger.Warn().Err(err).Msg("agent workspace root load failed; using last-good (likely empty) workspace set")
 		}
@@ -1066,13 +1074,8 @@ func (a *App) openAgentWorkspaces(root string, logger zerolog.Logger) {
 	}
 
 	a.agentWorkspaceStore = agentws.NewStore(root)
-	if err := a.agentWorkspaceStore.Reload(); err != nil {
-		logger.Warn().Err(err).Msg("agent workspace root load failed; using last-good (likely empty) workspace set")
-	}
-
-	// One level of subdirectories reaches each agent-workspace.yaml. Agent
-	// writes into docs/ and the generator's output sit deeper and never reload.
-	watcher, err := dirwatch.New(root, agentws.IsWatchedFile, func() {
+	a.agentWorkspaceStore.SetLocalSettings(local)
+	onChange := func() {
 		if err := a.agentWorkspaceStore.Reload(); err != nil {
 			logger.Warn().Err(err).Msg("agent workspace reload failed")
 		}
@@ -1081,7 +1084,18 @@ func (a *App) openAgentWorkspaces(root string, logger zerolog.Logger) {
 		// A hand edit to a manifest's schedules: list is a schedule change like
 		// any other, so the scheduler re-reads on the same signal the UI does.
 		a.scheduler.Reload()
-	}, logger, dirwatch.WithSubdirectories(), dirwatch.WithComponent("agentws-watcher"))
+	}
+	a.externalWatchers = newExternalWatchers(onChange, logger)
+	a.agentWorkspaceStore.OnReload(func() {
+		a.externalWatchers.reconcile(a.agentWorkspaceStore.ExternalPaths())
+	})
+	if err := a.agentWorkspaceStore.Reload(); err != nil {
+		logger.Warn().Err(err).Msg("agent workspace root load failed; using last-good (likely empty) workspace set")
+	}
+
+	// One level of subdirectories reaches each agent-workspace.yaml. Agent
+	// writes into docs/ and the generator's output sit deeper and never reload.
+	watcher, err := dirwatch.New(root, agentws.IsWatchedFile, onChange, logger, dirwatch.WithSubdirectories(), dirwatch.WithComponent("agentws-watcher"))
 	if err != nil {
 		logger.Warn().Err(err).Msg("agent workspace hot-reload unavailable")
 		return

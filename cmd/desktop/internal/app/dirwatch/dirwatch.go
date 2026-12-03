@@ -30,6 +30,7 @@ type options struct {
 	component string
 	subdirs   bool
 	deep      bool
+	noCreate  bool
 	skip      func(dir string) bool
 }
 
@@ -52,6 +53,13 @@ func WithSubdirectories() Option {
 	return func(o *options) { o.subdirs = true }
 }
 
+// WithoutCreate makes New fail on a missing root instead of creating it. A
+// watch on a directory someone else owns must not bring back one they
+// deleted.
+func WithoutCreate() Option {
+	return func(o *options) { o.noCreate = true }
+}
+
 // WithAllSubdirectories watches subdirectories at every depth, apart from any skip names.
 func WithAllSubdirectories(skip func(dir string) bool) Option {
 	return func(o *options) {
@@ -71,22 +79,25 @@ type Watcher struct {
 	watched  map[string]bool
 
 	warnedDeep atomic.Bool
+	gone       atomic.Bool
 	started    atomic.Bool
 	stopOnce   sync.Once
 	stop       chan struct{}
 	done       chan struct{}
 }
 
-// New creates root if it is missing and watches it. Nothing is delivered
-// until Start.
+// New creates root if it is missing, unless WithoutCreate, and watches it.
+// Nothing is delivered until Start.
 func New(root string, match func(path string) bool, onChange func(), logger zerolog.Logger, opts ...Option) (*Watcher, error) {
 	o := options{debounce: 250 * time.Millisecond, component: "dirwatch"}
 	for _, opt := range opts {
 		opt(&o)
 	}
 
-	if err := os.MkdirAll(root, 0o700); err != nil {
-		return nil, fmt.Errorf("%s: create %s: %w", o.component, root, err)
+	if !o.noCreate {
+		if err := os.MkdirAll(root, 0o700); err != nil {
+			return nil, fmt.Errorf("%s: create %s: %w", o.component, root, err)
+		}
 	}
 	fsw, err := fsnotify.NewWatcher()
 	if err != nil {
@@ -112,6 +123,14 @@ func New(root string, match func(path string) bool, onChange func(), logger zero
 		w.resync()
 	}
 	return w, nil
+}
+
+// Gone reports that the root itself was removed or renamed away. The watch
+// then sees nothing that happens at the path, even when a new directory
+// appears there; Linux can give that new directory the old inode, so
+// comparing inodes does not tell the caller this.
+func (w *Watcher) Gone() bool {
+	return w.gone.Load()
 }
 
 func (w *Watcher) Start() {
@@ -166,6 +185,10 @@ func (w *Watcher) run() {
 func (w *Watcher) handle(event fsnotify.Event) bool {
 	if event.Op&relevantOps == 0 {
 		return false
+	}
+	if event.Name == w.root && event.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+		w.gone.Store(true)
+		return true
 	}
 	changed := w.match(event.Name)
 	if w.opts.subdirs && event.Op&structuralOps != 0 && (w.opts.deep || filepath.Dir(event.Name) == w.root) && w.resync() {

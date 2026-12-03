@@ -188,3 +188,16 @@ func TestSubscribeEmitsEveryDriveChangeInOrder(t *testing.T) {
 	require.Equal(t, emitted{name: "drive:updated", data: DriveWrite{Space: "acme/site", Paths: []string{"a.md"}}}, receiveEmitted(t, sink))
 	require.Equal(t, emitted{name: "drive:updated", data: DriveWrite{Space: "acme/api", Paths: []string{"b.md"}}}, receiveEmitted(t, sink))
 }
+
+func TestSubscribeWakesTheFrontendAfterAWorkspaceReload(t *testing.T) {
+	sink := make(chan emitted, 1)
+	swapEmitEvent(t, sink)
+
+	bus := events.New(zerolog.Nop())
+	t.Cleanup(bus.Close)
+	cancel := Subscribe(t.Context(), bus, nil)
+	t.Cleanup(cancel)
+
+	bus.Publish(t.Context(), events.AgentWorkspacesUpdated{Count: 3})
+	require.Equal(t, emitted{name: "agent-workspaces:updated", data: "changed"}, receiveEmitted(t, sink))
+}

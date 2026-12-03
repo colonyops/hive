@@ -45,6 +45,11 @@ const demo: AgentWorkspace = {
   context: '',
   problem: '',
   notice: '',
+  path: '',
+  external: false,
+  schedulesAllowed: true,
+  manifestCommand: 'claude',
+  localCommand: '',
 }
 
 const playwright: MCPCatalogueEntry = {
@@ -349,6 +354,102 @@ describe('AgentWorkspaceEditor', () => {
     expect(el<HTMLButtonElement>('agent-workspace-editor-save')!.disabled).toBe(true)
     // Deleting a workspace whose file is broken has to stay possible.
     expect(el<HTMLButtonElement>('agent-workspace-editor-delete')!.disabled).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows an external workspace read-only and offers to remove it from Hive', async () => {
+    const external = { ...demo, dir: 'hive~0a1b2c3d', path: '/code/repo/hive', external: true }
+    const wrapper = mountEditor(external)
+    await wrapper.vm.$nextTick()
+
+    expect(el('agent-workspace-editor-external')!.textContent).toContain('writes nothing into the directory')
+    expect(el('agent-workspace-editor-save')).toBeNull()
+    expect(el('agent-workspace-editor-name')).toBeNull()
+    expect(el('agent-workspace-editor-delete')!.textContent).toContain('Remove from Hive')
+
+    el<HTMLButtonElement>('agent-workspace-editor-delete')!.click()
+    await wrapper.vm.$nextTick()
+    const confirm = el<HTMLElement>('agent-workspace-editor-delete-confirm')!
+    expect(confirm.textContent).toContain('/code/repo/hive stays on disk')
+    expect(confirm.textContent).not.toContain('deleted from disk')
+
+    el<HTMLButtonElement>('agent-workspace-editor-delete-confirm-confirm')!.click()
+    expect(wrapper.emitted('delete')).toEqual([['hive~0a1b2c3d']])
+    wrapper.unmount()
+  })
+
+  it("lists an external workspace's schedules and runs them only after the machine opt-in", async () => {
+    const external = {
+      ...demo,
+      dir: 'hive~0a1b2c3d',
+      path: '/code/repo/hive',
+      external: true,
+      schedulesAllowed: false,
+      schedules: [schedule()],
+    }
+    const setSchedulesAllowed = vi.fn((dir: string, allowed: boolean) =>
+      Promise.resolve({ ...external, dir, schedulesAllowed: allowed }),
+    )
+    mocks.client = { setSchedulesAllowed }
+    await useAgentWorkspaces().ready()
+    const wrapper = mountEditor(external)
+    await wrapper.vm.$nextTick()
+
+    expect(el('agent-workspace-editor-external-schedule')!.textContent).toContain('Weekly summary')
+    expect(el('agent-workspace-editor-schedules-off')).not.toBeNull()
+
+    el<HTMLButtonElement>('agent-workspace-editor-schedules-allow')!.click()
+    await wrapper.vm.$nextTick()
+    const confirm = el<HTMLElement>('agent-workspace-editor-schedules-confirm')!
+    expect(confirm.textContent).toContain('/code/repo/hive')
+    expect(confirm.textContent).toContain('on this machine only')
+    expect(setSchedulesAllowed).not.toHaveBeenCalled()
+
+    el<HTMLButtonElement>('agent-workspace-editor-schedules-confirm-confirm')!.click()
+    await flushPromises()
+    expect(setSchedulesAllowed).toHaveBeenCalledWith('hive~0a1b2c3d', true)
+    expect(el('agent-workspace-editor-schedules-confirm')).toBeNull()
+    expect(el('agent-workspace-editor-schedules-allowed')!.textContent).toContain('Runs on this machine')
+
+    el<HTMLButtonElement>('agent-workspace-editor-schedules-stop')!.click()
+    await flushPromises()
+    expect(setSchedulesAllowed).toHaveBeenLastCalledWith('hive~0a1b2c3d', false)
+    expect(el('agent-workspace-editor-schedules-off')).not.toBeNull()
+    wrapper.unmount()
+  })
+
+  it('sets and clears the command an external workspace launches with on this machine', async () => {
+    const external = { ...demo, dir: 'hive~0a1b2c3d', path: '/code/repo/hive', external: true, schedulesAllowed: false }
+    const setLocalCommand = vi.fn((dir: string, command: string) =>
+      Promise.resolve({ ...external, dir, command: command || 'claude', localCommand: command }),
+    )
+    mocks.client = { setLocalCommand }
+    await useAgentWorkspaces().ready()
+    const wrapper = mountEditor(external)
+    await wrapper.vm.$nextTick()
+
+    expect(el('agent-workspace-editor-external-command')!.textContent).toContain('claude')
+    expect(el('agent-workspace-editor-local-command-save')).toBeNull()
+    const input = el<HTMLInputElement>('agent-workspace-editor-local-command')!
+    input.value = ' pi '
+    input.dispatchEvent(new Event('input'))
+    await wrapper.vm.$nextTick()
+    el<HTMLButtonElement>('agent-workspace-editor-local-command-save')!.click()
+    await flushPromises()
+    expect(setLocalCommand).toHaveBeenCalledWith('hive~0a1b2c3d', 'pi')
+    expect(el('agent-workspace-editor-local-command-save')).toBeNull()
+
+    el<HTMLButtonElement>('agent-workspace-editor-local-command-reset')!.click()
+    await flushPromises()
+    expect(setLocalCommand).toHaveBeenLastCalledWith('hive~0a1b2c3d', '')
+    expect(el('agent-workspace-editor-local-command-reset')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('shows no schedules section for an external workspace without schedules', async () => {
+    const wrapper = mountEditor({ ...demo, dir: 'x~1', path: '/code/x', external: true, schedulesAllowed: false })
+    await wrapper.vm.$nextTick()
+    expect(el('agent-workspace-editor-external-schedules')).toBeNull()
     wrapper.unmount()
   })
 

@@ -20,6 +20,7 @@ vi.mock('../../lib/agentWorkspacesClient', async (importOriginal) => ({
 }))
 vi.mock('@wailsio/runtime', () => ({
   Clipboard: { SetText: mocks.SetText },
+  Events: { On: () => () => {} },
 }))
 function entry(id: string, overrides: Record<string, unknown> = {}) {
   return {

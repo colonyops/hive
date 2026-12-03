@@ -150,13 +150,18 @@ func (ctrl *Controller) ScheduleRuns(ctx context.Context, in workspaces.Schedule
 	return out, nil
 }
 
-// workspaceDir accepts an absolute path where a directory name is expected,
+// workspaceDir accepts an absolute path where a workspace id is expected,
 // because HIVE_AGENT_WORKSPACE, which the argument descriptions send an agent
-// to, holds the path. Anything but a direct child of the root passes through
-// to the app's own validation.
+// to, holds the path. The path is matched against the loaded workspaces first:
+// an external workspace's id is not its last path segment, and that segment
+// can name a different, rooted workspace. Anything else passes through to the
+// app's own validation.
 func (ctrl *Controller) workspaceDir(arg string) string {
 	if !filepath.IsAbs(arg) {
 		return arg
+	}
+	if dir, ok := ctrl.core.AgentWorkspaces.WorkspaceDirForPath(arg); ok {
+		return dir
 	}
 	root := ctrl.core.RuntimePaths().AgentWorkspacesDir
 	if root == "" || filepath.Dir(filepath.Clean(arg)) != filepath.Clean(root) {

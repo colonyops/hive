@@ -45,6 +45,20 @@ type agentWorkspaceView struct {
 	// run and its last one. Never null on the wire.
 	Schedules []agentScheduleView `json:"schedules"`
 	Context   string              `json:"context"`
+	// Path is the absolute workspace directory.
+	Path string `json:"path"`
+	// External marks a workspace registered from outside the root. Hive
+	// never writes into its directory, and edits through this API fail.
+	External bool `json:"external"`
+	// SchedulesAllowed is false for an external workspace whose schedules this
+	// machine has not opted into.
+	SchedulesAllowed bool `json:"schedulesAllowed"`
+	// ManifestCommand is the command agent-workspace.yaml declares. Command
+	// is what launches, which for an external workspace may be LocalCommand.
+	ManifestCommand string `json:"manifestCommand"`
+	// LocalCommand is an external workspace's command on this machine only,
+	// empty when it launches with the manifest's.
+	LocalCommand string `json:"localCommand"`
 }
 
 // agentSessionView is one row of a workspace's session list.
@@ -96,6 +110,8 @@ func toAgentWorkspaceView(w app.WorkspaceView) agentWorkspaceView {
 		Dir: w.Dir, Name: w.Name, Command: w.Command,
 		MCPs: nonNilStrings(w.MCPs), Skills: nonNilStrings(w.Skills), Problem: w.Problem,
 		Danger: w.Danger, Notice: w.Notice, Schedules: schedules, Context: w.Context,
+		Path: w.Path, External: w.External, SchedulesAllowed: w.SchedulesAllowed,
+		ManifestCommand: w.ManifestCommand, LocalCommand: w.LocalCommand,
 	}
 }
 
@@ -259,6 +275,74 @@ func (ctrl *Controller) AgentWorkspaceCreate(w http.ResponseWriter, r *http.Requ
 	return server.JSON(w, http.StatusOK, toAgentWorkspaceView(view))
 }
 
+type agentWorkspaceAddExternalRequest struct {
+	Path string `json:"path"`
+}
+
+func (b agentWorkspaceAddExternalRequest) Validate() error {
+	return criterio.Run("path", b.Path, criterio.Required)
+}
+
+// AgentWorkspaceAddExternal registers a directory outside the root that
+// already holds an agent-workspace.yaml.
+func (ctrl *Controller) AgentWorkspaceAddExternal(w http.ResponseWriter, r *http.Request) error {
+	body, err := terminalBody[agentWorkspaceAddExternalRequest](ctrl, w, r)
+	if err != nil {
+		return err
+	}
+	view, err := ctrl.core.AgentWorkspaces.AddExternalWorkspace(r.Context(), body.Path)
+	if err != nil {
+		return err
+	}
+	return server.JSON(w, http.StatusOK, toAgentWorkspaceView(view))
+}
+
+type agentWorkspaceSchedulesAllowedRequest struct {
+	Dir     string `json:"dir"`
+	Allowed bool   `json:"allowed"`
+}
+
+func (b agentWorkspaceSchedulesAllowedRequest) Validate() error {
+	return criterio.Run("dir", b.Dir, criterio.Required)
+}
+
+// AgentWorkspaceSchedulesAllowed records whether this machine runs an
+// external workspace's manifest schedules.
+func (ctrl *Controller) AgentWorkspaceSchedulesAllowed(w http.ResponseWriter, r *http.Request) error {
+	body, err := terminalBody[agentWorkspaceSchedulesAllowedRequest](ctrl, w, r)
+	if err != nil {
+		return err
+	}
+	view, err := ctrl.core.AgentWorkspaces.AllowExternalSchedules(r.Context(), body.Dir, body.Allowed)
+	if err != nil {
+		return err
+	}
+	return server.JSON(w, http.StatusOK, toAgentWorkspaceView(view))
+}
+
+type agentWorkspaceLocalCommandRequest struct {
+	Dir     string `json:"dir"`
+	Command string `json:"command"`
+}
+
+func (b agentWorkspaceLocalCommandRequest) Validate() error {
+	return criterio.Run("dir", b.Dir, criterio.Required)
+}
+
+// AgentWorkspaceLocalCommand sets or clears the command this machine
+// launches an external workspace with in place of its manifest's.
+func (ctrl *Controller) AgentWorkspaceLocalCommand(w http.ResponseWriter, r *http.Request) error {
+	body, err := terminalBody[agentWorkspaceLocalCommandRequest](ctrl, w, r)
+	if err != nil {
+		return err
+	}
+	view, err := ctrl.core.AgentWorkspaces.SetExternalCommand(r.Context(), body.Dir, body.Command)
+	if err != nil {
+		return err
+	}
+	return server.JSON(w, http.StatusOK, toAgentWorkspaceView(view))
+}
+
 // AgentWorkspaceUpdate rewrites the editable fields of a workspace's manifest
 // in place — comments and keys the editor does not own survive.
 func (ctrl *Controller) AgentWorkspaceUpdate(w http.ResponseWriter, r *http.Request) error {
@@ -305,7 +389,8 @@ type agentMissingPackageView struct {
 }
 
 // AgentWorkspaceOpen regenerates a workspace's disposable artifacts and
-// returns its sessions. It is the only call that writes into a workspace.
+// returns its sessions. It is the only call that writes into a workspace, and
+// it writes nothing into an external one.
 func (ctrl *Controller) AgentWorkspaceOpen(w http.ResponseWriter, r *http.Request) error {
 	body, err := terminalBody[agentWorkspaceDirRequest](ctrl, w, r)
 	if err != nil {

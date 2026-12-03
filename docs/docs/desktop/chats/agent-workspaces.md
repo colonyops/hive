@@ -48,6 +48,29 @@ full text.
 
 **Full** presets bypass the agent's approval checks. Use them only when you trust the workspace instructions and every enabled tool.
 
+## Add an existing workspace
+
+A repository can carry its own workspace, so everyone who clones it gets the same agent setup. Use **Add existing workspace** in the Chats sidebar's list menu and choose the directory. It must already contain an `agent-workspace.yaml` with a `name` and a `command`:
+
+```yaml
+version: 6
+name: Release tooling
+command: claude {{ if .Prompt }}-- {{ .Prompt | shq }}{{ end }}
+```
+
+Hive starts chats in that directory, but it never writes into the directory:
+
+- it does not generate MCP configuration, skills, `AGENTS.gen.md`, or `CLAUDE.md`, so `mcps:`, `skills:`, and `context:` in the manifest have no effect;
+- the workspace editor shows the workspace read-only, and you change it by editing `agent-workspace.yaml` in the repository;
+- **Remove from Hive** closes its chats and removes them from Hive, and leaves the directory as it is.
+
+Two settings in the workspace editor apply to your machine only. Hive keeps them in `external-workspaces.json` in the Hive Desktop data directory, never in the repository:
+
+- **Command on this machine** replaces the manifest's `command`, so you can run a different agent than the rest of the team. Leave it empty to use the manifest's.
+- The manifest's schedules do not run until you choose **Allow on this machine…**. Anyone who can change `agent-workspace.yaml` in the repository changes what runs unattended, so Hive asks first. **Stop** turns them off again.
+
+The agent uses the repository's own configuration, such as its `.mcp.json`, `.claude/` folder, and `AGENTS.md`. If the directory is moved, deleted, or on a volume that is not mounted, the workspace stays in the list with the reason until you remove it. Hive keeps the list of added directories in `external-workspaces.yml` in the workspace root.
+
 ## Work with chats
 
 Create several named chats inside a workspace and use the sidebar to see whether each agent is working, needs approval, is running, or is stopped.

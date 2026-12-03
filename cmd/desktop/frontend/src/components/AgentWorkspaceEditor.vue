@@ -3,7 +3,9 @@
 // it shows (name, command, context, the mcps, skills and schedules lists, and
 // the directory name at creation); hand-written comments in the YAML survive the
 // write. Deleting the workspace also lives here, because the editor is the
-// workspace's whole management surface and its sidebar row has no menu.
+// workspace's whole management surface and its sidebar row has no menu. An
+// external workspace is read-only here: its manifest belongs to the repo that
+// holds it, so the sheet only shows it and offers to remove it from Hive.
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import IconArrowLeft from '~icons/lucide/arrow-left'
 import IconExternalLink from '~icons/lucide/external-link'
@@ -41,15 +43,27 @@ const emit = defineEmits<{
   delete: [dir: string]
 }>()
 
-const { root, editor, presets, openWorkspaceInEditor, revealWorkspace } = useAgentWorkspaces()
+const { root, editor, presets, openWorkspaceInEditor, revealWorkspace, setSchedulesAllowed, setLocalCommand } =
+  useAgentWorkspaces()
 
 const creating = computed(() => !props.workspace)
+const external = computed(() => !!props.workspace?.external)
 
-// The confirm strip names the folder it is about to delete, in full: the
-// directory name alone reads as a label in the app, not as a path on disk.
-const deletedPath = computed(() =>
-  root.value ? `${root.value}/${props.workspace?.dir ?? ''}` : (props.workspace?.dir ?? ''),
+// The confirm strip names the folder in full, the one it deletes or, for an
+// external workspace, the one it leaves alone: the directory name alone reads
+// as a label in the app, not as a path on disk.
+const deletedPath = computed(
+  () =>
+    props.workspace?.path ||
+    (root.value ? `${root.value}/${props.workspace?.dir ?? ''}` : (props.workspace?.dir ?? '')),
 )
+
+const deleteDescription = computed(() => {
+  const label = props.workspace?.name || props.workspace?.dir || ''
+  if (external.value)
+    return `Every live chat in ${label} closes and its chat history is removed. ${deletedPath.value} stays on disk as it is; Hive only stops listing it.`
+  return `Every live chat in ${label} closes, its chat history is removed, and ${deletedPath.value} is deleted from disk with everything in it — AGENTS.md, docs, canvases, and anything else written there. This cannot be undone.`
+})
 
 // A manifest the loader could not read leaves every list on this form empty,
 // and Save reconciles the file to what the form holds, so it would rewrite
@@ -113,14 +127,16 @@ watch(
 
 const headerTitle = computed(() => {
   if (schedules.draft) return schedules.draft.key === null ? 'New schedule' : 'Edit schedule'
-  return creating.value ? 'New workspace' : 'Edit workspace'
+  if (creating.value) return 'New workspace'
+  return external.value ? 'External workspace' : 'Edit workspace'
 })
 
 const headerSubtitle = computed(() => {
   const draft = schedules.draft
   if (draft)
     return schedules.draftId(draft) || `Starts a chat in ${name.value.trim() || 'this workspace'} on its own timetable`
-  return creating.value ? 'A directory an agent works in' : props.workspace!.dir
+  if (creating.value) return 'A directory an agent works in'
+  return external.value ? props.workspace!.path : props.workspace!.dir
 })
 
 const actionError = ref('')
@@ -142,8 +158,53 @@ const valid = computed(
 const confirming = ref(false)
 const discarding = ref(false)
 
+// The sheet holds a snapshot of the workspace, so the opt-in keeps its own
+// copy and takes the answer from the returned view.
+const schedulesAllowed = seedRef(() => props.workspace?.schedulesAllowed ?? true)
+const allowingSchedules = ref(false)
+const trustBusy = ref(false)
+const trustError = ref<string | null>(null)
+
+// The local command replaces the manifest's on this machine only, so people
+// who share the repository can each launch their own agent.
+const savedLocalCommand = seedRef(() => props.workspace?.localCommand ?? '')
+const localCommand = seedRef(() => props.workspace?.localCommand ?? '')
+const localCommandBusy = ref(false)
+const localCommandError = ref<string | null>(null)
+const localCommandChanged = computed(() => localCommand.value.trim() !== savedLocalCommand.value)
+
+async function saveLocalCommand(command: string): Promise<void> {
+  if (localCommandBusy.value) return
+  localCommandBusy.value = true
+  localCommandError.value = null
+  try {
+    const view = await setLocalCommand(props.workspace!.dir, command.trim())
+    savedLocalCommand.value = view.localCommand
+    localCommand.value = view.localCommand
+  } catch (failure) {
+    localCommandError.value = failure instanceof Error ? failure.message : 'The command did not change.'
+  } finally {
+    localCommandBusy.value = false
+  }
+}
+
+async function changeSchedulesAllowed(allowed: boolean): Promise<void> {
+  if (trustBusy.value) return
+  trustBusy.value = true
+  trustError.value = null
+  try {
+    const view = await setSchedulesAllowed(props.workspace!.dir, allowed)
+    schedulesAllowed.value = view.schedulesAllowed
+    allowingSchedules.value = false
+  } catch (failure) {
+    trustError.value = failure instanceof Error ? failure.message : 'The schedules setting did not change.'
+  } finally {
+    trustBusy.value = false
+  }
+}
+
 function submit(): void {
-  if (props.busy || confirming.value || schedules.draft || !valid.value) return
+  if (props.busy || confirming.value || schedules.draft || external.value || !valid.value) return
   emit('save', {
     dir: creating.value ? dir.value.trim() : props.workspace!.dir,
     name: name.value.trim(),
@@ -158,7 +219,7 @@ function submit(): void {
 // Escape and the backdrop step back one surface: off the schedule page while
 // one is open, and out of the sheet otherwise.
 function cancel(): void {
-  if (props.busy || confirming.value || discarding.value) return
+  if (props.busy || confirming.value || discarding.value || allowingSchedules.value) return
   if (schedules.draft) schedules.close()
   else closeSheet()
 }
@@ -190,8 +251,8 @@ onMounted(async () => {
     header-size="lg"
     testid="agent-workspace-editor"
     :default-size="520"
-    :close-on-escape="!confirming && !discarding && !schedules.draft?.removing"
-    :close-on-backdrop="!confirming && !discarding"
+    :close-on-escape="!confirming && !discarding && !allowingSchedules && !schedules.draft?.removing"
+    :close-on-backdrop="!confirming && !discarding && !allowingSchedules"
     @close="cancel"
   >
     <template v-if="schedules.draft" #icon>
@@ -230,11 +291,15 @@ onMounted(async () => {
     <div
       v-else
       class="flex flex-col gap-7 transition-opacity"
-      :class="{ 'pointer-events-none opacity-45': confirming || discarding }"
+      :class="{ 'pointer-events-none opacity-45': confirming || discarding || allowingSchedules }"
     >
       <!-- Above the open/reveal actions on purpose: the fix is in the file,
            and those two buttons are what reach it. -->
-      <InlineError v-if="manifestProblem" class="flex flex-col gap-1" testid="agent-workspace-editor-problem">
+      <InlineError
+        v-if="manifestProblem && !external"
+        class="flex flex-col gap-1"
+        testid="agent-workspace-editor-problem"
+      >
         <p>{{ manifestProblem }}</p>
         <p>
           Fix agent-workspace.yaml before saving from here. This form could not read the file, so saving would rewrite
@@ -277,7 +342,126 @@ onMounted(async () => {
         />
       </div>
 
-      <div class="flex flex-col gap-3">
+      <div v-if="external" class="flex flex-col gap-3 text-small" data-testid="agent-workspace-editor-external">
+        <InlineError
+          v-if="manifestProblem"
+          variant="line"
+          :message="manifestProblem"
+          testid="agent-workspace-editor-external-problem"
+        />
+        <p class="leading-relaxed text-text-2">
+          This workspace lives outside the workspace root and is managed there. Hive starts chats in it, but writes
+          nothing into the directory: no MCP config, skills, or AGENTS files, and no edits to the manifest. Edit
+          agent-workspace.yaml in the directory to change it.
+        </p>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+          <dt class="text-text-4">Name</dt>
+          <dd class="text-text-1" data-testid="agent-workspace-editor-external-name">{{ workspace!.name }}</dd>
+          <dt class="text-text-4">Command</dt>
+          <dd class="font-mono break-all text-text-1" data-testid="agent-workspace-editor-external-command">
+            {{ workspace!.manifestCommand }}
+          </dd>
+        </dl>
+        <FormField
+          v-slot="{ id }"
+          label="Command on this machine"
+          hint="Replaces the manifest's command for you only, for example to run a different agent. Hive keeps it on this machine and never writes it into the repository. Leave it empty to use the manifest's."
+        >
+          <TextInput
+            :id="id"
+            v-model="localCommand"
+            :placeholder="workspace!.manifestCommand"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            aria-label="Command on this machine"
+            :disabled="localCommandBusy"
+            data-testid="agent-workspace-editor-local-command"
+            monospace
+            @keydown.enter="localCommandChanged && saveLocalCommand(localCommand)"
+          />
+        </FormField>
+        <div v-if="localCommandChanged || savedLocalCommand" class="flex items-center gap-2.5">
+          <div class="flex-1" />
+          <BaseButton
+            v-if="savedLocalCommand"
+            variant="secondary"
+            size="sm"
+            :disabled="localCommandBusy"
+            data-testid="agent-workspace-editor-local-command-reset"
+            @click="saveLocalCommand('')"
+            >Use the manifest's</BaseButton
+          >
+          <BaseButton
+            v-if="localCommandChanged"
+            size="sm"
+            :busy="localCommandBusy"
+            data-testid="agent-workspace-editor-local-command-save"
+            @click="saveLocalCommand(localCommand)"
+            >Save command</BaseButton
+          >
+        </div>
+        <InlineError
+          v-if="localCommandError"
+          variant="line"
+          :message="localCommandError"
+          testid="agent-workspace-editor-local-command-error"
+        />
+        <section
+          v-if="workspace!.schedules.length > 0"
+          class="flex flex-col gap-2 border-t border-border pt-3"
+          data-testid="agent-workspace-editor-external-schedules"
+        >
+          <h3 class="text-xs font-medium tracking-wide text-text-3 uppercase">Schedules</h3>
+          <ul class="flex flex-col gap-1">
+            <li
+              v-for="schedule in workspace!.schedules"
+              :key="schedule.id"
+              class="flex items-baseline justify-between gap-3"
+              data-testid="agent-workspace-editor-external-schedule"
+            >
+              <span class="text-text-1">{{ schedule.name || schedule.id }}</span>
+              <span class="font-mono text-xs text-text-3">{{ schedule.cron }}</span>
+            </li>
+          </ul>
+          <div class="flex items-center gap-2.5">
+            <template v-if="schedulesAllowed">
+              <span class="text-text-2" data-testid="agent-workspace-editor-schedules-allowed"
+                >Runs on this machine</span
+              >
+              <div class="flex-1" />
+              <BaseButton
+                variant="secondary"
+                size="sm"
+                :busy="trustBusy"
+                data-testid="agent-workspace-editor-schedules-stop"
+                @click="changeSchedulesAllowed(false)"
+                >Stop</BaseButton
+              >
+            </template>
+            <template v-else>
+              <span class="text-text-3" data-testid="agent-workspace-editor-schedules-off">Off on this machine</span>
+              <div class="flex-1" />
+              <BaseButton
+                variant="secondary"
+                size="sm"
+                :disabled="trustBusy || allowingSchedules"
+                data-testid="agent-workspace-editor-schedules-allow"
+                @click="allowingSchedules = true"
+                >Allow on this machine…</BaseButton
+              >
+            </template>
+          </div>
+          <InlineError
+            v-if="trustError && !allowingSchedules"
+            variant="line"
+            :message="trustError"
+            testid="agent-workspace-editor-schedules-error"
+          />
+        </section>
+      </div>
+
+      <div v-if="!external" class="flex flex-col gap-3">
         <FormField
           v-if="creating"
           v-slot="{ id }"
@@ -309,30 +493,32 @@ onMounted(async () => {
         />
       </div>
 
-      <CommandField v-model="command" :busy="busy" />
-      <FormField
-        v-slot="{ id }"
-        label="Context"
-        hint="Standing instructions for this workspace's agent: conventions, goals, links. Hive writes them to the end of the generated AGENTS.gen.md, which AGENTS.md imports."
-      >
-        <TextArea
-          :id="id"
-          v-model="context"
-          :rows="5"
-          placeholder="Optional"
-          :disabled="busy"
-          data-testid="agent-workspace-editor-context"
-          class="leading-relaxed"
-        />
-      </FormField>
-      <McpServerList v-model="selectedMCPs" :busy="busy" />
-      <SkillPackageList v-model="selectedSkills" :busy="busy" />
-      <ScheduleList v-model:cards="schedules.cards" :busy="busy" @open="schedules.open" @run="schedules.runNow" />
+      <template v-if="!external">
+        <CommandField v-model="command" :busy="busy" />
+        <FormField
+          v-slot="{ id }"
+          label="Context"
+          hint="Standing instructions for this workspace's agent: conventions, goals, links. Hive writes them to the end of the generated AGENTS.gen.md, which AGENTS.md imports."
+        >
+          <TextArea
+            :id="id"
+            v-model="context"
+            :rows="5"
+            placeholder="Optional"
+            :disabled="busy"
+            data-testid="agent-workspace-editor-context"
+            class="leading-relaxed"
+          />
+        </FormField>
+        <McpServerList v-model="selectedMCPs" :busy="busy" />
+        <SkillPackageList v-model="selectedSkills" :busy="busy" />
+        <ScheduleList v-model:cards="schedules.cards" :busy="busy" @open="schedules.open" @run="schedules.runNow" />
 
-      <p v-if="!creating" class="border-t border-border pt-4 text-xs leading-relaxed text-text-4">
-        Saving rewrites these fields in agent-workspace.yaml and re-syncs the workspace's generated files. Comments and
-        anything else in the file stay as written — edit the file for those.
-      </p>
+        <p v-if="!creating" class="border-t border-border pt-4 text-xs leading-relaxed text-text-4">
+          Saving rewrites these fields in agent-workspace.yaml and re-syncs the workspace's generated files. Comments
+          and anything else in the file stay as written — edit the file for those.
+        </p>
+      </template>
       <InlineError v-if="error && !confirming" :message="error" testid="agent-workspace-editor-error" />
     </div>
 
@@ -381,14 +567,27 @@ onMounted(async () => {
       <InlineConfirm
         v-else-if="confirming"
         class="-mx-4.5 -my-3.25"
-        title="Delete this workspace?"
-        :description="`Every live chat in ${workspace!.name || workspace!.dir} closes, its chat history is removed, and ${deletedPath} is deleted from disk with everything in it — AGENTS.md, docs, canvases, and anything else written there. This cannot be undone.`"
-        confirm-label="Delete"
+        :title="external ? 'Remove this workspace from Hive?' : 'Delete this workspace?'"
+        :description="deleteDescription"
+        :confirm-label="external ? 'Remove' : 'Delete'"
         :busy="busy"
         :error="error"
         testid="agent-workspace-editor-delete-confirm"
         @confirm="emit('delete', workspace!.dir)"
         @cancel="confirming = false"
+      />
+      <InlineConfirm
+        v-else-if="allowingSchedules"
+        class="-mx-4.5 -my-3.25"
+        title="Run this workspace's schedules on this machine?"
+        :description="`The agent-workspace.yaml in ${workspace!.path} can change, so anyone who can change it changes what runs here unattended. Hive stores this choice on this machine only.`"
+        confirm-label="Allow"
+        cancel-label="Cancel"
+        :busy="trustBusy"
+        :error="trustError"
+        testid="agent-workspace-editor-schedules-confirm"
+        @confirm="changeSchedulesAllowed(true)"
+        @cancel="allowingSchedules = false"
       />
       <InlineConfirm
         v-else-if="discarding"
@@ -410,7 +609,7 @@ onMounted(async () => {
           data-testid="agent-workspace-editor-delete"
           @click="confirming = true"
         >
-          Delete workspace
+          {{ external ? 'Remove from Hive' : 'Delete workspace' }}
         </button>
         <div class="flex-1" />
         <BaseButton
@@ -419,9 +618,16 @@ onMounted(async () => {
           :disabled="busy"
           data-testid="agent-workspace-editor-cancel"
           @click="cancel"
-          >Cancel</BaseButton
+          >{{ external ? 'Close' : 'Cancel' }}</BaseButton
         >
-        <BaseButton size="sm" :busy="busy" :disabled="!valid" data-testid="agent-workspace-editor-save" @click="submit">
+        <BaseButton
+          v-if="!external"
+          size="sm"
+          :busy="busy"
+          :disabled="!valid"
+          data-testid="agent-workspace-editor-save"
+          @click="submit"
+        >
           {{ creating ? 'Create workspace' : 'Save' }}
         </BaseButton>
       </div>

@@ -39,6 +39,9 @@ func registerEvents() struct{} {
 	application.RegisterEvent[string]("actions:updated")
 	application.RegisterEvent[string]("applets:updated")
 	application.RegisterEvent[string]("chats:updated")
+	// agent-workspaces:updated fires after the workspace set reloads from a
+	// file change, such as a hand edit to an agent-workspace.yaml.
+	application.RegisterEvent[string]("agent-workspaces:updated")
 	application.RegisterEvent[string]("jobs:updated")
 	// sessions:create-failed names the session a create job failed to produce.
 	// A wake-up like the rest: the frontend re-reads the failed draft to
@@ -149,6 +152,9 @@ func Subscribe(ctx context.Context, bus *events.Bus, onTrayStale func()) (cancel
 		}),
 		events.Subscribe(ctx, bus, "wailsui.chats", events.Coalesce(), func(context.Context, events.AgentChatsUpdated) {
 			emitChatsUpdated()
+		}),
+		events.Subscribe(ctx, bus, "wailsui.agent-workspaces", events.Coalesce(), func(context.Context, events.AgentWorkspacesUpdated) {
+			emitEvent("agent-workspaces:updated", "changed")
 		}),
 		events.Subscribe(ctx, bus, "wailsui.menu-bar", events.Coalesce(), func(context.Context, events.MenuBarUpdated) {
 			trayStale()

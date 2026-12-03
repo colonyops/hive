@@ -19,6 +19,11 @@ export const ActionsUpdated = "actions:updated";
 export const ActivityAppended = "activity:appended";
 
 /**
+ * Name of the custom event "agent-workspaces:updated".
+ */
+export const AgentWorkspacesUpdated = "agent-workspaces:updated";
+
+/**
  * Name of the custom event "applets:updated".
  */
 export const AppletsUpdated = "applets:updated";

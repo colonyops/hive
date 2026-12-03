@@ -17,6 +17,7 @@ import {
   type WorkspaceEditRequest,
 } from '../lib/agentWorkspacesClient'
 import { Available as AgentsAvailable } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/agentsservice'
+import { useWailsEvent } from '../composables/useWailsEvent'
 import { errorText } from '../lib/appError'
 import { defineStore } from './defineStore'
 
@@ -114,6 +115,11 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     missingPackages.value = result.missingPackages
   }
 
+  // A hand edit to a manifest reloads the set in Go with no call from here.
+  useWailsEvent('agent-workspaces:updated', () => {
+    if (workspacesLoaded.value) void reloadWorkspaces()
+  })
+
   // Re-syncs a workspace's generated files and folds its fresh view into the
   // list, without touching the focused workspace's missing-MCP state — the
   // save path for a workspace that is not currently selected. Returns null on
@@ -150,6 +156,13 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     return view
   }
 
+  async function addExternalWorkspace(path: string): Promise<AgentWorkspace> {
+    const view = await requireClient().addExternalWorkspace(path)
+    workspaces.value = [...workspaces.value.filter((w) => w.dir !== view.dir), view]
+    void reloadWorkspaces()
+    return view
+  }
+
   async function updateWorkspace(request: WorkspaceEditRequest): Promise<AgentWorkspace> {
     const view = await requireClient().updateWorkspace(request)
     const idx = workspaces.value.findIndex((w) => w.dir === view.dir)
@@ -157,6 +170,18 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
       idx >= 0
         ? [...workspaces.value.slice(0, idx), view, ...workspaces.value.slice(idx + 1)]
         : [...workspaces.value, view]
+    return view
+  }
+
+  async function setSchedulesAllowed(dir: string, allowed: boolean): Promise<AgentWorkspace> {
+    const view = await requireClient().setSchedulesAllowed(dir, allowed)
+    workspaces.value = workspaces.value.map((w) => (w.dir === view.dir ? view : w))
+    return view
+  }
+
+  async function setLocalCommand(dir: string, command: string): Promise<AgentWorkspace> {
+    const view = await requireClient().setLocalCommand(dir, command)
+    workspaces.value = workspaces.value.map((w) => (w.dir === view.dir ? view : w))
     return view
   }
 
@@ -277,7 +302,10 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     openWorkspace,
     regenerateWorkspace,
     createWorkspace,
+    addExternalWorkspace,
     updateWorkspace,
+    setSchedulesAllowed,
+    setLocalCommand,
     deleteWorkspace,
     reloadMCPCatalogue,
     importMCPServers,

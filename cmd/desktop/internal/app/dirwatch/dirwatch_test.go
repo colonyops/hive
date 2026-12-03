@@ -91,6 +91,15 @@ func TestWatcherCreatesMissingDir(t *testing.T) {
 	waitForChange(t, changed)
 }
 
+func TestWatcherWithoutCreateLeavesMissingDir(t *testing.T) {
+	t.Parallel()
+
+	dir := filepath.Join(t.TempDir(), "gone")
+	_, err := New(dir, func(string) bool { return true }, func() {}, zerolog.Nop(), WithoutCreate())
+	require.Error(t, err)
+	assert.NoDirExists(t, dir)
+}
+
 func TestWatcherDebounceResetsOnEachEvent(t *testing.T) {
 	t.Parallel()
 
@@ -222,4 +231,16 @@ func TestNewErrorNamesComponentAndDir(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "test-watcher")
 	assert.Contains(t, err.Error(), file)
+}
+
+func TestWatcherReportsARemovedRoot(t *testing.T) {
+	t.Parallel()
+
+	dir := filepath.Join(t.TempDir(), "root")
+	w, changed := startWatcher(t, dir)
+	assert.False(t, w.Gone())
+
+	require.NoError(t, os.RemoveAll(dir))
+	waitForChange(t, changed)
+	assert.True(t, w.Gone())
 }

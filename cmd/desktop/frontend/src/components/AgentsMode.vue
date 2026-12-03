@@ -84,6 +84,9 @@ import { installKittyGraphics } from '../lib/kitty/kittyGraphics'
 import { pasteTerminalImage } from '../lib/terminalImagesClient'
 import { silenceDeviceReports } from '../lib/terminalReports'
 import { watchTailPin } from '../lib/terminalTail'
+import { errorText } from '../lib/appError'
+import { useToasts } from '../composables/useToasts'
+import { ChooseDirectory } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/systemservice'
 import type { AgentSession, AgentWorkspace, WorkspaceEditRequest } from '../lib/agentWorkspacesClient'
 import Spinner from '@hive/ui/components/ui/Spinner.vue'
 import '@xterm/xterm/css/xterm.css'
@@ -111,6 +114,7 @@ const {
   regenerateWorkspace,
   deleteWorkspace,
   createWorkspace,
+  addExternalWorkspace,
   updateWorkspace,
   startSession,
   resumeSession,
@@ -639,6 +643,23 @@ async function saveWorkspace(request: WorkspaceEditRequest): Promise<void> {
   }
 }
 
+// An existing workspace is adopted, not created, so there is no form to fill:
+// the directory's own agent-workspace.yaml says everything the row needs.
+const { showToast } = useToasts()
+async function addExistingWorkspace(): Promise<void> {
+  try {
+    const chosen = await ChooseDirectory('Choose a directory that holds an agent-workspace.yaml')
+    if (!chosen) return
+    const view = await addExternalWorkspace(chosen)
+    void selectWorkspace(view.dir)
+  } catch (failure) {
+    showToast('The workspace could not be added', {
+      severity: 'error',
+      body: errorText(failure, 'The directory could not be added.'),
+    })
+  }
+}
+
 // The delete arrives from the editor's own confirm strip, so a failure
 // reports back into that strip (the editor stays open) rather than vanishing
 // with a closed sheet.
@@ -1042,6 +1063,7 @@ onBeforeUnmount(() => {
         @start-session="handleStartSessionIn"
         @select-workspace="selectWorkspace"
         @create-workspace="openCreateWorkspace"
+        @add-external-workspace="addExistingWorkspace"
         @edit-workspace="openEditWorkspace"
         @close-session="closeRow"
         @rename-session="openRenameSession"

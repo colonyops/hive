@@ -111,7 +111,7 @@ func (ctrl *Controller) agentOperations() []Op {
 			Errors: agentErrors(""),
 		},
 		{
-			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/open", Summary: "Regenerate a workspace's disposable artifacts (AGENTS.gen.md, CLAUDE.md, .mcp.json, .codex/config.toml, .claude/, .agents/, an empty docs/) from its manifest and return its sessions. This is the only call that writes into a workspace; missingMcps names declared MCP ids the catalogue does not resolve, missingPackages skill packages skills.yml does not define.",
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/open", Summary: "Regenerate a workspace's disposable artifacts (AGENTS.gen.md, CLAUDE.md, .mcp.json, .codex/config.toml, .claude/, .agents/, an empty docs/) from its manifest and return its sessions. This is the only call that writes into a workspace, and it writes nothing into an external one; missingMcps names declared MCP ids the catalogue does not resolve, missingPackages skill packages skills.yml does not define.",
 			Request: agentWorkspaceDirRequest{}, Response: agentWorkspaceOpenResponse{}, Handler: ctrl.AgentWorkspaceOpen,
 			Errors: agentErrors("no such workspace, or its manifest is invalid"),
 		},
@@ -121,12 +121,29 @@ func (ctrl *Controller) agentOperations() []Op {
 			Errors: agentErrors("", ErrResp{Status: 409, When: "a workspace directory of that name already exists"}),
 		},
 		{
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/add-external", Summary: "Register a workspace that lives outside the root: an absolute path to a directory that already holds an agent-workspace.yaml. Hive launches chats there, and runs its schedules once this machine allows them (workspaces/schedules-allowed), but never writes into it: open does not generate files, and update and the schedule writes refuse it. Its id is the directory name plus a hash of the path.",
+			Request: agentWorkspaceAddExternalRequest{}, Response: agentWorkspaceView{}, Handler: ctrl.AgentWorkspaceAddExternal,
+			Errors: agentErrors("the path does not exist",
+				ErrResp{Status: 400, When: "the path is not a directory, has no agent-workspace.yaml, or is inside the root"},
+				ErrResp{Status: 409, When: "the path is already registered"}),
+		},
+		{
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/schedules-allowed", Summary: "Allow or stop an external workspace's manifest schedules on this machine. They are off until allowed, because the manifest lives in a repository other people can change. The opt-in is stored in the app's state directory, never in the manifest or the workspace root.",
+			Request: agentWorkspaceSchedulesAllowedRequest{}, Response: agentWorkspaceView{}, Handler: ctrl.AgentWorkspaceSchedulesAllowed,
+			Errors: agentErrors("no such workspace", ErrResp{Status: 400, When: "the workspace is under the root"}),
+		},
+		{
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/local-command", Summary: "Set the command this machine launches an external workspace with in place of the manifest's command, so people who share the repository can each run their own agent. An empty command goes back to the manifest's. It is stored in the app's state directory, never in the manifest or the workspace root.",
+			Request: agentWorkspaceLocalCommandRequest{}, Response: agentWorkspaceView{}, Handler: ctrl.AgentWorkspaceLocalCommand,
+			Errors: agentErrors("no such workspace", ErrResp{Status: 400, When: "the workspace is under the root, or the command template is not valid"}),
+		},
+		{
 			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/update", Summary: "Rewrite a workspace manifest's editable fields (name, command, mcps, skills — which names skill packages, not individual skills — and schedules) in place. The command is a Go template over .Dir, .MCPConfig, .SessionID, .Resume and .Prompt, rejected here if it does not render; a workspace with schedules needs one that passes .Prompt. Comments, key order, and keys the editor does not own survive the write; an empty mcps, skills or schedules removes the key. The schedules list is reconciled to exactly what is sent: an entry it no longer names is deleted, and each schedule's id shape, cron expression and prompt template are validated before anything is written.",
 			Request: agentWorkspaceEditRequest{}, Response: agentWorkspaceView{}, Handler: ctrl.AgentWorkspaceUpdate,
 			Errors: agentErrors("no such workspace"),
 		},
 		{
-			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/delete", Summary: "Delete a workspace: end every live terminal its sessions hold, remove the workspace directory and everything under it — authored files included — then delete the session records. Refuses a directory the root does not list as a workspace.",
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/delete", Summary: "Delete a workspace: end every live terminal its sessions hold, remove the workspace directory and everything under it — authored files included — then delete the session records. An external workspace is only unregistered; its directory stays. Refuses a directory the root does not list as a workspace.",
 			Request: agentWorkspaceDirRequest{}, Status: http.StatusNoContent, Handler: ctrl.AgentWorkspaceDelete,
 			Errors: agentErrors(""),
 		},
