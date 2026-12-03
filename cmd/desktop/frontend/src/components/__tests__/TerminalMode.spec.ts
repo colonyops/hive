@@ -1,5 +1,6 @@
 import { moveTab, openTab, panelsOf } from '../../lib/panelLayout'
 import { usePanelLayouts } from '../../stores/usePanelLayouts'
+import { windowTab } from '../../lib/windowTabs'
 import { useSessionTabHost } from '../../stores/useSessionTabHost'
 import { viewTab } from '../terminal/panelViews'
 import { useTerminalAgentIcons } from '../../stores/useTerminalAgentIcons'
@@ -1630,6 +1631,71 @@ describe('TerminalMode', () => {
     await flushPromises()
     expect(wrapper.findAll('[data-testid="terminal-window-row"]')).toHaveLength(2)
     expect(wrapper.findAll('[data-testid="terminal-listed-window-row"]')).toHaveLength(4)
+  })
+
+  it('lands on the listed window a click picked, not tmux’s active one, through a cold attach', async () => {
+    mocks.createTerminalClient.mockReturnValue({
+      listWindows: fakeListWindowsEach([
+        { windowId: '@1', name: 'agent', active: true, width: 0, height: 0 },
+        { windowId: '@2', name: 'shell', active: false, width: 0, height: 0 },
+      ]),
+    })
+    const session = fakeSession()
+    const attached = session.tabs.value
+    session.tabs.value = []
+    session.activeWindowId.value = ''
+    // As the real attach does: the window list and tmux's active window land together.
+    session.start.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      session.tabs.value = attached
+      session.activeWindowId.value = '@1'
+    })
+    session.select.mockImplementation((windowId: string) => {
+      session.activeWindowId.value = windowId
+      return Promise.resolve()
+    })
+    const { wrapper, router } = await mountAvailable(session)
+
+    await wrapper.get('[data-testid="terminal-listed-window-row"][data-tree-key="w:1:@2"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.params.slug).toBe('hive-fix-parser')
+    expect(session.activeWindowId.value).toBe('@2')
+    expect(router.currentRoute.value.query.window).toBe('@2')
+  })
+
+  it('lands on a window made from the tree in a session restored from an earlier attach', async () => {
+    usePanelLayouts().apply('1', (layout) => ({
+      ...layout,
+      root: { ...panelsOf(layout)[0], tabs: [windowTab('@1'), windowTab('@2')], activeTab: 'window:@1' },
+    }))
+    const newWindow = vi.fn().mockResolvedValue({ windowId: '@3' })
+    mocks.createTerminalClient.mockReturnValue({ listWindows: fakeListWindows(), newWindow })
+    const session = fakeSession()
+    const made = { ...session.tabs.value[1], uid: 3, windowId: '@3' }
+    const listed = [...session.tabs.value, made]
+    session.tabs.value = []
+    session.activeWindowId.value = ''
+    // tmux made the new window active before the attach listed it.
+    session.start.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      session.tabs.value = listed
+      session.activeWindowId.value = '@3'
+    })
+    session.select.mockImplementation((windowId: string) => {
+      session.activeWindowId.value = windowId
+      return Promise.resolve()
+    })
+    const { wrapper } = await mountAvailable(session)
+
+    await wrapper.get('[data-slug="hive-fix-parser"] [data-testid="terminal-new-window"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="new-window-terminal"]').trigger('click')
+    await flushPromises()
+
+    expect(newWindow).toHaveBeenCalledWith('hive-fix-parser')
+    expect(session.activeWindowId.value).toBe('@3')
+    expect(session.select).not.toHaveBeenCalledWith('@1')
   })
 
   it('says when there are no sessions to attach to', async () => {

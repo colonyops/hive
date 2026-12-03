@@ -373,6 +373,50 @@ describe('useSessionPanels', () => {
       expect(source.select).toHaveBeenCalledWith('@2')
     })
 
+    it('shows the window the user asked for over a restored layout when a cold attach lands with it', async () => {
+      usePanelLayouts().apply(KEY, (layout) => ({
+        ...layout,
+        root: { ...panelsOf(layout)[0], tabs: [windowTab('@1'), windowTab('@2')], activeTab: 'window:@1' },
+      }))
+      const source = fakeSource([])
+      source.pending.value = true
+      const { panels } = mountPanels(source)
+      await flushPromises()
+
+      panels.expectWindowIn()
+      source.windowIds.value = ['@1', '@2', '@3']
+      source.activeWindow.value = '@3'
+      source.pending.value = false
+      await flushPromises()
+
+      expect(focusedWindow(usePanelLayouts().layoutOf(KEY))).toBe('@3')
+      expect(source.select).not.toHaveBeenCalledWith('@1')
+    })
+
+    it('keeps waiting for the window the user asked for when a cold attach lands without it', async () => {
+      usePanelLayouts().apply(KEY, (layout) => ({
+        ...layout,
+        root: { ...panelsOf(layout)[0], tabs: [windowTab('@1'), windowTab('@2')], activeTab: 'window:@2' },
+      }))
+      const source = fakeSource([])
+      source.pending.value = true
+      const { panels } = mountPanels(source)
+      await flushPromises()
+
+      panels.expectWindowIn()
+      source.windowIds.value = ['@1', '@2']
+      source.activeWindow.value = '@1'
+      source.pending.value = false
+      await flushPromises()
+      expect(focusedWindow(usePanelLayouts().layoutOf(KEY))).toBe('@2')
+
+      source.windowIds.value = ['@1', '@2', '@3']
+      source.activeWindow.value = '@3'
+      await flushPromises()
+
+      expect(focusedWindow(usePanelLayouts().layoutOf(KEY))).toBe('@3')
+    })
+
     it('asks for the renderer of every window on screen, not only the active one', async () => {
       const source = fakeSource(['@1', '@2'])
       mountPanels(source)

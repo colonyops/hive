@@ -133,9 +133,11 @@ export function useTerminalAttach(options: {
   })
 
   // Mirror the attached window into the URL and the resume snapshot. Guarded to
-  // the live route so a navigation away cannot claw the history entry back.
-  watch([activeSlug, () => current.value?.activeWindowId.value ?? ''], ([slug, windowId]) => {
-    if (!slug || route.name !== 'terminal' || route.params.slug !== slug) return
+  // the live route so a navigation away cannot claw the history entry back, and
+  // held through a cold attach: the replace lands after the pool selects the
+  // wanted window, and the watcher above would read it back and select tmux's.
+  watch([activeSlug, () => current.value?.activeWindowId.value ?? '', pool.opening], ([slug, windowId, opening]) => {
+    if (!slug || slug === opening || route.name !== 'terminal' || route.params.slug !== slug) return
     restore.value = { slug, window: windowId }
     if (windowId && routeWindow.value !== windowId) {
       void router.replace({ name: 'terminal', params: { slug }, query: terminalQuery(slug, windowId) })
