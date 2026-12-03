@@ -88,6 +88,12 @@ func TestAddExternalWorkspaceRefusals(t *testing.T) {
 	writeAgentWorkspaceManifest(t, root, "mine", agentWorkspaceYAML("Mine", "claude", ""))
 	_, err = svc.AddExternalWorkspace(t.Context(), filepath.Join(root, "mine"))
 	assert.Equal(t, KindInvalid, KindOf(err), "%v", err)
+
+	// A rooted directory named like an external id would take that id, and
+	// the external workspace's chat history with it.
+	_, err = svc.CreateWorkspace(t.Context(), WorkspaceEdit{Dir: agentws.ExternalID(path), Name: "Clash", Command: "claude"})
+	assert.Equal(t, KindConflict, KindOf(err), "%v", err)
+	assert.NoDirExists(t, filepath.Join(root, agentws.ExternalID(path)))
 }
 
 func TestExternalWorkspaceRefusesEdits(t *testing.T) {

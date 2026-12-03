@@ -333,7 +333,8 @@ type agentMissingPackageView struct {
 }
 
 // AgentWorkspaceOpen regenerates a workspace's disposable artifacts and
-// returns its sessions. It is the only call that writes into a workspace.
+// returns its sessions. It is the only call that writes into a workspace, and
+// it writes nothing into an external one.
 func (ctrl *Controller) AgentWorkspaceOpen(w http.ResponseWriter, r *http.Request) error {
 	body, err := terminalBody[agentWorkspaceDirRequest](ctrl, w, r)
 	if err != nil {

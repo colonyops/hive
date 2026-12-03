@@ -48,8 +48,9 @@ const { root, editor, presets, openWorkspaceInEditor, revealWorkspace } = useAge
 const creating = computed(() => !props.workspace)
 const external = computed(() => !!props.workspace?.external)
 
-// The confirm strip names the folder it is about to delete, in full: the
-// directory name alone reads as a label in the app, not as a path on disk.
+// The confirm strip names the folder in full, the one it deletes or, for an
+// external workspace, the one it leaves alone: the directory name alone reads
+// as a label in the app, not as a path on disk.
 const deletedPath = computed(
   () =>
     props.workspace?.path ||

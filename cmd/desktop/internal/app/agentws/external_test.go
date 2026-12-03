@@ -63,6 +63,26 @@ func TestAddExternal(t *testing.T) {
 		require.ErrorIs(t, err, ErrExternalExists)
 	})
 
+	t.Run("RefusesRelativePath", func(t *testing.T) {
+		t.Parallel()
+		_, err := AddExternal(t.TempDir(), "hive")
+		require.ErrorContains(t, err, "not an absolute path")
+	})
+
+	t.Run("OneDirectorySpelledTwoWaysListsOnce", func(t *testing.T) {
+		t.Parallel()
+		root := t.TempDir()
+		path := externalDir(t, "Shared")
+		require.NoError(t, os.WriteFile(filepath.Join(root, externalFileName), []byte("workspaces:\n  - "+path+"/\n"), 0o600))
+
+		_, err := AddExternal(root, path)
+		require.ErrorIs(t, err, ErrExternalExists)
+		s := NewStore(root)
+		require.NoError(t, s.Reload())
+		assert.Len(t, s.Statuses(), 1)
+		assert.Equal(t, []string{path}, s.ExternalPaths())
+	})
+
 	t.Run("RefusesDirectoryWithoutManifest", func(t *testing.T) {
 		t.Parallel()
 		_, err := AddExternal(t.TempDir(), t.TempDir())

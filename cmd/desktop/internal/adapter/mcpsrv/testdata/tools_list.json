@@ -1575,7 +1575,7 @@
           "type": "string"
         },
         "workspace": {
-          "description": "The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is, or its last path segment.",
+          "description": "The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is.",
           "type": "string"
         }
       },
@@ -1624,7 +1624,7 @@
       "additionalProperties": false,
       "properties": {
         "workspace": {
-          "description": "The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is, or its last path segment.",
+          "description": "The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is.",
           "type": "string"
         }
       },
@@ -1761,7 +1761,7 @@
           "type": "string"
         },
         "workspace": {
-          "description": "The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is, or its last path segment.",
+          "description": "The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is.",
           "type": "string"
         }
       },
@@ -1864,7 +1864,7 @@
           ]
         },
         "workspace": {
-          "description": "The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is, or its last path segment.",
+          "description": "The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is.",
           "type": "string"
         }
       },
@@ -1984,7 +1984,7 @@
           "type": "integer"
         },
         "workspace": {
-          "description": "The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is, or its last path segment.",
+          "description": "The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is.",
           "type": "string"
         }
       },

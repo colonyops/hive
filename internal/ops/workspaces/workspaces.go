@@ -19,7 +19,7 @@ var WorkspaceList = ops.Spec[ops.NoInput]{
 }
 
 type WorkspaceIn struct {
-	Workspace string `json:"workspace" jsonschema:"The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is, or its last path segment."`
+	Workspace string `json:"workspace" jsonschema:"The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is."`
 }
 
 var ScheduleList = ops.Spec[WorkspaceIn]{
@@ -32,7 +32,7 @@ var ScheduleList = ops.Spec[WorkspaceIn]{
 // SchedulePutIn's optional fields are pointers so an omitted field can be
 // told from one set to its zero value: omitted keeps what the schedule has.
 type SchedulePutIn struct {
-	Workspace string  `json:"workspace"          jsonschema:"The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is, or its last path segment."`
+	Workspace string  `json:"workspace"          jsonschema:"The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is."`
 	ID        string  `json:"id"                 jsonschema:"[a-z0-9-]+, unique in the workspace. An existing id is edited in place; a new one is appended."`
 	Name      *string `json:"name,omitempty"     jsonschema:"Optional. Shown in the UI and used to name the launched chat; when empty, both fall back to the id, and schedule_list reports no name. Pass \"\" to clear a stored name."`
 	Cron      *string `json:"cron,omitempty"     jsonschema:"A 5-field cron expression, or @hourly, @daily, @weekly, @monthly, @every 1h. Local time. Required for a new schedule."`
@@ -54,7 +54,7 @@ var SchedulePut = ops.Spec[SchedulePutIn]{
 }
 
 type ScheduleIn struct {
-	Workspace string `json:"workspace" jsonschema:"The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is, or its last path segment."`
+	Workspace string `json:"workspace" jsonschema:"The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is."`
 	ID        string `json:"id"`
 }
 
@@ -67,7 +67,7 @@ var ScheduleDelete = ops.Spec[ScheduleIn]{
 }
 
 type SchedulePreviewIn struct {
-	Workspace string `json:"workspace" jsonschema:"The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is, or its last path segment."`
+	Workspace string `json:"workspace" jsonschema:"The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is."`
 	Cron      string `json:"cron"`
 	Prompt    string `json:"prompt"`
 }
@@ -81,7 +81,7 @@ var SchedulePreview = ops.Spec[SchedulePreviewIn]{
 }
 
 type ScheduleRunListIn struct {
-	Workspace string `json:"workspace"       jsonschema:"The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is, or its last path segment."`
+	Workspace string `json:"workspace"       jsonschema:"The workspace directory name, as workspace_list reports it in dir. For the workspace this chat runs in, this process's HIVE_AGENT_WORKSPACE holds the workspace's absolute path: pass it as is."`
 	ID        string `json:"id"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"How many newest runs to return. 0 takes the default of 50."`
 }

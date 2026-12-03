@@ -12,6 +12,7 @@ import { useDriveActivity } from '../../stores/useDriveActivity'
 import { useSessionTabHost } from '../../stores/useSessionTabHost'
 import { viewTab } from '../terminal/panelViews'
 import { tooltipFor } from '../../test-utils/tooltip'
+import { useToasts } from '../../composables/useToasts'
 import type { MissingSkillPackage } from '../../lib/agentWorkspacesClient'
 
 // App.vue mounts AgentsMode once and hides it with v-show on a trip to the
@@ -580,6 +581,24 @@ describe('AgentsMode', () => {
 
     expect(addExternalWorkspace).toHaveBeenCalledWith('/code/repo/hive')
     expect(router.currentRoute.value.params.workspace).toBe('hive~0a1b2c3d')
+  })
+
+  it('reports a directory that could not be added and stays where it was', async () => {
+    const client = fakeClient()
+    const addExternalWorkspace = vi.fn().mockRejectedValue(new Error('/code/repo has no agent-workspace.yaml'))
+    mocks.createAgentWorkspacesClient.mockReturnValue({ ...client, addExternalWorkspace })
+    mocks.ChooseDirectory.mockResolvedValue('/code/repo')
+    const { wrapper, router } = await mountAgentsMode()
+    const before = router.currentRoute.value.fullPath
+
+    wrapper.findComponent(AgentsSidebar).vm.$emit('add-external-workspace')
+    await flushPromises()
+
+    const toast = useToasts().toasts.value.at(-1)
+    expect(toast?.message).toBe('The workspace could not be added')
+    expect(toast?.body).toContain('has no agent-workspace.yaml')
+    expect(toast?.severity).toBe('error')
+    expect(router.currentRoute.value.fullPath).toBe(before)
   })
 
   it('adds nothing when the directory picker is cancelled', async () => {

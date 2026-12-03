@@ -60,22 +60,29 @@ func LoadExternal(root string) ([]string, error) {
 	if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("%s: %w", externalFileName, err)
 	}
+	// A hand edit can spell one directory two ways (a trailing slash, a
+	// ".."); each spelling would hash to its own id and run its schedules twice.
+	paths := make([]string, 0, len(f.Workspaces))
 	for _, path := range f.Workspaces {
 		if !filepath.IsAbs(path) {
 			return nil, fmt.Errorf("%s: %q is not an absolute path", externalFileName, path)
 		}
+		if path = filepath.Clean(path); !slices.Contains(paths, path) {
+			paths = append(paths, path)
+		}
 	}
-	return f.Workspaces, nil
+	return paths, nil
 }
 
 // AddExternal registers path and returns its id. The directory must already
 // hold an agent-workspace.yaml: Hive does not author one into a directory it
 // will not write to again.
 func AddExternal(root, path string) (string, error) {
-	path, err := filepath.Abs(strings.TrimSpace(path))
-	if err != nil {
-		return "", fmt.Errorf("agentws: %w", err)
+	path = strings.TrimSpace(path)
+	if !filepath.IsAbs(path) {
+		return "", fmt.Errorf("agentws: %q is not an absolute path", path)
 	}
+	path = filepath.Clean(path)
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		path = resolved
 	}

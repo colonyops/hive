@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getAgentsEndpoint: vi.fn(),
   workspaces: vi.fn(),
   deleteWorkspace: vi.fn(),
+  addExternalWorkspace: vi.fn(),
 }))
 
 vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/agentsservice', () => ({
@@ -14,7 +15,11 @@ vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapte
 vi.mock('../../lib/agentWorkspacesClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/agentWorkspacesClient')>()),
   getAgentsEndpoint: mocks.getAgentsEndpoint,
-  createAgentWorkspacesClient: () => ({ workspaces: mocks.workspaces, deleteWorkspace: mocks.deleteWorkspace }),
+  createAgentWorkspacesClient: () => ({
+    workspaces: mocks.workspaces,
+    deleteWorkspace: mocks.deleteWorkspace,
+    addExternalWorkspace: mocks.addExternalWorkspace,
+  }),
 }))
 
 function workspace(dir: string) {
@@ -101,5 +106,22 @@ describe('useAgentWorkspaces', () => {
 
     expect(mocks.deleteWorkspace).toHaveBeenCalledWith('a')
     expect(agents.workspaces.value.map((w) => w.dir)).toEqual(['b'])
+  })
+
+  // The row has to show before the background reload answers, or the
+  // workspace the mode selects next is missing from the sidebar.
+  it('folds an added external workspace into the list straight away', async () => {
+    const agents = useAgentWorkspaces()
+    await agents.reloadWorkspaces()
+    const added = { ...workspace('hive~0a1b2c3d'), path: '/code/repo/hive', external: true }
+    mocks.addExternalWorkspace.mockResolvedValue(added)
+    let answer: (value: unknown) => void = () => {}
+    mocks.workspaces.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+
+    await agents.addExternalWorkspace('/code/repo/hive')
+
+    expect(mocks.addExternalWorkspace).toHaveBeenCalledWith('/code/repo/hive')
+    expect(agents.workspaces.value.map((w) => w.dir)).toEqual(['a', 'hive~0a1b2c3d'])
+    answer(payload(['a']))
   })
 })

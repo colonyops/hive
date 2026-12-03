@@ -484,7 +484,8 @@ func (s *AgentWorkspacesService) SessionLaunchWorkspaces(context.Context) []disp
 }
 
 // Open regenerates the workspace's disposable artifacts and returns its
-// sessions. It is the only entry point that writes into a workspace.
+// sessions. It is the only entry point that writes into a workspace, and it
+// writes nothing into an external one.
 func (s *AgentWorkspacesService) Open(ctx context.Context, dir string) (OpenResult, error) {
 	regen, err := s.regenerate(ctx, dir)
 	if err != nil {
@@ -1596,6 +1597,18 @@ func (s *AgentWorkspacesService) knownWorkspaceDir(dir string) (string, error) {
 		return "", Errorf(KindNotFound, "workspace %q not found", dir)
 	}
 	return st.Path, nil
+}
+
+// WorkspaceDirForPath returns the id of the loaded workspace whose directory
+// is path, rooted or external.
+func (s *AgentWorkspacesService) WorkspaceDirForPath(path string) (string, bool) {
+	path = filepath.Clean(path)
+	for _, st := range s.store.Statuses() {
+		if st.Path != "" && filepath.Clean(st.Path) == path {
+			return st.Dir, true
+		}
+	}
+	return "", false
 }
 
 // workspacePath is the directory a chat in dir launches in.

@@ -115,3 +115,41 @@ func TestScheduleToolsEditOneWorkspaceEntryInPlace(t *testing.T) {
 	call(t, session, "schedule_list", map[string]any{"workspace": "demo"}, &listed)
 	assert.Empty(t, listed.Schedules)
 }
+
+// An external chat's HIVE_AGENT_WORKSPACE is a path outside the root whose last
+// segment can name a rooted workspace. The path must reach the external
+// workspace, and its schedules stay read-only.
+func TestScheduleToolsResolveAnExternalWorkspaceByPath(t *testing.T) {
+	ext := filepath.Join(t.TempDir(), "repo", "demo")
+	require.NoError(t, os.MkdirAll(ext, 0o755))
+	ext, err := filepath.EvalSymlinks(ext)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(ext, "agent-workspace.yaml"),
+		[]byte("version: 5\nname: External\ncommand: claude"+agentws.PromptTail+"\nschedules:\n  - id: ext\n    cron: 0 9 * * 5\n    prompt: go\n"), 0o644))
+	var rootedManifest string
+	_, session := testSession(t,
+		seedWorkspace("demo", "version: 5\nname: Rooted\ncommand: claude"+agentws.PromptTail+"\n", &rootedManifest),
+		func(t *testing.T, configDir string) {
+			require.NoError(t, os.WriteFile(filepath.Join(configDir, "workspaces", "external-workspaces.yml"),
+				[]byte("workspaces:\n  - "+ext+"\n"), 0o644))
+		},
+	)
+	rootedBefore, err := os.ReadFile(rootedManifest)
+	require.NoError(t, err)
+
+	var out struct {
+		Workspace string        `json:"workspace"`
+		Schedules []scheduleRow `json:"schedules"`
+	}
+	call(t, session, "schedule_list", map[string]any{"workspace": ext}, &out)
+	assert.Equal(t, agentws.ExternalID(ext), out.Workspace)
+	require.Len(t, out.Schedules, 1)
+	assert.Equal(t, "ext", out.Schedules[0].ID)
+
+	msg := callErr(t, session, "schedule_put", map[string]any{"workspace": ext, "id": "weekly", "cron": "0 9 * * 5", "prompt": "x"})
+	assert.Contains(t, msg, "managed outside Hive")
+
+	rootedAfter, err := os.ReadFile(rootedManifest)
+	require.NoError(t, err)
+	assert.Equal(t, string(rootedBefore), string(rootedAfter), "the rooted workspace with the same name must not change")
+}
