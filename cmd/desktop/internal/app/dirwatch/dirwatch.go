@@ -79,6 +79,7 @@ type Watcher struct {
 	watched  map[string]bool
 
 	warnedDeep atomic.Bool
+	gone       atomic.Bool
 	started    atomic.Bool
 	stopOnce   sync.Once
 	stop       chan struct{}
@@ -122,6 +123,14 @@ func New(root string, match func(path string) bool, onChange func(), logger zero
 		w.resync()
 	}
 	return w, nil
+}
+
+// Gone reports that the root itself was removed or renamed away. The watch
+// then sees nothing that happens at the path, even when a new directory
+// appears there; Linux can give that new directory the old inode, so
+// comparing inodes does not tell the caller this.
+func (w *Watcher) Gone() bool {
+	return w.gone.Load()
 }
 
 func (w *Watcher) Start() {
@@ -176,6 +185,10 @@ func (w *Watcher) run() {
 func (w *Watcher) handle(event fsnotify.Event) bool {
 	if event.Op&relevantOps == 0 {
 		return false
+	}
+	if event.Name == w.root && event.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+		w.gone.Store(true)
+		return true
 	}
 	changed := w.match(event.Name)
 	if w.opts.subdirs && event.Op&structuralOps != 0 && (w.opts.deep || filepath.Dir(event.Name) == w.root) && w.resync() {

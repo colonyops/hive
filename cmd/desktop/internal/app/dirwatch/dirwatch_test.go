@@ -232,3 +232,15 @@ func TestNewErrorNamesComponentAndDir(t *testing.T) {
 	assert.Contains(t, err.Error(), "test-watcher")
 	assert.Contains(t, err.Error(), file)
 }
+
+func TestWatcherReportsARemovedRoot(t *testing.T) {
+	t.Parallel()
+
+	dir := filepath.Join(t.TempDir(), "root")
+	w, changed := startWatcher(t, dir)
+	assert.False(t, w.Gone())
+
+	require.NoError(t, os.RemoveAll(dir))
+	waitForChange(t, changed)
+	assert.True(t, w.Gone())
+}

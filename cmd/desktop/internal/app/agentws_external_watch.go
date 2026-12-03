@@ -52,6 +52,8 @@ func newExternalWatchers(onChange func(), logger zerolog.Logger) *externalWatche
 //
 // A path that became unreachable, or now holds a different directory, loses
 // its watch here and gets a new one on the first reload that finds it.
+// SameFile alone misses a directory replaced in place on Linux, which can
+// reuse the inode, so a watch whose root went away is replaced as well.
 func (w *externalWatchers) reconcile(paths []string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -69,7 +71,7 @@ func (w *externalWatchers) reconcile(paths []string) {
 		}
 	}
 	for path, watch := range w.watchers {
-		if info, ok := want[path]; !ok || !os.SameFile(info, watch.dir) {
+		if info, ok := want[path]; !ok || watch.watcher.Gone() || !os.SameFile(info, watch.dir) {
 			delete(w.watchers, path)
 			go watch.watcher.Close()
 		}
