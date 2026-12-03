@@ -45,7 +45,8 @@ func signatureOf(s session.Session) sessionSignature {
 	}
 }
 
-func sessionsProbe(list func(context.Context) ([]session.Session, error), bus *events.Bus) hivewatch.Probe {
+// onRemoved runs on the watcher's goroutine before the update is published.
+func sessionsProbe(list func(context.Context) ([]session.Session, error), bus *events.Bus, onRemoved func(context.Context)) hivewatch.Probe {
 	return hivewatch.NewProbe(hivewatch.Spec[[]sessionSignature]{
 		Name: "sessions",
 		Read: func(ctx context.Context) ([]sessionSignature, error) {
@@ -63,6 +64,9 @@ func sessionsProbe(list func(context.Context) ([]session.Session, error), bus *e
 		Equal: slices.Equal[[]sessionSignature],
 		OnChange: func(ctx context.Context, prev, next []sessionSignature) {
 			added, changed, removed := diffSessions(prev, next)
+			if len(removed) > 0 {
+				onRemoved(ctx)
+			}
 			bus.Publish(ctx, events.SessionsUpdated{Added: added, Changed: changed, Removed: removed})
 		},
 	})

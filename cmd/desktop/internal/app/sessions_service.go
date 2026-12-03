@@ -83,6 +83,7 @@ type inboxItemRefReader interface {
 type itemSessionStore interface {
 	List(ctx context.Context, ref models.ItemRef) ([]stores.ItemSession, error)
 	ListChats(ctx context.Context, ref models.ItemRef) ([]stores.ItemChat, error)
+	LinkedSessionIDs(ctx context.Context) ([]string, error)
 	Unlink(ctx context.Context, sessionIDs []string) error
 }
 
@@ -401,11 +402,11 @@ func (s *SessionsService) ItemSessions(ctx context.Context, itemID int64) ([]Ite
 
 	views := make([]ItemSessionView, 0, len(links))
 	ids := make([]string, 0, len(links))
-	var gone []string
 	for _, link := range links {
+		// A link to a deleted session stays until DropStaleItemLinks runs: this
+		// is a read, and inbox_session_list promises the agent that it writes nothing.
 		summary, ok := known[link.SessionID]
 		if !ok {
-			gone = append(gone, link.SessionID)
 			continue
 		}
 		ids = append(ids, summary.ID)
@@ -419,17 +420,10 @@ func (s *SessionsService) ItemSessions(ctx context.Context, itemID int64) ([]Ite
 			CreatedAt: time.UnixMilli(link.CreatedAt),
 		})
 	}
-	if err := s.links.Unlink(ctx, gone); err != nil {
-		// The view above is already correct without the prune; failing the read
-		// over a cleanup would hide the sessions that do still exist.
-		s.logger.Warn().Err(err).Int64("item_id", itemID).Msg("dropping links to deleted sessions")
-	}
-
 	running, err := s.runningSessions(ctx, sessions, ids)
 	if err != nil {
-		// Same reason as the prune above: the views are already correct
-		// without liveness, and failing the read blanks a pane that had an
-		// answer.
+		// The views are already correct without liveness, and failing the
+		// read blanks a pane that had an answer.
 		s.logger.Warn().Err(err).Int64("item_id", itemID).Msg("reading session status")
 		return views, nil
 	}
@@ -437,6 +431,38 @@ func (s *SessionsService) ItemSessions(ctx context.Context, itemID int64) ([]Ite
 		views[i].Running = running[views[i].ID]
 	}
 	return views, nil
+}
+
+// DropStaleItemLinks removes every inbox item link to a session that hive no
+// longer lists. The app runs it at start, for sessions deleted while it was
+// closed, and whenever the sessions probe sees one go, which covers a delete
+// from the CLI as well as from this app.
+func (s *SessionsService) DropStaleItemLinks(ctx context.Context) error {
+	linked, err := s.links.LinkedSessionIDs(ctx)
+	if err != nil {
+		return Wrap(err, KindInternal, "listing linked sessions")
+	}
+	if len(linked) == 0 {
+		return nil
+	}
+	sessions, err := s.ListSessions(ctx)
+	if err != nil {
+		return err
+	}
+	live := make(map[string]bool, len(sessions))
+	for _, sess := range sessions {
+		live[sess.ID] = true
+	}
+	var gone []string
+	for _, id := range linked {
+		if !live[id] {
+			gone = append(gone, id)
+		}
+	}
+	if err := s.links.Unlink(ctx, gone); err != nil {
+		return Wrap(err, KindInternal, "dropping links to deleted sessions")
+	}
+	return nil
 }
 
 // SessionDetail reads one session in full.

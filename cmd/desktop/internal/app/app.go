@@ -378,7 +378,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		return nil, err
 	}
 	a.hiveWatcher = hivewatch.New(hiveWatchInterval, cfg.Logger,
-		sessionsProbe(a.sessions.ListSessions, a.Events),
+		sessionsProbe(a.sessions.ListSessions, a.Events, a.dropStaleItemLinks),
 		tasksProbe(a.hive.HC().Fingerprint, a.Events),
 		diffReviewsProbe(func(ctx context.Context) (review.DiffReviewFingerprint, error) {
 			return a.hive.DiffReviews().Fingerprint(ctx)
@@ -688,6 +688,7 @@ func (a *App) Start(ctx context.Context) error {
 	if a.agentWorkspacesWatcher != nil {
 		a.agentWorkspacesWatcher.Start()
 	}
+	go a.dropStaleItemLinks(ctx)
 	a.hiveWatcher.Start(ctx)
 	if a.hive != nil {
 		if err := a.hive.Drive().Watch(ctx); err != nil {
@@ -944,6 +945,14 @@ func buildCredentialStore(mock, indexPath, keyringService string) credentials.St
 // lazy List/Get — so a broken file is logged at startup instead of surfacing
 // silently as "no actions found". A watcher that fails to start degrades to
 // no hot-reload: the app still works, edits just need a restart.
+// dropStaleItemLinks only logs a failure: a stale link hides itself from every
+// read, so the next sweep can remove it.
+func (a *App) dropStaleItemLinks(ctx context.Context) {
+	if err := a.Sessions.DropStaleItemLinks(ctx); err != nil {
+		a.logger.Warn().Err(err).Msg("dropping inbox links to deleted sessions")
+	}
+}
+
 func (a *App) openActions(path string, logger zerolog.Logger) {
 	if _, err := actions.SeedDefaultsIfMissing(path); err != nil {
 		logger.Warn().Err(err).Msg("actions seed failed")

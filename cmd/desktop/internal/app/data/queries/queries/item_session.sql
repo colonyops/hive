@@ -14,6 +14,9 @@ ORDER BY created_at DESC, session_id DESC;
 -- name: DeleteItemSession :exec
 DELETE FROM item_session WHERE session_id = ?;
 
+-- name: ListLinkedSessionIDs :many
+SELECT DISTINCT session_id FROM item_session ORDER BY session_id;
+
 -- name: DeleteItemSessionsByProfile :exec
 DELETE FROM item_session WHERE profile_id = ?;
 

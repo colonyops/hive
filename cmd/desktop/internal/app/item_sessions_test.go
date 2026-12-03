@@ -43,6 +43,20 @@ func (f *fakeItemSessionStore) ListChats(_ context.Context, ref models.ItemRef) 
 	return f.chats[ref.ExternalID], nil
 }
 
+func (f *fakeItemSessionStore) LinkedSessionIDs(context.Context) ([]string, error) {
+	seen := map[string]bool{}
+	var ids []string
+	for _, links := range f.links {
+		for _, link := range links {
+			if !seen[link.SessionID] {
+				seen[link.SessionID] = true
+				ids = append(ids, link.SessionID)
+			}
+		}
+	}
+	return ids, nil
+}
+
 func (f *fakeItemSessionStore) Unlink(_ context.Context, sessionIDs []string) error {
 	if f.unlinkErr != nil {
 		return f.unlinkErr
@@ -92,9 +106,9 @@ func TestSessionsService_ItemSessionsJoinsLinksToLiveHiveState(t *testing.T) {
 	assert.Equal(t, []string{"review-81-renamed"}, windows.seen, "only the active sessions the item asked about are probed")
 }
 
-// Nothing tells this app when a session is deleted from the CLI, so the read
-// is what notices, and it must both hide and drop the link.
-func TestSessionsService_ItemSessionsPrunesLinksHiveCannotAccountFor(t *testing.T) {
+// inbox_session_list is a read-only MCP tool, so the read hides a link to a
+// deleted session and leaves it stored for DropStaleItemLinks.
+func TestSessionsService_ItemSessionsHidesStaleLinksWithoutWriting(t *testing.T) {
 	h := newHiveHarness(t, engineOptions{})
 	h.save(t, keptSession())
 	links := &fakeItemSessionStore{
@@ -109,42 +123,46 @@ func TestSessionsService_ItemSessionsPrunesLinksHiveCannotAccountFor(t *testing.
 	require.NoError(t, err)
 	require.Len(t, views, 1)
 	assert.Equal(t, "s1", views[0].ID)
-	assert.Equal(t, []string{"deleted-elsewhere"}, links.unlinked)
+	assert.Empty(t, links.unlinked)
+}
+
+func TestSessionsService_DropStaleItemLinksRemovesOnlyLinksHiveCannotAccountFor(t *testing.T) {
+	h := newHiveHarness(t, engineOptions{})
+	h.save(t, keptSession())
+	links := &fakeItemSessionStore{
+		links: map[string][]stores.ItemSession{
+			"acme/site#81": {{SessionID: "s1"}, {SessionID: "deleted-elsewhere"}},
+			"acme/site#82": {{SessionID: "also-gone"}},
+		},
+	}
+
+	require.NoError(t, itemSessionsService(h, nil, links).DropStaleItemLinks(t.Context()))
+	assert.ElementsMatch(t, []string{"deleted-elsewhere", "also-gone"}, links.unlinked)
 }
 
 // A listing that failed proves nothing about what still exists; pruning on it
 // would throw associations away because hive.db was momentarily unreadable.
-func TestSessionsService_ItemSessionsKeepsLinksWhenHiveCannotBeRead(t *testing.T) {
+func TestSessionsService_DropStaleItemLinksKeepsLinksWhenHiveCannotBeRead(t *testing.T) {
 	h := newHiveHarness(t, engineOptions{})
 	require.NoError(t, h.db.Close())
 	links := &fakeItemSessionStore{
-		refs:  map[int64]models.ItemRef{7: {ProfileID: "p", ExternalID: "acme/site#81"}},
-		links: map[string][]stores.ItemSession{"acme/site#81": {{SessionID: "s1", CreatedAt: 100}}},
+		links: map[string][]stores.ItemSession{"acme/site#81": {{SessionID: "s1"}}},
 	}
 
-	_, err := itemSessionsService(h, nil, links).ItemSessions(t.Context(), 7)
+	err := itemSessionsService(h, nil, links).DropStaleItemLinks(t.Context())
 	assert.Equal(t, KindInternal, KindOf(err))
 	assert.Empty(t, links.unlinked)
 }
 
-// The view is already correct without the prune, so a failed cleanup must not
-// hide the sessions that do still exist.
-func TestSessionsService_ItemSessionsSurvivesAFailedPrune(t *testing.T) {
+func TestSessionsService_DropStaleItemLinksReportsAFailedUnlink(t *testing.T) {
 	h := newHiveHarness(t, engineOptions{})
-	h.save(t, keptSession())
 	links := &fakeItemSessionStore{
-		refs: map[int64]models.ItemRef{7: {ProfileID: "p", ExternalID: "acme/site#81"}},
-		links: map[string][]stores.ItemSession{"acme/site#81": {
-			{SessionID: "s1", CreatedAt: 100},
-			{SessionID: "gone", CreatedAt: 90},
-		}},
+		links:     map[string][]stores.ItemSession{"acme/site#81": {{SessionID: "gone"}}},
 		unlinkErr: errors.New("disk full"),
 	}
 
-	views, err := itemSessionsService(h, nil, links).ItemSessions(t.Context(), 7)
-	require.NoError(t, err)
-	require.Len(t, views, 1)
-	assert.Equal(t, "s1", views[0].ID)
+	err := itemSessionsService(h, nil, links).DropStaleItemLinks(t.Context())
+	assert.Equal(t, KindInternal, KindOf(err))
 }
 
 // Liveness is the last thing added to an otherwise complete answer, so losing

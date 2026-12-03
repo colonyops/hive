@@ -444,7 +444,7 @@ func TestListInboxReportsAnUnknownProfileOrFeedAsNotFound(t *testing.T) {
 // The REST route this replaced resolved an item the same two ways, so the tool
 // has to as well — and mock mode has no hive sessions behind it, which is what
 // makes the seeded link one hive cannot account for and the read drop it.
-func TestListItemSessionsResolvesAnItemAndReconcilesOnRead(t *testing.T) {
+func TestListItemSessionsResolvesAnItemAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	core, session := testSession(t)
 	id := seedItem(t, core, "p1", "PR_1", `{}`)
@@ -465,11 +465,11 @@ func TestListItemSessionsResolvesAnItemAndReconcilesOnRead(t *testing.T) {
 		} `json:"sessions"`
 	}
 	call(t, session, "inbox_session_list", map[string]any{"itemId": id}, &got)
-	assert.Empty(t, got.Sessions, "a link hive cannot account for is dropped rather than reported as a ghost")
+	assert.Empty(t, got.Sessions, "a link hive cannot account for is hidden rather than reported as a ghost")
 
 	links, err := core.Stores.ItemSessions.List(t.Context(), ref)
 	require.NoError(t, err)
-	assert.Empty(t, links)
+	assert.Len(t, links, 1, "inbox_session_list is read-only, so the stale link stays stored")
 }
 
 func TestListInboxItemEventsReportsAnUnknownItemIDAsNotFound(t *testing.T) {
