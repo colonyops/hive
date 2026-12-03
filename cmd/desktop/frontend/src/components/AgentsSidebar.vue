@@ -37,6 +37,7 @@ import IconPlus from '~icons/lucide/plus'
 import IconPower from '~icons/lucide/power'
 import IconTrash2 from '~icons/lucide/trash-2'
 import IconTriangleAlert from '~icons/lucide/triangle-alert'
+import IconX from '~icons/lucide/x'
 import AppMenu from '@hive/ui/components/ui/AppMenu.vue'
 import ConfirmationDialog from '@hive/ui/components/ui/ConfirmationDialog.vue'
 import PanelResizeHandle from '@hive/ui/components/ui/PanelResizeHandle.vue'
@@ -54,6 +55,9 @@ import { relativeAge } from '../lib/age'
 import type { AgentSession, AgentWorkspace } from '../lib/agentWorkspacesClient'
 import type { MenuEntry } from '@hive/ui/types/menu'
 import EmptyState from '@hive/ui/components/ui/EmptyState.vue'
+import SessionTabRow from './panels/SessionTabRow.vue'
+import { isTabRowActive, viewTabRows, type SessionTabRowItem } from './panels/sessionTabRows'
+import { useChatPanelLayouts } from '../stores/usePanelLayouts'
 
 const props = withDefaults(
   defineProps<{
@@ -92,6 +96,9 @@ const emit = defineEmits<{
   'rename-session': [session: AgentSession]
   'delete-session': [session: AgentSession]
   'commit-rename': [session: AgentSession, name: string]
+  /** Open the chat with this tab in front. */
+  'select-tab': [session: AgentSession, tabId: string]
+  'close-tab': [session: AgentSession, panelId: string, tabId: string]
 }>()
 
 const { workspaces, workspacesLoading, workspacesLoaded, workspacesError, rootProblem, reloadWorkspaces } =
@@ -329,6 +336,19 @@ function chatTooltip(session: AgentSession): string {
   return parts.join('\n')
 }
 
+// ── A chat's tabs ────────────────────────────────────────────────────────
+// Every view a chat holds beside its conversation gets a row under the chat.
+// The chat row itself stands for the conversation, so the window tab has none.
+const chatLayouts = useChatPanelLayouts()
+
+function chatTabs(session: AgentSession): SessionTabRowItem[] {
+  return viewTabRows(chatLayouts.layoutOf(session.id))
+}
+
+function tabActive(session: AgentSession, tabId: string): boolean {
+  return isTabRowActive(session.id === props.openSessionId, chatLayouts.layoutOf(session.id), tabId)
+}
+
 // ── Chat row menus (the hub sidebar's ellipsis + AppMenu shape) ──────────
 // One menu is ever open, keyed 's:<id>'. The toggle shares the trailing slot
 // with the status mark, so neither hovering a row nor opening its menu moves
@@ -514,9 +534,14 @@ const treeContent = ref<HTMLElement | null>(null)
 // The stored fold map mutates in place, so the fold state reaches the rail as a
 // key rather than by identity.
 const foldKey = computed(() => tree.value.map((node) => `${node.dir}:${expanded(node) ? 1 : 0}`).join('|'))
-const { rails } = useSelectionRail(treeContent, ['[data-testid="agents-sidebar-session-row"][data-open="true"]'], {
-  sources: [() => props.openSessionId, tree, foldKey],
-})
+const { rails } = useSelectionRail(
+  treeContent,
+  [
+    '[data-testid="agents-sidebar-session-row"][data-open="true"]',
+    '[data-testid="agents-sidebar-tab-row"][data-active="true"]',
+  ],
+  { sources: [() => props.openSessionId, tree, foldKey, chatLayouts.layouts] },
+)
 
 defineExpose({
   focus: () => rootEl.value?.focus(),
@@ -674,132 +699,157 @@ defineExpose({
                 No chats yet.
               </p>
               <template v-else>
-                <div
-                  v-for="session in node.sessions"
-                  :key="session.id"
-                  class="sidebar-entry"
-                  :class="{
-                    'sidebar-entry-selected': session.id === openSessionId,
-                    'menu-open': openMenu === `s:${session.id}`,
-                  }"
-                  role="button"
-                  tabindex="0"
-                  data-testid="agents-sidebar-session-row"
-                  :data-session-id="session.id"
-                  :data-workspace="node.dir"
-                  :data-open="session.id === openSessionId"
-                  :title="chatTooltip(session)"
-                  @click="emit('select-session', session)"
-                  @dblclick="startRename(session)"
-                  @keydown.enter.self.prevent="emit('select-session', session)"
-                  @keydown.space.self.prevent="emit('select-session', session)"
-                  @contextmenu.prevent="openSessionMenu(session, $event)"
-                >
-                  <!-- A chat nobody clicked for wears the clock in the same
+                <template v-for="session in node.sessions" :key="session.id">
+                  <div
+                    class="sidebar-entry"
+                    :class="{
+                      'sidebar-entry-selected': session.id === openSessionId,
+                      'menu-open': openMenu === `s:${session.id}`,
+                    }"
+                    role="button"
+                    tabindex="0"
+                    data-testid="agents-sidebar-session-row"
+                    :data-session-id="session.id"
+                    :data-workspace="node.dir"
+                    :data-open="session.id === openSessionId"
+                    :title="chatTooltip(session)"
+                    @click="emit('select-session', session)"
+                    @dblclick="startRename(session)"
+                    @keydown.enter.self.prevent="emit('select-session', session)"
+                    @keydown.space.self.prevent="emit('select-session', session)"
+                    @contextmenu.prevent="openSessionMenu(session, $event)"
+                  >
+                    <!-- A chat nobody clicked for wears the clock in the same
                      leading cell, so the tree says where it came from without
                      a second column; the tooltip names the schedule. -->
-                  <span
-                    class="nav-icon"
-                    :class="{ 'nav-icon-notice': !!session.notice }"
-                    :data-testid="session.notice ? 'agents-sidebar-session-notice' : undefined"
-                  >
-                    <IconCalendarClock
-                      v-if="session.scheduleId"
-                      class="size-3.5"
-                      data-testid="agents-sidebar-session-scheduled"
-                    />
-                    <IconMessageSquare v-else class="size-3.5" />
-                  </span>
-                  <!-- @click.stop / @dblclick.stop: without them the row's own
+                    <span
+                      class="nav-icon"
+                      :class="{ 'nav-icon-notice': !!session.notice }"
+                      :data-testid="session.notice ? 'agents-sidebar-session-notice' : undefined"
+                    >
+                      <IconCalendarClock
+                        v-if="session.scheduleId"
+                        class="size-3.5"
+                        data-testid="agents-sidebar-session-scheduled"
+                      />
+                      <IconMessageSquare v-else class="size-3.5" />
+                    </span>
+                    <!-- @click.stop / @dblclick.stop: without them the row's own
                      handlers fire through the field and re-select the chat
                      mid-edit. -->
-                  <input
-                    v-if="renamingSessionId === session.id"
-                    v-model="renameDraft"
-                    class="min-w-0 flex-1 bg-transparent text-body text-text outline-none"
-                    data-testid="agents-sidebar-session-rename-input"
-                    autocapitalize="off"
-                    autocorrect="off"
-                    spellcheck="false"
-                    autofocus
-                    @click.stop
-                    @dblclick.stop
-                    @keydown.enter="commitRename"
-                    @keydown.esc="renamingSessionId = null"
-                    @blur="commitRename"
-                  />
-                  <span v-else class="min-w-0 flex-1 truncate">{{ session.name }}</span>
-                  <!-- The pin mark rides the name's line rather than the trailing
+                    <input
+                      v-if="renamingSessionId === session.id"
+                      v-model="renameDraft"
+                      class="min-w-0 flex-1 bg-transparent text-body text-text outline-none"
+                      data-testid="agents-sidebar-session-rename-input"
+                      autocapitalize="off"
+                      autocorrect="off"
+                      spellcheck="false"
+                      autofocus
+                      @click.stop
+                      @dblclick.stop
+                      @keydown.enter="commitRename"
+                      @keydown.esc="renamingSessionId = null"
+                      @blur="commitRename"
+                    />
+                    <span v-else class="min-w-0 flex-1 truncate">{{ session.name }}</span>
+                    <!-- The pin mark rides the name's line rather than the trailing
                      slot, which the status mark and the menu toggle already
                      share. -->
-                  <AppTooltip v-if="isPinned(session.id)" text="Pinned to Code">
-                    <IconPin class="size-2.5 shrink-0 text-text-4" data-testid="agents-sidebar-session-pinned" />
-                  </AppTooltip>
-                  <span v-if="chatAge(session)" class="entry-age">{{ chatAge(session) }}</span>
-                  <!-- The way from stopped to running, which the kebab alone did
+                    <AppTooltip v-if="isPinned(session.id)" text="Pinned to Code">
+                      <IconPin class="size-2.5 shrink-0 text-text-4" data-testid="agents-sidebar-session-pinned" />
+                    </AppTooltip>
+                    <span v-if="chatAge(session)" class="entry-age">{{ chatAge(session) }}</span>
+                    <!-- The way from stopped to running, which the kebab alone did
                      not state. It goes through the same select the row's own
                      click does — selecting a stopped chat resumes it. -->
-                  <IconButton
-                    v-if="!session.terminalId"
-                    :label="`Start ${session.name}`"
-                    :icon="IconPlay"
-                    size="sm"
-                    class="entry-action"
-                    :disabled="startingSession"
-                    data-testid="agents-sidebar-session-start"
-                    @click.stop="emit('select-session', session)"
-                  />
-                  <!-- One cell, two occupants: the status is what the row says at
+                    <IconButton
+                      v-if="!session.terminalId"
+                      :label="`Start ${session.name}`"
+                      :icon="IconPlay"
+                      size="sm"
+                      class="entry-action"
+                      :disabled="startingSession"
+                      data-testid="agents-sidebar-session-start"
+                      @click.stop="emit('select-session', session)"
+                    />
+                    <!-- One cell, two occupants: the status is what the row says at
                      rest, the menu what it offers under the pointer. Neither
                      ever moves the name. -->
-                  <div class="entry-slot" @click.stop>
-                    <span class="entry-status" aria-hidden="true">
-                      <component
-                        :is="sessionIndicators[session.id].icon"
-                        v-if="sessionIndicators[session.id]"
-                        class="size-3"
-                        :class="[
-                          sessionIndicators[session.id].color,
-                          { 'animate-spin': sessionIndicators[session.id].animated },
-                        ]"
-                        aria-hidden="true"
+                    <div class="entry-slot" @click.stop>
+                      <span class="entry-status" aria-hidden="true">
+                        <component
+                          :is="sessionIndicators[session.id].icon"
+                          v-if="sessionIndicators[session.id]"
+                          class="size-3"
+                          :class="[
+                            sessionIndicators[session.id].color,
+                            { 'animate-spin': sessionIndicators[session.id].animated },
+                          ]"
+                          aria-hidden="true"
+                        />
+                        <span
+                          v-else-if="session.terminalId"
+                          class="size-2.5 rounded-full bg-severity-success"
+                          data-testid="agents-sidebar-session-liveness"
+                        />
+                        <span
+                          v-else
+                          class="size-2.5 rounded-full border border-text-4"
+                          data-testid="agents-sidebar-session-idle"
+                        />
+                      </span>
+                      <IconButton
+                        label="Chat actions"
+                        :icon="IconEllipsisVertical"
+                        size="sm"
+                        class="entry-menu"
+                        aria-haspopup="menu"
+                        :aria-expanded="openMenu === `s:${session.id}`"
+                        data-testid="agents-sidebar-session-menu"
+                        @click="openSessionMenu(session, $event)"
                       />
-                      <span
-                        v-else-if="session.terminalId"
-                        class="size-2.5 rounded-full bg-severity-success"
-                        data-testid="agents-sidebar-session-liveness"
-                      />
-                      <span
-                        v-else
-                        class="size-2.5 rounded-full border border-text-4"
-                        data-testid="agents-sidebar-session-idle"
-                      />
-                    </span>
-                    <IconButton
-                      label="Chat actions"
-                      :icon="IconEllipsisVertical"
-                      size="sm"
-                      class="entry-menu"
-                      aria-haspopup="menu"
-                      :aria-expanded="openMenu === `s:${session.id}`"
-                      data-testid="agents-sidebar-session-menu"
-                      @click="openSessionMenu(session, $event)"
+                    </div>
+                    <AppMenu
+                      v-if="openMenu === `s:${session.id}`"
+                      :entries="sessionMenuEntries(session)"
+                      :anchor="menuAnchor"
+                      :ignore="[menuToggle]"
+                      testid="agents-sidebar-session-menu-panel"
+                      @select="onSessionMenuSelect(session, $event)"
+                      @close="closeSessionMenu"
                     />
                   </div>
-                  <AppMenu
-                    v-if="openMenu === `s:${session.id}`"
-                    :entries="sessionMenuEntries(session)"
-                    :anchor="menuAnchor"
-                    :ignore="[menuToggle]"
-                    testid="agents-sidebar-session-menu-panel"
-                    @select="onSessionMenuSelect(session, $event)"
-                    @close="closeSessionMenu"
-                  />
-                </div>
+                  <SessionTabRow
+                    v-for="item in chatTabs(session)"
+                    v-slot="{ label }"
+                    :key="`${session.id}:${item.tab.id}`"
+                    :tab="item.tab"
+                    :active="tabActive(session, item.tab.id)"
+                    class="sidebar-entry tab-entry"
+                    :class="{ 'sidebar-entry-selected': tabActive(session, item.tab.id) }"
+                    tabindex="0"
+                    data-testid="agents-sidebar-tab-row"
+                    :data-session-id="session.id"
+                    @click="emit('select-tab', session, item.tab.id)"
+                    @keydown.enter.self.prevent="emit('select-tab', session, item.tab.id)"
+                    @keydown.space.self.prevent="emit('select-tab', session, item.tab.id)"
+                  >
+                    <IconButton
+                      :label="`Close ${label}`"
+                      :icon="IconX"
+                      size="sm"
+                      class="entry-action"
+                      data-testid="agents-sidebar-tab-close"
+                      @click.stop="emit('close-tab', session, item.panel, item.tab.id)"
+                    />
+                  </SessionTabRow>
+                </template>
               </template>
             </div>
           </div>
           <TreeRail :rail="rails[0]" data-testid="agents-sidebar-session-rail" />
+          <TreeRail :rail="rails[1]" data-testid="agents-sidebar-tab-rail" />
         </div>
       </template>
     </div>
@@ -1015,6 +1065,13 @@ defineExpose({
 .entry-menu:focus-visible,
 .sidebar-entry.menu-open .entry-menu {
   opacity: 1;
+}
+
+/* A tab row sits under its chat, its glyph lined up with the chat's name. */
+.tab-entry {
+  height: 1.75rem;
+  padding-left: 2.375rem;
+  font-size: var(--text-small);
 }
 
 /* Lined up with a chat name: the row's 12px inset, its 18px glyph cell, and the

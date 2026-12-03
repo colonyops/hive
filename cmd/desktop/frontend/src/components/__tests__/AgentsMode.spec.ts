@@ -8,7 +8,8 @@ import { useViewKeys } from '../../stores/useViewKeys'
 import AgentsSidebar from '../AgentsSidebar.vue'
 import ChatTabAdd from '../agents/ChatTabAdd.vue'
 import { resetNewSessionForTests, useNewSession } from '../../composables/useNewSession'
-import { newPanelLayout, openTab } from '../../lib/panelLayout'
+import { focusedTab, newPanelLayout, openTab, panelsOf } from '../../lib/panelLayout'
+import { useChatPanelLayouts } from '../../stores/usePanelLayouts'
 import { createAppRouter } from '../../router'
 import { useDriveActivity } from '../../stores/useDriveActivity'
 import { useSessionTabHost } from '../../stores/useSessionTabHost'
@@ -1310,13 +1311,31 @@ describe('AgentsMode', () => {
     expect(client.closeSession).toHaveBeenCalledWith('7')
   })
 
+  it("brings a sidebar tab row's tab to the front, and closes it from its row", async () => {
+    const { wrapper } = await mountWithOpenChat()
+    const layouts = useChatPanelLayouts()
+    layouts.apply('7', (current) => openTab(current, viewTab('docs')))
+    await nextTick()
+    expect(focusedTab(layouts.layoutOf('7'))).toBe('docs')
+
+    const sidebar = wrapper.findComponent(AgentsSidebar)
+    sidebar.vm.$emit('select-tab', { ...chatRow }, 'window:w1')
+    await flushPromises()
+    expect(focusedTab(layouts.layoutOf('7'))).toBe('window:w1')
+
+    const panel = panelsOf(layouts.layoutOf('7'))[0]
+    sidebar.vm.$emit('close-tab', { ...chatRow }, panel.id, 'docs')
+    await flushPromises()
+    expect(panelsOf(layouts.layoutOf('7')).flatMap((p) => p.tabs.map((tab) => tab.id))).toEqual(['window:w1'])
+  })
+
   it("keeps the chat's layout under the Chats key, and forgets it when the chat stops", async () => {
     const { wrapper, router } = await mountWithOpenChat()
     await setDoc(router, '1')
     await nextTick()
 
     expect(JSON.parse(localStorage.getItem('hive.chats.panel-layouts') ?? '{}')).toHaveProperty('7')
-    expect(localStorage.getItem('hive.code.panel-layouts')).toBeNull()
+    expect(JSON.parse(localStorage.getItem('hive.code.panel-layouts') ?? '{}')).toEqual({})
 
     wrapper.findComponent(AgentsSidebar).vm.$emit('close-session', { ...chatRow })
     await flushPromises()

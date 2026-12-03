@@ -25,6 +25,8 @@ import PanelResizeHandle from '@hive/ui/components/ui/PanelResizeHandle.vue'
 import TreeRail from '@hive/ui/components/ui/TreeRail.vue'
 import SessionAddMenu from './SessionAddMenu.vue'
 import SessionTabIcon from './SessionTabIcon.vue'
+import SessionTabRow from '../panels/SessionTabRow.vue'
+import { isTabRowActive } from '../panels/sessionTabRows'
 import { useTerminalAgentIcons } from '../../stores/useTerminalAgentIcons'
 import SessionRowMenu from '../SessionRowMenu.vue'
 import SessionTagsIndicator from '../SessionTagsIndicator.vue'
@@ -46,10 +48,6 @@ import { usePanelLayouts } from '../../stores/usePanelLayouts'
 import { sessionAgeDays, useTerminalSessionAge } from '../../stores/useTerminalSessionAge'
 import type { TerminalSessionGroup, TerminalSessionRow } from '../../stores/useTerminalSessions'
 import type { MenuEntry } from '@hive/ui/types/menu'
-import { appletIdOf } from '../../lib/appletTabs'
-import { useApplets } from '../../stores/useApplets'
-import type { PanelTab } from '../../lib/panelLayout'
-import { viewOfTab } from './panelViews'
 import { useTerminalModeContext } from './terminalModeContext'
 import { useTreeRowMenus, windowMenuKey } from './useTreeRowMenus'
 import type { TreeItem, TreeWindowRow } from './useTerminalTree'
@@ -58,7 +56,6 @@ import { viewKey } from './useTreeKeyboardNav'
 const props = defineProps<{ active: boolean }>()
 const { monochrome: monochromeAgentIcons } = useTerminalAgentIcons()
 const { pool, tree, view, viewMenus, nav, attach, ops, rename, sessions, panels } = useTerminalModeContext()
-const applets = useApplets()
 
 const sessionRename = ref<{ id: string; name: string } | null>(null)
 const sessionRenameInputs = useTemplateRef<HTMLInputElement[]>('sessionRenameInput')
@@ -86,15 +83,11 @@ watch(
     if (!active) sessionRename.value = null
   },
 )
-
-function viewRowLabel(tab: PanelTab): string {
-  return applets.tabTitle(tab) ?? viewOfTab(tab)?.label ?? tab.id
-}
 const { openBlank: openNewSession } = useNewSession()
 const panelLayouts = usePanelLayouts()
 
 function viewRowActive(row: TerminalSessionRow, tabId: string): boolean {
-  return row.slug === pool.visibleSlug && focusedTab(panelLayouts.layoutOf(row.id)) === tabId
+  return isTabRowActive(row.slug === pool.visibleSlug, panelLayouts.layoutOf(row.id), tabId)
 }
 
 // tmux's active window is not what the keyboard is in while a view has the focus.
@@ -790,33 +783,27 @@ function foldedNeedsApproval(row: TerminalSessionRow): boolean {
                               />
                             </div>
                           </div>
-                          <div
+                          <SessionTabRow
                             v-else-if="item.view"
+                            v-slot="{ label }"
+                            :tab="item.view.tab"
+                            :active="viewRowActive(row, item.view.tab.id)"
                             class="window-row has-swap"
                             :class="{
                               'window-row-flush': group.kind === 'scratch',
                               'window-row-last': index === tree.treeItemsFor(row).length - 1,
                               'window-row-active': viewRowActive(row, item.view.tab.id),
                             }"
-                            role="button"
                             :tabindex="nav.tabStopKey === viewKey(row, item.view.tab.id) ? 0 : -1"
                             data-testid="terminal-view-row"
                             :data-tree-key="viewKey(row, item.view.tab.id)"
-                            :data-active="viewRowActive(row, item.view.tab.id)"
-                            :data-view-kind="item.view.tab.kind"
                             @click="nav.clickView(row, item.view.panel, item.view.tab.id)"
                             @keydown.enter.self.prevent="nav.clickView(row, item.view.panel, item.view.tab.id)"
                             @keydown.space.self.prevent="nav.clickView(row, item.view.panel, item.view.tab.id)"
                           >
-                            <SessionTabIcon
-                              :kind="item.view.tab.kind"
-                              :applet="appletIdOf(item.view.tab)"
-                              class="text-text-4"
-                            />
-                            <span class="min-w-0 flex-1 truncate text-small">{{ viewRowLabel(item.view.tab) }}</span>
                             <div class="window-trailing" @click.stop>
                               <IconButton
-                                :label="`Close ${viewRowLabel(item.view.tab)}`"
+                                :label="`Close ${label}`"
                                 :icon="IconX"
                                 size="sm"
                                 class="row-action row-swap"
@@ -824,7 +811,7 @@ function foldedNeedsApproval(row: TerminalSessionRow): boolean {
                                 @click="closeViewRow(row, item.view.panel, item.view.tab.id)"
                               />
                             </div>
-                          </div>
+                          </SessionTabRow>
                         </div>
                       </TransitionGroup>
                     </div>
