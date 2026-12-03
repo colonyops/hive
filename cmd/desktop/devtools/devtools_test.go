@@ -85,6 +85,7 @@ func TestPrepareReuseFreshAndReset(t *testing.T) {
 	// The loopback HTTP server (webhook listener + agent API) boots on a
 	// distinct allocated port (Item 3).
 	assert.Equal(t, "true", launch[settings.EnvHTTPEnabled])
+	assert.Equal(t, "true", launch[settings.EnvDisableAutomations])
 	httpPort, err := strconv.Atoi(launch[settings.EnvHTTPPort])
 	require.NoError(t, err)
 	assert.NotZero(t, httpPort)
@@ -424,6 +425,20 @@ func TestPrepareRegeneratesStaleLaunchEnv(t *testing.T) {
 	assert.Equal(t, "true", launch[settings.EnvHTTPEnabled])
 	assert.Equal(t, filepath.Join(tools.instanceDir, "config", "workspaces"), launch[settings.EnvAgentWorkspacesDir])
 	assert.NotEmpty(t, launch["WAILS_MCP_PORT"])
+}
+
+func TestPrepareRegeneratesLaunchEnvWithoutAutomationGate(t *testing.T) {
+	tools, _, _ := testDevtools(t)
+	require.NoError(t, tools.prepare(false))
+	launch, err := tools.readLaunchIfPresent()
+	require.NoError(t, err)
+	delete(launch, settings.EnvDisableAutomations)
+	require.NoError(t, writeDotenvAtomic(tools.launchPath, launch))
+
+	require.NoError(t, tools.prepare(false))
+	regenerated, err := tools.readLaunchIfPresent()
+	require.NoError(t, err)
+	assert.Equal(t, "true", regenerated[settings.EnvDisableAutomations])
 }
 
 // An instance whose launch.env is gone (deleted, or never written after an

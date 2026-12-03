@@ -273,6 +273,7 @@ daemon:
 hive_cli:
   install_command: true # install the hive command at ~/.local/bin/hive; absent means not asked yet
 development:
+  disable_automations: false # pause automatic scheduled chats; requires a restart
   mocks:
     mode: live # live, feed, pipeline, onboarding, or action-smoke
   github:
@@ -534,6 +535,8 @@ preselected ports have an unavoidable preflight-to-bind race because neither
 framework accepts an open listener. `cmd/desktop/devtools` uses urfave/cli subcommands
 and zerolog console output; pass `--log-level` before the subcommand or set
 `HIVE_DESKTOP_DEVTOOLS_LOG_LEVEL` to adjust its default `info` verbosity.
+
+Development sets `HIVE_DESKTOP_DEVELOPMENT_DISABLE_AUTOMATIONS=true` in `launch.env`, so workspace schedules do not launch chats automatically or catch up missed runs at startup. Manual chats, schedule edits, and **Run now** still work; feed/flow processing is unchanged. To test automatic runs, set `HIVE_DESKTOP_DEVELOPMENT_DISABLE_AUTOMATIONS=false` in `overrides.env` and restart the dev stack. Installed builds keep automations enabled by default.
 
 The OS keychain and fixed `bootstrap.yaml` remain shared. Use a mock mode when
 credential isolation matters: signing out of a live dev instance can affect the

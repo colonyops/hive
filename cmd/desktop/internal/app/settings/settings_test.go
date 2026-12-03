@@ -35,6 +35,7 @@ func TestDefaultSettingsAreSafe(t *testing.T) {
 	assert.Zero(t, cfg.HTTP.Port)
 	assert.Equal(t, MockLive, cfg.Development.Mocks.Mode)
 	assert.False(t, cfg.Development.Pprof.Enabled)
+	assert.False(t, cfg.Development.DisableAutomations)
 	assert.True(t, cfg.Appearance.TerminalShowStatusBar, "the session status bar ships on")
 	assert.True(t, cfg.Appearance.TerminalShowSessionAge, "session age badges ship on")
 	assert.Equal(t, DefaultTerminalSessionAgeThresholdDays, cfg.Appearance.TerminalSessionAgeThresholdDays)
@@ -209,6 +210,31 @@ func TestPathsTmuxYAMLThenEnvironment(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "/usr/local/bin/tmux", cfg.Paths.Tmux)
 	assert.True(t, cfg.EnvironmentOverridden("HIVE_DESKTOP_PATHS_TMUX"))
+}
+
+func TestDisableAutomationsEnvironmentOverride(t *testing.T) {
+	path := isolateSettings(t)
+	require.NoError(t, os.WriteFile(path, []byte("development:\n  disable_automations: true\n"), 0o600))
+
+	cfg, err := LoadSettings()
+	require.NoError(t, err)
+	assert.True(t, cfg.Development.DisableAutomations)
+
+	for _, value := range []string{"true", "false"} {
+		t.Run(value, func(t *testing.T) {
+			t.Setenv(EnvDisableAutomations, value)
+			cfg, err := LoadSettings()
+			require.NoError(t, err)
+			assert.Equal(t, value == "true", cfg.Development.DisableAutomations)
+			assert.True(t, cfg.EnvironmentOverridden(EnvDisableAutomations))
+			persisted, err := LoadPersistedSettings()
+			require.NoError(t, err)
+			assert.True(t, persisted.Development.DisableAutomations)
+		})
+	}
+	t.Setenv(EnvDisableAutomations, "invalid")
+	_, err = LoadSettings()
+	require.Error(t, err)
 }
 
 func TestLoadSettingsNestedYAMLThenEnvironment(t *testing.T) {
