@@ -3326,6 +3326,27 @@ describe('TerminalMode', () => {
       wrapper.unmount()
     })
 
+    it("opens the Tasks view from a chat's + menu, as a session does", async () => {
+      const { wrapper } = await mountWithPinnedChat()
+      const row = chatRows(wrapper)[0]
+      await row.trigger('click')
+      await flushPromises()
+
+      await wrapper.get('[data-testid="panel-tab-add-p0"]').trigger('click')
+      await flushPromises()
+      // The tab row's menu is anchored, so it renders in the body.
+      expect(document.body.querySelector('[data-testid="new-window-view-diff"]')).toBeNull()
+      document.body.querySelector<HTMLElement>('[data-testid="new-window-view-tasks"]')!.click()
+      await flushPromises()
+
+      const id = row.attributes('data-tree-key')!.slice(2)
+      expect(panelsOf(usePanelLayouts().layoutOf(id)).flatMap((panel) => panel.tabs.map((tab) => tab.kind))).toContain(
+        'tasks',
+      )
+      expect(wrapper.find('[data-testid="panel-view-tasks"]').exists()).toBe(true)
+      wrapper.unmount()
+    })
+
     it('unfolds a folded chat when it is picked', async () => {
       const { wrapper } = await mountWithPinnedChat()
       const row = chatRows(wrapper)[0]

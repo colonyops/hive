@@ -43,7 +43,8 @@ const VIEWS = [
     label: 'Tasks',
     icon: IconListTodo,
     ownsKeys: true,
-    offeredTo: (host: SessionViewHost) => host.localCheckout,
+    // Tasks are this machine's hive.db, so a chat can open them; a server's session cannot.
+    offeredTo: (host: SessionViewHost) => host.localCheckout || host.chat,
   },
 ] as const
 

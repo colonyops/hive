@@ -352,8 +352,8 @@ const frontViewHasKeys = computed(() => {
   const front = panel && !panel.picking ? panel.tabs.find((tab) => tab.id === panel.activeTab) : undefined
   return !!front && !!viewOfTab(front)?.ownsKeys && viewHasKeys(true, true)
 })
-watch(frontViewHasKeys, (owns) => viewKeys.setOwned(owns), { immediate: true })
-onBeforeUnmount(() => viewKeys.setOwned(false))
+watch(frontViewHasKeys, (owns) => viewKeys.setOwned('code', owns), { immediate: true })
+onBeforeUnmount(() => viewKeys.setOwned('code', false))
 
 const { setRepoKey } = useTasks()
 const tasksTabOpen = computed(() => panelList.value.some((panel) => panel.tabs.some((tab) => tab.kind === 'tasks')))
