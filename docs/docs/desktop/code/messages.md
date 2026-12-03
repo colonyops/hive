@@ -17,6 +17,6 @@ Browsing does not acknowledge messages or change an agent's unread queue. The pa
 
 ## View communication
 
-Switch to **Graph** to see directed links and message counts for the current page and filters. Agent inbox topics become recipient nodes; other topics become channel nodes. A sender with a session ID uses that session as its graph identity. Select a node to return to the queue filtered to that participant or topic.
+Switch to **Graph** to see who talks to whom on the current page and filters. Agents are amber dots and topics are teal dots; a dot grows with the number of messages it sent or received. A line joins every pair that exchanged messages, and the newest messages travel along their line, with a brighter pass for each one that arrives while you watch. Hover a dot for its sent and received counts, its busiest peers, and its latest message. Click a dot to return to the queue filtered to that agent or topic.
 
-Arrows represent publication, not proof of delivery, an active subscription, or a read receipt. The graph covers only the loaded page, not all retained history. Large graphs show only their busiest nodes, with the limit stated above the graph.
+Lines represent publication, not proof of delivery, an active subscription, or a read receipt. The graph covers only the loaded page, not all retained history. Large graphs show only their busiest dots, with the limit stated above the graph. Moving particles are hidden when the system asks for reduced motion.
