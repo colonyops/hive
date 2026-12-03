@@ -131,6 +131,7 @@ const mocks = vi.hoisted(() => ({
   SessionLaunchOptions: vi.fn(),
   FailedSessionDraft: vi.fn(),
   CreateSession: vi.fn(),
+  ChooseDirectory: vi.fn(),
 }))
 
 vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/agentsservice', () => ({
@@ -147,6 +148,9 @@ vi.mock('../../lib/terminalFaces', async (importOriginal) => ({
   loadTerminalFaces: mocks.loadTerminalFaces,
 }))
 vi.mock('../../lib/terminalRenderer', () => ({ claimAtlasRenderer: vi.fn() }))
+vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/systemservice', () => ({
+  ChooseDirectory: mocks.ChooseDirectory,
+}))
 vi.mock('../../lib/agentWorkspacesClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/agentWorkspacesClient')>()),
   getAgentsEndpoint: mocks.getAgentsEndpoint,
@@ -561,6 +565,34 @@ describe('AgentsMode', () => {
 
     expect(client.closeSession).toHaveBeenCalledWith('7')
     expect(router.currentRoute.value.query.chat).toBeUndefined()
+  })
+
+  it('adds an existing workspace from a chosen directory and opens it', async () => {
+    const client = fakeClient()
+    const added = { ...workspaceRows[0], dir: 'hive~0a1b2c3d', name: 'Shared', path: '/code/repo/hive', external: true }
+    const addExternalWorkspace = vi.fn().mockResolvedValue(added)
+    mocks.createAgentWorkspacesClient.mockReturnValue({ ...client, addExternalWorkspace })
+    mocks.ChooseDirectory.mockResolvedValue('/code/repo/hive')
+    const { wrapper, router } = await mountAgentsMode()
+
+    wrapper.findComponent(AgentsSidebar).vm.$emit('add-external-workspace')
+    await flushPromises()
+
+    expect(addExternalWorkspace).toHaveBeenCalledWith('/code/repo/hive')
+    expect(router.currentRoute.value.params.workspace).toBe('hive~0a1b2c3d')
+  })
+
+  it('adds nothing when the directory picker is cancelled', async () => {
+    const client = fakeClient()
+    const addExternalWorkspace = vi.fn()
+    mocks.createAgentWorkspacesClient.mockReturnValue({ ...client, addExternalWorkspace })
+    mocks.ChooseDirectory.mockResolvedValue('')
+    const { wrapper } = await mountAgentsMode()
+
+    wrapper.findComponent(AgentsSidebar).vm.$emit('add-external-workspace')
+    await flushPromises()
+
+    expect(addExternalWorkspace).not.toHaveBeenCalled()
   })
 
   it('carries the open chat across a focus switch', async () => {

@@ -37,6 +37,10 @@ export interface AgentWorkspace {
   danger: boolean
   /** An unbounded-MCP or missing-manifest explanation, empty when neither applies. */
   notice: string
+  /** The absolute workspace directory. */
+  path: string
+  /** Registered from outside the root: Hive launches chats there but never writes into it. */
+  external: boolean
 }
 
 /** A starter command template the editor offers. */
@@ -303,6 +307,8 @@ export interface AgentWorkspacesClient {
   workspaces(): Promise<AgentWorkspacesPayload>
   openWorkspace(dir: string): Promise<AgentWorkspaceOpenResult>
   createWorkspace(request: WorkspaceEditRequest): Promise<AgentWorkspace>
+  /** Registers a directory outside the root that already holds an agent-workspace.yaml. */
+  addExternalWorkspace(path: string): Promise<AgentWorkspace>
   updateWorkspace(request: WorkspaceEditRequest): Promise<AgentWorkspace>
   deleteWorkspace(dir: string): Promise<void>
   /** Launches the configured editor on the workspace directory, detached. */
@@ -390,6 +396,11 @@ export function createAgentWorkspacesClient(endpoint: AgentsEndpoint): AgentWork
     async createWorkspace(request) {
       const body = await post<AgentWorkspace>('/workspaces/create', request)
       if (!body) throw new AgentRequestError('the workspace was not created', '')
+      return normalizeWorkspace(body)
+    },
+    async addExternalWorkspace(path) {
+      const body = await post<AgentWorkspace>('/workspaces/add-external', { path })
+      if (!body) throw new AgentRequestError('the workspace was not added', '')
       return normalizeWorkspace(body)
     },
     async updateWorkspace(request) {
@@ -519,6 +530,8 @@ function emptyWorkspace(dir: string): AgentWorkspace {
     context: '',
     problem: '',
     notice: '',
+    path: '',
+    external: false,
   }
 }
 
@@ -527,7 +540,15 @@ function emptyWorkspace(dir: string): AgentWorkspace {
 // so a template or composable can trust all three are iterable without its own
 // null check regardless.
 function normalizeWorkspace(w: AgentWorkspace): AgentWorkspace {
-  return { ...w, mcps: w.mcps ?? [], skills: w.skills ?? [], schedules: w.schedules ?? [], context: w.context ?? '' }
+  return {
+    ...w,
+    mcps: w.mcps ?? [],
+    skills: w.skills ?? [],
+    schedules: w.schedules ?? [],
+    context: w.context ?? '',
+    path: w.path ?? '',
+    external: w.external ?? false,
+  }
 }
 
 async function failure(response: Response): Promise<AgentRequestError> {

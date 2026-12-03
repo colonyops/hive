@@ -18,6 +18,8 @@ const workspaceFixtures: AgentWorkspace[] = [
     context: '',
     problem: '',
     notice: '',
+    path: '',
+    external: false,
   },
   {
     dir: 'demo-b',
@@ -30,6 +32,8 @@ const workspaceFixtures: AgentWorkspace[] = [
     context: '',
     problem: '',
     notice: '',
+    path: '',
+    external: false,
   },
 ]
 
@@ -657,6 +661,14 @@ describe('AgentsSidebar', () => {
     await wrapper.get('[data-testid="agents-sidebar-menu-toggle"]').trigger('click')
     await wrapper.get('[data-testid="agents-sidebar-new-workspace"]').trigger('click')
     expect(wrapper.emitted('create-workspace')).toHaveLength(1)
+  })
+
+  it('adds an existing workspace from the list menu', async () => {
+    const wrapper = await mountSidebar()
+    await wrapper.get('[data-testid="agents-sidebar-menu-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="agents-sidebar-add-external-workspace"]').trigger('click')
+    expect(wrapper.emitted('add-external-workspace')).toHaveLength(1)
+    expect(wrapper.emitted('create-workspace')).toBeUndefined()
   })
 
   it('folds and unfolds every workspace from the list menu, filtered-away ones included', async () => {

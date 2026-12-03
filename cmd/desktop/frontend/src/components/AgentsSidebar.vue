@@ -27,6 +27,7 @@ import IconChevronRight from '~icons/lucide/chevron-right'
 import IconChevronsDownUp from '~icons/lucide/chevrons-down-up'
 import IconChevronsUpDown from '~icons/lucide/chevrons-up-down'
 import IconEllipsisVertical from '~icons/lucide/ellipsis-vertical'
+import IconFolderInput from '~icons/lucide/folder-input'
 import IconFolderPlus from '~icons/lucide/folder-plus'
 import IconMessageSquare from '~icons/lucide/message-square'
 import IconPencil from '~icons/lucide/pencil'
@@ -87,6 +88,7 @@ const emit = defineEmits<{
   'start-session': [dir: string]
   'select-workspace': [dir: string]
   'create-workspace': []
+  'add-external-workspace': []
   'edit-workspace': [workspace: AgentWorkspace]
   'close-session': [session: AgentSession]
   'rename-session': [session: AgentSession]
@@ -384,6 +386,13 @@ const listMenuEntries = computed<MenuEntry[]>(() => [
     icon: IconFolderPlus,
     testid: 'agents-sidebar-new-workspace',
   },
+  {
+    kind: 'action',
+    id: 'add-external-workspace',
+    label: 'Add existing workspace…',
+    icon: IconFolderInput,
+    testid: 'agents-sidebar-add-external-workspace',
+  },
   { kind: 'separator' },
   {
     kind: 'action',
@@ -403,6 +412,7 @@ const listMenuEntries = computed<MenuEntry[]>(() => [
 
 function onListMenuSelect(id: string): void {
   if (id === 'new-workspace') emit('create-workspace')
+  else if (id === 'add-external-workspace') emit('add-external-workspace')
   else if (id === 'collapse-all') setAllExpanded(false)
   else if (id === 'expand-all') setAllExpanded(true)
 }

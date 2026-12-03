@@ -3,7 +3,9 @@
 // it shows (name, command, context, the mcps, skills and schedules lists, and
 // the directory name at creation); hand-written comments in the YAML survive the
 // write. Deleting the workspace also lives here, because the editor is the
-// workspace's whole management surface and its sidebar row has no menu.
+// workspace's whole management surface and its sidebar row has no menu. An
+// external workspace is read-only here: its manifest belongs to the repo that
+// holds it, so the sheet only shows it and offers to remove it from Hive.
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import IconArrowLeft from '~icons/lucide/arrow-left'
 import IconExternalLink from '~icons/lucide/external-link'
@@ -44,12 +46,22 @@ const emit = defineEmits<{
 const { root, editor, presets, openWorkspaceInEditor, revealWorkspace } = useAgentWorkspaces()
 
 const creating = computed(() => !props.workspace)
+const external = computed(() => !!props.workspace?.external)
 
 // The confirm strip names the folder it is about to delete, in full: the
 // directory name alone reads as a label in the app, not as a path on disk.
-const deletedPath = computed(() =>
-  root.value ? `${root.value}/${props.workspace?.dir ?? ''}` : (props.workspace?.dir ?? ''),
+const deletedPath = computed(
+  () =>
+    props.workspace?.path ||
+    (root.value ? `${root.value}/${props.workspace?.dir ?? ''}` : (props.workspace?.dir ?? '')),
 )
+
+const deleteDescription = computed(() => {
+  const label = props.workspace?.name || props.workspace?.dir || ''
+  if (external.value)
+    return `Every live chat in ${label} closes and its chat history is removed. ${deletedPath.value} stays on disk as it is; Hive only stops listing it.`
+  return `Every live chat in ${label} closes, its chat history is removed, and ${deletedPath.value} is deleted from disk with everything in it — AGENTS.md, docs, canvases, and anything else written there. This cannot be undone.`
+})
 
 // A manifest the loader could not read leaves every list on this form empty,
 // and Save reconciles the file to what the form holds, so it would rewrite
@@ -113,14 +125,16 @@ watch(
 
 const headerTitle = computed(() => {
   if (schedules.draft) return schedules.draft.key === null ? 'New schedule' : 'Edit schedule'
-  return creating.value ? 'New workspace' : 'Edit workspace'
+  if (creating.value) return 'New workspace'
+  return external.value ? 'External workspace' : 'Edit workspace'
 })
 
 const headerSubtitle = computed(() => {
   const draft = schedules.draft
   if (draft)
     return schedules.draftId(draft) || `Starts a chat in ${name.value.trim() || 'this workspace'} on its own timetable`
-  return creating.value ? 'A directory an agent works in' : props.workspace!.dir
+  if (creating.value) return 'A directory an agent works in'
+  return external.value ? props.workspace!.path : props.workspace!.dir
 })
 
 const actionError = ref('')
@@ -143,7 +157,7 @@ const confirming = ref(false)
 const discarding = ref(false)
 
 function submit(): void {
-  if (props.busy || confirming.value || schedules.draft || !valid.value) return
+  if (props.busy || confirming.value || schedules.draft || external.value || !valid.value) return
   emit('save', {
     dir: creating.value ? dir.value.trim() : props.workspace!.dir,
     name: name.value.trim(),
@@ -234,7 +248,11 @@ onMounted(async () => {
     >
       <!-- Above the open/reveal actions on purpose: the fix is in the file,
            and those two buttons are what reach it. -->
-      <InlineError v-if="manifestProblem" class="flex flex-col gap-1" testid="agent-workspace-editor-problem">
+      <InlineError
+        v-if="manifestProblem && !external"
+        class="flex flex-col gap-1"
+        testid="agent-workspace-editor-problem"
+      >
         <p>{{ manifestProblem }}</p>
         <p>
           Fix agent-workspace.yaml before saving from here. This form could not read the file, so saving would rewrite
@@ -277,7 +295,29 @@ onMounted(async () => {
         />
       </div>
 
-      <div class="flex flex-col gap-3">
+      <div v-if="external" class="flex flex-col gap-3 text-small" data-testid="agent-workspace-editor-external">
+        <InlineError
+          v-if="manifestProblem"
+          variant="line"
+          :message="manifestProblem"
+          testid="agent-workspace-editor-external-problem"
+        />
+        <p class="leading-relaxed text-text-2">
+          This workspace lives outside the workspace root and is managed there. Hive starts chats in it and runs the
+          schedules its agent-workspace.yaml declares, but writes nothing into the directory: no MCP config, skills, or
+          AGENTS files, and no edits to the manifest. Edit agent-workspace.yaml in the directory to change it.
+        </p>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+          <dt class="text-text-4">Name</dt>
+          <dd class="text-text-1" data-testid="agent-workspace-editor-external-name">{{ workspace!.name }}</dd>
+          <dt class="text-text-4">Command</dt>
+          <dd class="font-mono break-all text-text-1" data-testid="agent-workspace-editor-external-command">
+            {{ workspace!.command }}
+          </dd>
+        </dl>
+      </div>
+
+      <div v-if="!external" class="flex flex-col gap-3">
         <FormField
           v-if="creating"
           v-slot="{ id }"
@@ -309,30 +349,32 @@ onMounted(async () => {
         />
       </div>
 
-      <CommandField v-model="command" :busy="busy" />
-      <FormField
-        v-slot="{ id }"
-        label="Context"
-        hint="Standing instructions for this workspace's agent: conventions, goals, links. Hive writes them to the end of the generated AGENTS.gen.md, which AGENTS.md imports."
-      >
-        <TextArea
-          :id="id"
-          v-model="context"
-          :rows="5"
-          placeholder="Optional"
-          :disabled="busy"
-          data-testid="agent-workspace-editor-context"
-          class="leading-relaxed"
-        />
-      </FormField>
-      <McpServerList v-model="selectedMCPs" :busy="busy" />
-      <SkillPackageList v-model="selectedSkills" :busy="busy" />
-      <ScheduleList v-model:cards="schedules.cards" :busy="busy" @open="schedules.open" @run="schedules.runNow" />
+      <template v-if="!external">
+        <CommandField v-model="command" :busy="busy" />
+        <FormField
+          v-slot="{ id }"
+          label="Context"
+          hint="Standing instructions for this workspace's agent: conventions, goals, links. Hive writes them to the end of the generated AGENTS.gen.md, which AGENTS.md imports."
+        >
+          <TextArea
+            :id="id"
+            v-model="context"
+            :rows="5"
+            placeholder="Optional"
+            :disabled="busy"
+            data-testid="agent-workspace-editor-context"
+            class="leading-relaxed"
+          />
+        </FormField>
+        <McpServerList v-model="selectedMCPs" :busy="busy" />
+        <SkillPackageList v-model="selectedSkills" :busy="busy" />
+        <ScheduleList v-model:cards="schedules.cards" :busy="busy" @open="schedules.open" @run="schedules.runNow" />
 
-      <p v-if="!creating" class="border-t border-border pt-4 text-xs leading-relaxed text-text-4">
-        Saving rewrites these fields in agent-workspace.yaml and re-syncs the workspace's generated files. Comments and
-        anything else in the file stay as written — edit the file for those.
-      </p>
+        <p v-if="!creating" class="border-t border-border pt-4 text-xs leading-relaxed text-text-4">
+          Saving rewrites these fields in agent-workspace.yaml and re-syncs the workspace's generated files. Comments
+          and anything else in the file stay as written — edit the file for those.
+        </p>
+      </template>
       <InlineError v-if="error && !confirming" :message="error" testid="agent-workspace-editor-error" />
     </div>
 
@@ -381,9 +423,9 @@ onMounted(async () => {
       <InlineConfirm
         v-else-if="confirming"
         class="-mx-4.5 -my-3.25"
-        title="Delete this workspace?"
-        :description="`Every live chat in ${workspace!.name || workspace!.dir} closes, its chat history is removed, and ${deletedPath} is deleted from disk with everything in it — AGENTS.md, docs, canvases, and anything else written there. This cannot be undone.`"
-        confirm-label="Delete"
+        :title="external ? 'Remove this workspace from Hive?' : 'Delete this workspace?'"
+        :description="deleteDescription"
+        :confirm-label="external ? 'Remove' : 'Delete'"
         :busy="busy"
         :error="error"
         testid="agent-workspace-editor-delete-confirm"
@@ -410,7 +452,7 @@ onMounted(async () => {
           data-testid="agent-workspace-editor-delete"
           @click="confirming = true"
         >
-          Delete workspace
+          {{ external ? 'Remove from Hive' : 'Delete workspace' }}
         </button>
         <div class="flex-1" />
         <BaseButton
@@ -419,9 +461,16 @@ onMounted(async () => {
           :disabled="busy"
           data-testid="agent-workspace-editor-cancel"
           @click="cancel"
-          >Cancel</BaseButton
+          >{{ external ? 'Close' : 'Cancel' }}</BaseButton
         >
-        <BaseButton size="sm" :busy="busy" :disabled="!valid" data-testid="agent-workspace-editor-save" @click="submit">
+        <BaseButton
+          v-if="!external"
+          size="sm"
+          :busy="busy"
+          :disabled="!valid"
+          data-testid="agent-workspace-editor-save"
+          @click="submit"
+        >
           {{ creating ? 'Create workspace' : 'Save' }}
         </BaseButton>
       </div>

@@ -45,6 +45,8 @@ const demo: AgentWorkspace = {
   context: '',
   problem: '',
   notice: '',
+  path: '',
+  external: false,
 }
 
 const playwright: MCPCatalogueEntry = {
@@ -349,6 +351,27 @@ describe('AgentWorkspaceEditor', () => {
     expect(el<HTMLButtonElement>('agent-workspace-editor-save')!.disabled).toBe(true)
     // Deleting a workspace whose file is broken has to stay possible.
     expect(el<HTMLButtonElement>('agent-workspace-editor-delete')!.disabled).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows an external workspace read-only and offers to remove it from Hive', async () => {
+    const external = { ...demo, dir: 'hive~0a1b2c3d', path: '/code/repo/hive', external: true }
+    const wrapper = mountEditor(external)
+    await wrapper.vm.$nextTick()
+
+    expect(el('agent-workspace-editor-external')!.textContent).toContain('writes nothing into the directory')
+    expect(el('agent-workspace-editor-save')).toBeNull()
+    expect(el('agent-workspace-editor-name')).toBeNull()
+    expect(el('agent-workspace-editor-delete')!.textContent).toContain('Remove from Hive')
+
+    el<HTMLButtonElement>('agent-workspace-editor-delete')!.click()
+    await wrapper.vm.$nextTick()
+    const confirm = el<HTMLElement>('agent-workspace-editor-delete-confirm')!
+    expect(confirm.textContent).toContain('/code/repo/hive stays on disk')
+    expect(confirm.textContent).not.toContain('deleted from disk')
+
+    el<HTMLButtonElement>('agent-workspace-editor-delete-confirm-confirm')!.click()
+    expect(wrapper.emitted('delete')).toEqual([['hive~0a1b2c3d']])
     wrapper.unmount()
   })
 

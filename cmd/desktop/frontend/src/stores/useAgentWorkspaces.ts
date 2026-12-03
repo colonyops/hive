@@ -150,6 +150,13 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     return view
   }
 
+  async function addExternalWorkspace(path: string): Promise<AgentWorkspace> {
+    const view = await requireClient().addExternalWorkspace(path)
+    workspaces.value = [...workspaces.value.filter((w) => w.dir !== view.dir), view]
+    void reloadWorkspaces()
+    return view
+  }
+
   async function updateWorkspace(request: WorkspaceEditRequest): Promise<AgentWorkspace> {
     const view = await requireClient().updateWorkspace(request)
     const idx = workspaces.value.findIndex((w) => w.dir === view.dir)
@@ -277,6 +284,7 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     openWorkspace,
     regenerateWorkspace,
     createWorkspace,
+    addExternalWorkspace,
     updateWorkspace,
     deleteWorkspace,
     reloadMCPCatalogue,
