@@ -44,6 +44,7 @@ type agentWorkspaceView struct {
 	// Schedules is the workspace's schedules: list, each joined with its next
 	// run and its last one. Never null on the wire.
 	Schedules []agentScheduleView `json:"schedules"`
+	Context   string              `json:"context"`
 }
 
 // agentSessionView is one row of a workspace's session list.
@@ -94,7 +95,7 @@ func toAgentWorkspaceView(w app.WorkspaceView) agentWorkspaceView {
 	return agentWorkspaceView{
 		Dir: w.Dir, Name: w.Name, Command: w.Command,
 		MCPs: nonNilStrings(w.MCPs), Skills: nonNilStrings(w.Skills), Problem: w.Problem,
-		Danger: w.Danger, Notice: w.Notice, Schedules: schedules,
+		Danger: w.Danger, Notice: w.Notice, Schedules: schedules, Context: w.Context,
 	}
 }
 
@@ -201,6 +202,9 @@ type agentWorkspaceEditRequest struct {
 	// same way an omitted mcps does: the editor holds every entry while it is
 	// open, so what it sends is what the manifest ends up saying.
 	Schedules []agentWorkspaceScheduleEdit `json:"schedules"`
+	// Context is the workspace's standing prose for its agent. Omitting it
+	// clears the key, like schedules.
+	Context string `json:"context"`
 }
 
 // agentWorkspaceScheduleEdit is one schedules: entry as the editor sends it.
@@ -237,7 +241,7 @@ func (b agentWorkspaceEditRequest) toEdit() app.WorkspaceEdit {
 	}
 	return app.WorkspaceEdit{
 		Dir: b.Dir, Name: b.Name, Command: b.Command,
-		MCPs: b.Mcps, Skills: b.Skills, Schedules: schedules,
+		MCPs: b.Mcps, Skills: b.Skills, Schedules: schedules, Context: b.Context,
 	}
 }
 

@@ -12,3 +12,7 @@ mcps:
   - home-assistant
 skills:
   - hive
+# Rendered at the end of the generated AGENTS.gen.md on every open.
+context: |
+  Rooms follow the floor plan names in Home Assistant. Ask before changing an
+  automation that runs at night.

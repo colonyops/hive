@@ -1,6 +1,6 @@
 # Workspace directories are generated and disposable
 
-- **Status:** accepted
+- **Status:** accepted; point 3 amended by [the-generated-agents-file-carries-a-workspace-s-context](2026-12-03-the-generated-agents-file-carries-a-workspace-s-context.md): the manifest has a `context:` key, rendered into a generated `AGENTS.gen.md`
 - **Date:** 2026-08-03
 
 ## Context

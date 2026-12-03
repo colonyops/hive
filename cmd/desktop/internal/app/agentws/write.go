@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -21,20 +22,19 @@ import (
 // deliberately package-local, the same self-containment flow and actions keep.
 
 // agentsScaffold is the AGENTS.md a created workspace starts with. It is
-// written exactly once, at creation, and is authored from then on (ADR workspace-directories-are-generated-and-disposable
-// §3, ADR a-created-workspace-starts-with-an-agents-md-scaffold): the user or the agent overrides it by editing the file, and
-// nothing ever regenerates it — the same rule the seeded hive workspace's
-// AGENTS.md follows.
+// written exactly once, at creation, and is authored from then on
+// (ADR a-created-workspace-starts-with-an-agents-md-scaffold). Hive's framing
+// lives in the generated AGENTS.gen.md it imports
+// (ADR the-generated-agents-file-carries-a-workspace-s-context). The sentence
+// beside the import is for agents that do not resolve @ imports, codex among
+// them.
 const agentsScaffold = `# %[1]s
 
-This is the %[1]q agent workspace — a user-defined directory Hive Desktop
-pre-configures with the MCP servers and skills chosen for its purpose. Prefer
-the tools this workspace declares over ad-hoc alternatives, and keep anything
-worth keeping under this directory; docs/ persists between sessions.
+@AGENTS.gen.md
 
-Hive copies this file to CLAUDE.md when the workspace opens and never edits
-it. Replace any of it — including this paragraph — with the instructions this
-workspace's agent should follow.
+Read AGENTS.gen.md as well: Hive Desktop rewrites it each time the workspace
+opens, with a short framing and the context set in the workspace editor. The
+rest of this file is yours. Hive copies it to CLAUDE.md and never edits it.
 
 ## Purpose
 
@@ -54,6 +54,8 @@ type ManifestEdit struct {
 	// every entry while it is open, so a write reconciles the file to exactly
 	// this set.
 	Schedules []schedule.Spec
+	// Context is written as-is; an empty one removes the key.
+	Context string
 }
 
 // CreateWorkspace makes dir under root, writes its first manifest, and seeds
@@ -107,8 +109,8 @@ func RemoveWorkspace(root, dir string) error {
 // WriteManifest sets exactly the ManifestEdit fields in dir's
 // agent-workspace.yaml, creating a fresh version-current document when the
 // file does not exist and editing the existing document in place when it
-// does — everything else the file says survives. An empty mcps, skills or
-// schedules removes the key rather than writing an empty list.
+// does — everything else the file says survives. An empty mcps, skills,
+// schedules or context removes the key rather than writing an empty value.
 func WriteManifest(root, dir string, edit ManifestEdit) error {
 	path := filepath.Join(root, dir, manifestFileName)
 
@@ -157,6 +159,11 @@ func WriteManifest(root, dir string, edit ManifestEdit) error {
 		}
 	}
 	reconcileSchedules(mapping, edit.Schedules)
+	if strings.TrimSpace(edit.Context) == "" {
+		removeManifestKey(mapping, "context")
+	} else {
+		setManifestNode(mapping, "context", promptScalar(edit.Context))
+	}
 
 	out, err := encodeManifestDoc(doc)
 	if err != nil {

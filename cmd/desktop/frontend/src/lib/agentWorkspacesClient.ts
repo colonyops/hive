@@ -30,6 +30,8 @@ export interface AgentWorkspace {
   skills: string[]
   /** The manifest's schedules, each joined with its next and last run. */
   schedules: AgentSchedule[]
+  /** The manifest's `context:`, rendered at the end of the generated AGENTS.gen.md. */
+  context: string
   problem: string
   /** The command carries a permission bypass this build recognizes. */
   danger: boolean
@@ -81,6 +83,8 @@ export interface WorkspaceEditRequest {
    * left out here is removed from the workspace.
    */
   schedules: ScheduleEdit[]
+  /** The manifest's `context:`. Empty removes the key. */
+  context: string
 }
 
 /** One row of the merged MCP catalogue: shipped entries plus the user's mcps.yaml. */
@@ -504,7 +508,18 @@ export function createAgentWorkspacesClient(endpoint: AgentsEndpoint): AgentWork
 }
 
 function emptyWorkspace(dir: string): AgentWorkspace {
-  return { dir, name: '', command: '', danger: false, mcps: [], skills: [], schedules: [], problem: '', notice: '' }
+  return {
+    dir,
+    name: '',
+    command: '',
+    danger: false,
+    mcps: [],
+    skills: [],
+    schedules: [],
+    context: '',
+    problem: '',
+    notice: '',
+  }
 }
 
 // normalizeWorkspace guards against a null mcps, skills or schedules array on
@@ -512,7 +527,7 @@ function emptyWorkspace(dir: string): AgentWorkspace {
 // so a template or composable can trust all three are iterable without its own
 // null check regardless.
 function normalizeWorkspace(w: AgentWorkspace): AgentWorkspace {
-  return { ...w, mcps: w.mcps ?? [], skills: w.skills ?? [], schedules: w.schedules ?? [] }
+  return { ...w, mcps: w.mcps ?? [], skills: w.skills ?? [], schedules: w.schedules ?? [], context: w.context ?? '' }
 }
 
 async function failure(response: Response): Promise<AgentRequestError> {

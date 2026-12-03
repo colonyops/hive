@@ -1,0 +1,14 @@
+<!-- Hive Desktop writes this file every time the workspace opens. Edits here are replaced: change AGENTS.md, or the workspace's context in Hive, instead. -->
+
+## About this workspace
+
+This is the {{ printf "%q" .Name }} agent workspace: a directory Hive Desktop
+pre-configures with the MCP servers and skills chosen for its purpose. Prefer
+the tools this workspace declares over ad-hoc alternatives, and keep anything
+worth keeping under this directory; docs/ persists between sessions.
+{{- with .Context }}
+
+## Context
+
+{{ . }}
+{{- end }}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Create/edit editor for an agent workspace's manifest. It writes the fields
-// it shows (name, command, the mcps, skills and schedules lists, and the
-// directory name at creation); hand-written comments in the YAML survive the
+// it shows (name, command, context, the mcps, skills and schedules lists, and
+// the directory name at creation); hand-written comments in the YAML survive the
 // write. Deleting the workspace also lives here, because the editor is the
 // workspace's whole management surface and its sidebar row has no menu.
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -16,6 +16,7 @@ import DrawerSheet from '@hive/ui/components/ui/DrawerSheet.vue'
 import FormField from '@hive/ui/components/ui/FormField.vue'
 import InlineConfirm from '@hive/ui/components/ui/InlineConfirm.vue'
 import InlineError from '@hive/ui/components/ui/InlineError.vue'
+import TextArea from '@hive/ui/components/ui/TextArea.vue'
 import TextInput from '@hive/ui/components/ui/TextInput.vue'
 import CommandField from './workspace/CommandField.vue'
 import McpServerList from './workspace/McpServerList.vue'
@@ -59,6 +60,7 @@ const manifestProblem = computed(() => (creating.value ? '' : (props.workspace?.
 const dir = seedRef(() => props.workspace?.dir ?? '')
 const name = seedRef(() => props.workspace?.name ?? '')
 const command = seedRef(() => props.workspace?.command ?? '')
+const context = seedRef(() => props.workspace?.context ?? '')
 const selectedMCPs = seedRef<string[]>(() => props.workspace?.mcps ?? [])
 const selectedSkills = seedRef<string[]>(() => props.workspace?.skills ?? [])
 
@@ -79,6 +81,7 @@ function formState(): string {
     dir: dir.value.trim(),
     name: name.value.trim(),
     command: command.value.trim(),
+    context: context.value.trim(),
     mcps: [...selectedMCPs.value].sort(),
     skills: [...selectedSkills.value].sort(),
     schedules: schedules.edits(),
@@ -139,6 +142,7 @@ function submit(): void {
     dir: creating.value ? dir.value.trim() : props.workspace!.dir,
     name: name.value.trim(),
     command: command.value.trim(),
+    context: context.value.trim(),
     mcps: selectedMCPs.value,
     skills: selectedSkills.value,
     schedules: schedules.edits(),
@@ -300,6 +304,21 @@ onMounted(async () => {
       </div>
 
       <CommandField v-model="command" :busy="busy" />
+      <FormField
+        v-slot="{ id }"
+        label="Context"
+        hint="Standing instructions for this workspace's agent: conventions, goals, links. Hive adds them to the end of the generated AGENTS.gen.md, which AGENTS.md imports."
+      >
+        <TextArea
+          :id="id"
+          v-model="context"
+          :rows="5"
+          placeholder="Optional"
+          :disabled="busy"
+          data-testid="agent-workspace-editor-context"
+          class="leading-relaxed"
+        />
+      </FormField>
       <McpServerList v-model="selectedMCPs" :busy="busy" />
       <SkillPackageList v-model="selectedSkills" :busy="busy" />
       <ScheduleList v-model:cards="schedules.cards" :busy="busy" @open="schedules.open" @run="schedules.runNow" />

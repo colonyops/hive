@@ -83,6 +83,26 @@ func TestWriteManifestOwnsTheCapabilityKeys(t *testing.T) {
 	assert.Empty(t, ws.Skills)
 }
 
+func TestWriteManifestOwnsTheContextKey(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	require.NoError(t, CreateWorkspace(root, "demo", ManifestEdit{
+		Name: "Demo", Command: "claude", Context: "Line one.\nLine two.\n",
+	}))
+	raw, err := os.ReadFile(filepath.Join(root, "demo", manifestFileName))
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "context: |\n  Line one.\n  Line two.\n", "multi-line context is a literal block")
+	ws, err := parseWorkspace(raw)
+	require.NoError(t, err)
+	assert.Equal(t, "Line one.\nLine two.\n", ws.Context)
+
+	require.NoError(t, WriteManifest(root, "demo", ManifestEdit{Name: "Demo", Command: "claude", Context: "  \n"}))
+	raw, err = os.ReadFile(filepath.Join(root, "demo", manifestFileName))
+	require.NoError(t, err)
+	assert.NotContains(t, string(raw), "context")
+}
+
 func TestCreateWorkspaceWritesALoadableManifest(t *testing.T) {
 	t.Parallel()
 
@@ -114,10 +134,10 @@ func TestCreateWorkspaceScaffoldsAgentsMD(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(root, "fresh", "AGENTS.md"))
 	require.NoError(t, err)
 	assert.Contains(t, string(raw), "# Paperless")
-	assert.Contains(t, string(raw), "agent workspace")
+	assert.Contains(t, string(raw), "\n@AGENTS.gen.md\n")
 
-	// The scaffold is authored from the moment it lands: nothing regenerates
-	// it, so a Generate over the workspace copies it to CLAUDE.md verbatim.
+	// The scaffold imports the generated file itself, so CLAUDE.md is a
+	// verbatim copy.
 	result, err := Generate(GenerateInput{Dir: filepath.Join(root, "fresh")})
 	require.NoError(t, err)
 	assert.Empty(t, result.Problems)

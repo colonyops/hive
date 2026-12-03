@@ -144,6 +144,7 @@ func TestGenerateDoesNotRewriteUnchangedFiles(t *testing.T) {
 	require.NoError(t, err)
 
 	paths := []string{
+		"AGENTS.gen.md",
 		"CLAUDE.md",
 		".mcp.json",
 		filepath.Join(".codex", "config.toml"),
@@ -176,6 +177,7 @@ func TestGenerateReplacesGeneratedAndLeavesAuthored(t *testing.T) {
 	require.NoError(t, err)
 
 	writeFile(t, filepath.Join(dir, "CLAUDE.md"), "hand edited\n")
+	writeFile(t, filepath.Join(dir, "AGENTS.gen.md"), "hand edited\n")
 	writeFile(t, filepath.Join(dir, ".mcp.json"), "{}")
 	writeFile(t, filepath.Join(dir, ".codex", "config.toml"), "# edited\n")
 
@@ -184,7 +186,11 @@ func TestGenerateReplacesGeneratedAndLeavesAuthored(t *testing.T) {
 
 	claude, err := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
 	require.NoError(t, err)
-	assert.Equal(t, "# Demo\n", string(claude), "CLAUDE.md is regenerated from AGENTS.md")
+	assert.Equal(t, "# Demo\n\n@AGENTS.gen.md\n", string(claude), "CLAUDE.md is regenerated from AGENTS.md")
+
+	gen, err := os.ReadFile(filepath.Join(dir, "AGENTS.gen.md"))
+	require.NoError(t, err)
+	assert.NotEqual(t, "hand edited\n", string(gen))
 
 	mcpJSON, err := os.ReadFile(filepath.Join(dir, ".mcp.json"))
 	require.NoError(t, err)
@@ -350,29 +356,60 @@ func TestGenerateInstallsExactlyWhatItIsHanded(t *testing.T) {
 
 // TestCLAUDEMDIsACopyOfAGENTSMD covers the write, the update-on-edit, and the
 // removal-on-delete cases in one pass.
-func TestCLAUDEMDIsACopyOfAGENTSMD(t *testing.T) {
+func TestCLAUDEMDIsAGENTSMDWithTheGeneratedImport(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Original\n")
-
 	in := GenerateInput{Dir: dir, Workspace: testWorkspace(), Servers: map[string]mcpcatalog.Server{}}
-	_, err := Generate(in)
-	require.NoError(t, err)
-	data, err := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
-	require.NoError(t, err)
-	assert.Equal(t, "# Original\n", string(data))
+	claude := func() string {
+		t.Helper()
+		_, err := Generate(in)
+		require.NoError(t, err)
+		data, err := os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
+		require.NoError(t, err)
+		return string(data)
+	}
 
-	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Updated\n")
-	_, err = Generate(in)
+	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Original\n")
+	assert.Equal(t, "# Original\n\n@AGENTS.gen.md\n", claude(), "an AGENTS.md with no import gets one in CLAUDE.md")
+
+	importing := "# Updated\n\n@AGENTS.gen.md\n\nMore.\n"
+	writeFile(t, filepath.Join(dir, "AGENTS.md"), importing)
+	assert.Equal(t, importing, claude(), "an AGENTS.md that imports the file is copied byte for byte")
+
+	inline := "# Inline\nSee @./AGENTS.gen.md for the framing.\n"
+	writeFile(t, filepath.Join(dir, "AGENTS.md"), inline)
+	assert.Equal(t, inline, claude())
+
+	agents, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
 	require.NoError(t, err)
-	data, err = os.ReadFile(filepath.Join(dir, "CLAUDE.md"))
-	require.NoError(t, err)
-	assert.Equal(t, "# Updated\n", string(data))
+	assert.Equal(t, inline, string(agents), "Hive never writes AGENTS.md")
 
 	require.NoError(t, os.Remove(filepath.Join(dir, "AGENTS.md")))
-	_, err = Generate(in)
+	assert.Equal(t, "@AGENTS.gen.md\n", claude())
+}
+
+func TestAgentsGenCarriesTheWorkspaceContext(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ws := testWorkspace()
+	ws.Context = "  Use the team glossary.\nLinks: {{ .Name }}\n\n"
+
+	_, err := Generate(GenerateInput{Dir: dir, Workspace: ws})
 	require.NoError(t, err)
-	assert.NoFileExists(t, filepath.Join(dir, "CLAUDE.md"))
+	data, err := os.ReadFile(filepath.Join(dir, "AGENTS.gen.md"))
+	require.NoError(t, err)
+	text := string(data)
+	assert.Contains(t, text, `the "Demo" agent workspace`)
+	assert.True(t, strings.HasSuffix(text, "## Context\n\nUse the team glossary.\nLinks: {{ .Name }}\n"),
+		"the context comes last, trimmed, and is never parsed as a template: %q", text)
+
+	ws.Context = ""
+	_, err = Generate(GenerateInput{Dir: dir, Workspace: ws})
+	require.NoError(t, err)
+	data, err = os.ReadFile(filepath.Join(dir, "AGENTS.gen.md"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), "## Context")
+	assert.True(t, strings.HasSuffix(string(data), "sessions.\n"), "%q", string(data))
 }
 
 // TestGenerateReportsAnEvictedAuthoredFile confirms an .icloud placeholder

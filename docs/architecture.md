@@ -2436,7 +2436,7 @@ workspace. Every
 directory splits **authored** files a user (or an agent, via the
 `hive-agent-workspaces` skill) writes — `agent-workspace.yaml`, `AGENTS.md`,
 `docs/` — from **generated** ones `agentws.Generate` produces on every open —
-`CLAUDE.md`, `.mcp.json`, `.codex/config.toml`, `.claude/skills/`,
+`AGENTS.gen.md`, `CLAUDE.md`, `.mcp.json`, `.codex/config.toml`, `.claude/skills/`,
 `.agents/skills/`, an empty `docs/` seed. Agent-produced documents are not in the folder: they
 live in the workspace's drive space under the context root, described later in
 this section. ADR workspace-directories-are-generated-and-disposable is the contract behind that
@@ -2455,8 +2455,13 @@ and what makes concurrent generation from two machines safe (ADR workspace-direc
 
 A workspace created through the app also starts with an `AGENTS.md`
 scaffold — authored at birth, written exactly once, never regenerated
-(ADR a-created-workspace-starts-with-an-agents-md-scaffold): overriding the default framing is editing the file, and deleting
-it deletes it. Hand-authored workspaces get no scaffold.
+(ADR a-created-workspace-starts-with-an-agents-md-scaffold). Hand-authored workspaces get no scaffold.
+Hive's framing and the manifest's `context:` (the editor's Context field)
+render through `agentws/templates/AGENTS.gen.md.tmpl` into the generated
+`AGENTS.gen.md`, which the scaffold imports with `@AGENTS.gen.md`. `CLAUDE.md`
+is `AGENTS.md` plus that import line when `AGENTS.md` lacks it; Hive never
+writes `AGENTS.md` itself
+(ADR the-generated-agents-file-carries-a-workspace-s-context).
 
 Deleting a workspace deletes that directory
 (ADR deleting-a-workspace-deletes-its-directory): the live terminals its

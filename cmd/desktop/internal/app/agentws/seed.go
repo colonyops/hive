@@ -145,6 +145,8 @@ skills:
 
 const hiveAgentsMD = `# Hive
 
+@AGENTS.gen.md
+
 This workspace drives Hive Desktop itself — settings, the feed, flows,
 actions, keybindings, and webhooks — through the "hive" skill package, which
 tracks the skills this build ships, and the hive-desktop and hive-drive MCP
