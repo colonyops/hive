@@ -40,10 +40,14 @@ type WorkspaceStatus struct {
 	Path string
 	// External marks a workspace registered from outside the root. Hive
 	// reads its manifest but never writes into its directory.
-	External  bool
-	Workspace Workspace
-	Valid     bool
-	Err       error
+	External bool
+	// SchedulesAllowed is whether the scheduler may run this workspace's
+	// schedules: always for a rooted workspace, and for an external one only
+	// once this machine opted in (ScheduleTrust).
+	SchedulesAllowed bool
+	Workspace        Workspace
+	Valid            bool
+	Err              error
 }
 
 // LibraryStatus is mcps.yaml's own outcome. It is separate from the workspace
@@ -82,6 +86,7 @@ type Store struct {
 	// keeps listing what was registered.
 	external []string
 	onReload func()
+	trust    *ScheduleTrust
 }
 
 // NewStore returns a store over root (typically settings.Paths.AgentWorkspacesDir).
@@ -118,6 +123,21 @@ func (s *Store) OnReload(fn func()) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.onReload = fn
+}
+
+// SetScheduleTrust sets where external workspaces' schedule opt-ins are
+// read. Without one, no external workspace's schedules run.
+func (s *Store) SetScheduleTrust(trust *ScheduleTrust) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.trust = trust
+}
+
+// ScheduleTrust returns the trust SetScheduleTrust set, or nil.
+func (s *Store) ScheduleTrust() *ScheduleTrust {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.trust
 }
 
 // ExternalPaths returns the registered external paths, reachable or not.
@@ -195,10 +215,10 @@ func (s *Store) reloadLocked() error {
 			}
 			prev := s.statuses[name].Workspace
 			prev.Dir = name
-			statuses[name] = WorkspaceStatus{Dir: name, Path: filepath.Join(s.root, name), Workspace: prev, Valid: false, Err: wsErr}
+			statuses[name] = WorkspaceStatus{Dir: name, Path: filepath.Join(s.root, name), SchedulesAllowed: true, Workspace: prev, Valid: false, Err: wsErr}
 			continue
 		}
-		statuses[name] = WorkspaceStatus{Dir: name, Path: filepath.Join(s.root, name), Workspace: ws, Valid: true}
+		statuses[name] = WorkspaceStatus{Dir: name, Path: filepath.Join(s.root, name), SchedulesAllowed: true, Workspace: ws, Valid: true}
 	}
 	s.reloadExternalLocked(statuses)
 	s.statuses = statuses
@@ -218,7 +238,7 @@ func (s *Store) reloadExternalLocked(statuses map[string]WorkspaceStatus) {
 
 	for _, path := range paths {
 		id := ExternalID(path)
-		st := WorkspaceStatus{Dir: id, Path: path, External: true}
+		st := WorkspaceStatus{Dir: id, Path: path, External: true, SchedulesAllowed: s.trust.Allowed(path)}
 		// A root directory named exactly like an id would have to be made on
 		// purpose; it keeps the id, since that is what its records store.
 		if _, clash := statuses[id]; clash {

@@ -317,6 +317,9 @@ type WorkspaceView struct {
 	// External marks a workspace registered from outside the root: Hive
 	// launches chats in it and never writes into its directory.
 	External bool `json:"external"`
+	// SchedulesAllowed is false for an external workspace whose schedules
+	// this machine has not opted into; they are listed but do not run.
+	SchedulesAllowed bool `json:"schedulesAllowed"`
 }
 
 // SessionView is one row of a workspace's session list.
@@ -714,6 +717,11 @@ func (s *AgentWorkspacesService) StartScheduledSession(ctx context.Context, req 
 	if err != nil {
 		return SessionView{}, err
 	}
+	// The scheduler already leaves these out; this also covers a "run now".
+	if !regen.status.SchedulesAllowed {
+		return SessionView{}, Errorf(KindInvalid,
+			"workspace %q is managed outside Hive and its schedules are not allowed on this machine", req.Workspace)
+	}
 	prompt, err := prompts.ScheduledRun(prompts.ScheduledRunData{
 		ScheduleName: req.ScheduleName, WorkspaceName: regen.status.Workspace.Name,
 		Prompt: req.Prompt, CanEnd: s.sessionEndURL(ctx) != "",
@@ -1000,6 +1008,12 @@ func (s *AgentWorkspacesService) DeleteWorkspace(ctx context.Context, dir string
 		if err := agentws.RemoveExternal(s.store.Root(), dir); err != nil {
 			return Wrap(err, KindInternal, "removing workspace %q", dir)
 		}
+		// Adding the directory back must ask again.
+		if trust := s.store.ScheduleTrust(); trust != nil {
+			if err := trust.Set(st.Path, false); err != nil {
+				s.logger.Warn().Err(err).Str("workspace", dir).Msg("clearing the schedule opt-in of a removed external workspace")
+			}
+		}
 	} else if err := agentws.RemoveWorkspace(s.store.Root(), dir); err != nil {
 		return Wrap(err, KindInternal, "deleting workspace %q", dir)
 	}
@@ -1210,6 +1224,28 @@ func (s *AgentWorkspacesService) CreateWorkspace(ctx context.Context, req Worksp
 		return WorkspaceView{}, Wrap(err, KindInternal, "creating workspace %q", req.Dir)
 	}
 	return s.savedView(ctx, req.Dir)
+}
+
+// AllowExternalSchedules records whether this machine runs an external
+// workspace's manifest schedules. The opt-in is the user's own, made after a
+// prompt that says the schedules run whatever the repository's manifest says,
+// unattended (ADR external-workspaces-are-referenced-never-written).
+func (s *AgentWorkspacesService) AllowExternalSchedules(ctx context.Context, dir string, allowed bool) (WorkspaceView, error) {
+	if _, err := s.knownWorkspaceDir(dir); err != nil {
+		return WorkspaceView{}, err
+	}
+	st, _ := s.store.Status(dir)
+	if !st.External {
+		return WorkspaceView{}, Errorf(KindInvalid, "workspace %q is under the root; its schedules need no opt-in", dir)
+	}
+	trust := s.store.ScheduleTrust()
+	if trust == nil {
+		return WorkspaceView{}, Errorf(KindUnavailable, "schedule opt-ins cannot be stored on this machine")
+	}
+	if err := trust.Set(st.Path, allowed); err != nil {
+		return WorkspaceView{}, Wrap(err, KindInternal, "recording the schedule opt-in for workspace %q", dir)
+	}
+	return s.savedView(ctx, dir)
 }
 
 // AddExternalWorkspace registers a directory outside the root that already
@@ -1955,6 +1991,9 @@ func (s *AgentWorkspacesService) workspaceView(ctx context.Context, st agentws.W
 		problem = st.Err.Error()
 	case st.External:
 		notice = externalNotice
+		if len(st.Workspace.Schedules) > 0 && !st.SchedulesAllowed {
+			notice += "; its schedules do not run on this machine until you allow them in the workspace editor"
+		}
 	case st.Valid:
 		// A workspace whose manifest failed to parse has no trustworthy
 		// command to derive an agent from, so the MCP notice is skipped rather
@@ -1971,6 +2010,8 @@ func (s *AgentWorkspacesService) workspaceView(ctx context.Context, st agentws.W
 		Context:   st.Workspace.Context,
 		Path:      st.Path,
 		External:  st.External,
+
+		SchedulesAllowed: st.SchedulesAllowed,
 	}
 }
 

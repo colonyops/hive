@@ -31,7 +31,9 @@ func (w scheduleWorkspaces) Snapshot() schedule.Snapshot {
 		Workspaces: make([]string, 0, len(statuses)),
 	}
 	for _, st := range statuses {
-		if !st.Valid {
+		// An external workspace this machine has not opted into is left out
+		// of Workspaces too, so its cursors survive until it is allowed.
+		if !st.Valid || !st.SchedulesAllowed {
 			continue
 		}
 		snapshot.Workspaces = append(snapshot.Workspaces, st.Dir)

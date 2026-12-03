@@ -391,7 +391,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 	a.openActions(cfg.Paths.ActionsPath, cfg.Logger)
 	a.openApplets(cfg.Paths.AppletsDir, cfg.Build.Version, cfg.Logger)
 	a.openFlows(cfg.Paths.FlowsDir, cfg.Logger)
-	a.openAgentWorkspaces(cfg.Paths.AgentWorkspacesDir, cfg.Logger)
+	a.openAgentWorkspaces(cfg.Paths.AgentWorkspacesDir, agentws.NewScheduleTrust(filepath.Join(cfg.Paths.StateDir, "external-workspaces.json")), cfg.Logger)
 	a.actionStore.SetUsageChecker(newActionUsage(a.flowStore, a.Stores.OutputCommands))
 
 	a.gitHubConnection = buildGitHubConnection(cfg.MockMode, gitHubClient, a.credentials, func() {
@@ -1051,12 +1051,13 @@ func (a *App) openFlows(dir string, logger zerolog.Logger) {
 // still gets built — its Reload on a missing root is already a valid, empty
 // snapshot — so the rest of the app has something non-nil to read; the
 // Agents area (phase 6) is what surfaces the unavailable root to the user.
-func (a *App) openAgentWorkspaces(root string, logger zerolog.Logger) {
+func (a *App) openAgentWorkspaces(root string, trust *agentws.ScheduleTrust, logger zerolog.Logger) {
 	created, err := agentws.EnsureRoot(root)
 	if err != nil {
 		logger.Warn().Err(err).Str("root", root).Str("setting", "agent_workspaces.dir").Msg("agent workspace root unavailable")
 		a.agentWorkspaceRootProblem = err.Error()
 		a.agentWorkspaceStore = agentws.NewStore(root)
+		a.agentWorkspaceStore.SetScheduleTrust(trust)
 		if err := a.agentWorkspaceStore.Reload(); err != nil {
 			logger.Warn().Err(err).Msg("agent workspace root load failed; using last-good (likely empty) workspace set")
 		}
@@ -1073,6 +1074,7 @@ func (a *App) openAgentWorkspaces(root string, logger zerolog.Logger) {
 	}
 
 	a.agentWorkspaceStore = agentws.NewStore(root)
+	a.agentWorkspaceStore.SetScheduleTrust(trust)
 	onChange := func() {
 		if err := a.agentWorkspaceStore.Reload(); err != nil {
 			logger.Warn().Err(err).Msg("agent workspace reload failed")

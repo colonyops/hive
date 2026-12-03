@@ -195,3 +195,68 @@ func TestUnreachableExternalWorkspaceRecoversOnOpen(t *testing.T) {
 	_, err = svc.Open(t.Context(), id)
 	require.NoError(t, err, "opening rechecks a path that came back")
 }
+
+const externalScheduleYAML = "schedules:\n  - id: nightly\n    cron: \"0 2 * * *\"\n    prompt: tidy up\n"
+
+func trustedService(t *testing.T, root string) (*AgentWorkspacesService, *agentws.ScheduleTrust) {
+	t.Helper()
+	svc := newManifestOnlyService(t, root, nil)
+	trust := agentws.NewScheduleTrust(filepath.Join(t.TempDir(), "external-workspaces.json"))
+	svc.store.SetScheduleTrust(trust)
+	return svc, trust
+}
+
+func TestExternalSchedulesNeedAMachineOptIn(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	path := externalWorkspace(t, agentWorkspaceYAML("Shared", "claude"+agentws.PromptTail, externalScheduleYAML))
+	svc, trust := trustedService(t, root)
+	view := addExternal(t, svc, path)
+	assert.False(t, view.SchedulesAllowed)
+	assert.Contains(t, view.Notice, "do not run on this machine")
+
+	snapshot := scheduleWorkspaces{store: svc.store}.Snapshot()
+	assert.Empty(t, snapshot.Specs, "an external schedule must not reach the scheduler before the opt-in")
+	assert.NotContains(t, snapshot.Workspaces, view.Dir, "its cursors are left alone until then")
+
+	_, err := svc.StartScheduledSession(t.Context(), StartScheduledSession{Workspace: view.Dir, ScheduleID: "nightly", Name: "nightly", Prompt: "tidy up"})
+	require.ErrorContains(t, err, "not allowed on this machine")
+
+	allowed, err := svc.AllowExternalSchedules(t.Context(), view.Dir, true)
+	require.NoError(t, err)
+	assert.True(t, allowed.SchedulesAllowed)
+	assert.Equal(t, externalNotice, allowed.Notice)
+	assert.True(t, trust.Allowed(path))
+	snapshot = scheduleWorkspaces{store: svc.store}.Snapshot()
+	require.Len(t, snapshot.Specs, 1)
+	assert.Equal(t, view.Dir, snapshot.Specs[0].Workspace)
+
+	stopped, err := svc.AllowExternalSchedules(t.Context(), view.Dir, false)
+	require.NoError(t, err)
+	assert.False(t, stopped.SchedulesAllowed)
+	assert.Empty(t, scheduleWorkspaces{store: svc.store}.Snapshot().Specs)
+}
+
+func TestAllowExternalSchedulesRefusesARootedWorkspace(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeAgentWorkspaceManifest(t, root, "mine", agentWorkspaceYAML("Mine", "claude", ""))
+	svc, _ := trustedService(t, root)
+	require.NoError(t, svc.store.Reload())
+
+	_, err := svc.AllowExternalSchedules(t.Context(), "mine", true)
+	assert.Equal(t, KindInvalid, KindOf(err), "%v", err)
+}
+
+func TestRemovingAnExternalWorkspaceForgetsItsOptIn(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	path := externalWorkspace(t, agentWorkspaceYAML("Shared", "claude"+agentws.PromptTail, externalScheduleYAML))
+	svc, trust := trustedService(t, root)
+	id := addExternal(t, svc, path).Dir
+	_, err := svc.AllowExternalSchedules(t.Context(), id, true)
+	require.NoError(t, err)
+
+	require.NoError(t, svc.DeleteWorkspace(t.Context(), id))
+	assert.False(t, trust.Allowed(path), "adding the directory back must ask again")
+}

@@ -50,6 +50,9 @@ type agentWorkspaceView struct {
 	// External marks a workspace registered from outside the root. Hive
 	// never writes into its directory, and edits through this API fail.
 	External bool `json:"external"`
+	// SchedulesAllowed is false for an external workspace whose schedules this
+	// machine has not opted into.
+	SchedulesAllowed bool `json:"schedulesAllowed"`
 }
 
 // agentSessionView is one row of a workspace's session list.
@@ -101,7 +104,7 @@ func toAgentWorkspaceView(w app.WorkspaceView) agentWorkspaceView {
 		Dir: w.Dir, Name: w.Name, Command: w.Command,
 		MCPs: nonNilStrings(w.MCPs), Skills: nonNilStrings(w.Skills), Problem: w.Problem,
 		Danger: w.Danger, Notice: w.Notice, Schedules: schedules, Context: w.Context,
-		Path: w.Path, External: w.External,
+		Path: w.Path, External: w.External, SchedulesAllowed: w.SchedulesAllowed,
 	}
 }
 
@@ -281,6 +284,29 @@ func (ctrl *Controller) AgentWorkspaceAddExternal(w http.ResponseWriter, r *http
 		return err
 	}
 	view, err := ctrl.core.AgentWorkspaces.AddExternalWorkspace(r.Context(), body.Path)
+	if err != nil {
+		return err
+	}
+	return server.JSON(w, http.StatusOK, toAgentWorkspaceView(view))
+}
+
+type agentWorkspaceSchedulesAllowedRequest struct {
+	Dir     string `json:"dir"`
+	Allowed bool   `json:"allowed"`
+}
+
+func (b agentWorkspaceSchedulesAllowedRequest) Validate() error {
+	return criterio.Run("dir", b.Dir, criterio.Required)
+}
+
+// AgentWorkspaceSchedulesAllowed records whether this machine runs an
+// external workspace's manifest schedules.
+func (ctrl *Controller) AgentWorkspaceSchedulesAllowed(w http.ResponseWriter, r *http.Request) error {
+	body, err := terminalBody[agentWorkspaceSchedulesAllowedRequest](ctrl, w, r)
+	if err != nil {
+		return err
+	}
+	view, err := ctrl.core.AgentWorkspaces.AllowExternalSchedules(r.Context(), body.Dir, body.Allowed)
 	if err != nil {
 		return err
 	}

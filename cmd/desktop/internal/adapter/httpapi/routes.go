@@ -121,11 +121,16 @@ func (ctrl *Controller) agentOperations() []Op {
 			Errors: agentErrors("", ErrResp{Status: 409, When: "a workspace directory of that name already exists"}),
 		},
 		{
-			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/add-external", Summary: "Register a workspace that lives outside the root: an absolute path to a directory that already holds an agent-workspace.yaml. Hive launches chats there and runs its schedules, but never writes into it: open does not generate files, and update and the schedule writes refuse it. Its id is the directory name plus a hash of the path.",
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/add-external", Summary: "Register a workspace that lives outside the root: an absolute path to a directory that already holds an agent-workspace.yaml. Hive launches chats there, and runs its schedules once this machine allows them (workspaces/schedules-allowed), but never writes into it: open does not generate files, and update and the schedule writes refuse it. Its id is the directory name plus a hash of the path.",
 			Request: agentWorkspaceAddExternalRequest{}, Response: agentWorkspaceView{}, Handler: ctrl.AgentWorkspaceAddExternal,
 			Errors: agentErrors("the path does not exist",
 				ErrResp{Status: 400, When: "the path is not a directory, has no agent-workspace.yaml, or is inside the root"},
 				ErrResp{Status: 409, When: "the path is already registered"}),
+		},
+		{
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/schedules-allowed", Summary: "Allow or stop an external workspace's manifest schedules on this machine. They are off until allowed, because the manifest lives in a repository other people can change. The opt-in is stored in the app's state directory, never in the manifest or the workspace root.",
+			Request: agentWorkspaceSchedulesAllowedRequest{}, Response: agentWorkspaceView{}, Handler: ctrl.AgentWorkspaceSchedulesAllowed,
+			Errors: agentErrors("no such workspace", ErrResp{Status: 400, When: "the workspace is under the root"}),
 		},
 		{
 			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/update", Summary: "Rewrite a workspace manifest's editable fields (name, command, mcps, skills — which names skill packages, not individual skills — and schedules) in place. The command is a Go template over .Dir, .MCPConfig, .SessionID, .Resume and .Prompt, rejected here if it does not render; a workspace with schedules needs one that passes .Prompt. Comments, key order, and keys the editor does not own survive the write; an empty mcps, skills or schedules removes the key. The schedules list is reconciled to exactly what is sent: an entry it no longer names is deleted, and each schedule's id shape, cron expression and prompt template are validated before anything is written.",
