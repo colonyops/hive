@@ -312,6 +312,11 @@ type WorkspaceView struct {
 	// the workspace editor, and the sidebar names the next run.
 	Schedules []ScheduleView `json:"schedules"`
 	Context   string         `json:"context"`
+	// Path is the absolute workspace directory.
+	Path string `json:"path"`
+	// External marks a workspace registered from outside the root: Hive
+	// launches chats in it and never writes into its directory.
+	External bool `json:"external"`
 }
 
 // SessionView is one row of a workspace's session list.
@@ -520,8 +525,23 @@ func (s *AgentWorkspacesService) regenerate(ctx context.Context, dir string) (re
 	if !ok {
 		return regeneration{}, Errorf(KindNotFound, "workspace %q not found", dir)
 	}
+	// No watch sees an unmounted volume come back, so opening one is what
+	// rechecks it.
+	if st.External && !st.Valid {
+		if err := s.store.Reload(); err != nil {
+			return regeneration{}, Wrap(err, KindInternal, "reloading workspaces")
+		}
+		if st, ok = s.store.Status(dir); !ok {
+			return regeneration{}, Errorf(KindNotFound, "workspace %q not found", dir)
+		}
+	}
 	if !st.Valid {
 		return regeneration{}, Wrap(st.Err, KindInvalid, "workspace %q", dir)
+	}
+	// An external workspace's agent setup is the repo's own
+	// (ADR external-workspaces-are-referenced-never-written).
+	if st.External {
+		return regeneration{status: st}, nil
 	}
 	ws := st.Workspace
 
@@ -531,7 +551,7 @@ func (s *AgentWorkspacesService) regenerate(ctx context.Context, dir string) (re
 	}
 
 	generated, err := agentws.Generate(agentws.GenerateInput{
-		Dir:       filepath.Join(s.store.Root(), dir),
+		Dir:       st.Path,
 		Workspace: ws,
 		Servers:   s.resolveServers(ctx, ws),
 		Skills:    rendered,
@@ -656,7 +676,7 @@ func (s *AgentWorkspacesService) startSession(ctx context.Context, ws agentws.Wo
 		}
 	}()
 
-	workspaceDir := filepath.Join(s.store.Root(), ws.Dir)
+	workspaceDir := s.workspacePath(ws.Dir)
 	agentSessionID := uuid.NewString()
 	line, err := agentws.Resolve(resolvedFor(ws, workspaceDir), agentSessionID, false, prepared.Prompt)
 	if err != nil {
@@ -883,7 +903,7 @@ func (s *AgentWorkspacesService) ResumeSession(ctx context.Context, id string, c
 		sessionID = uuid.NewString()
 	}
 
-	workspaceDir := filepath.Join(s.store.Root(), rec.Workspace)
+	workspaceDir := s.workspacePath(rec.Workspace)
 	line, err := agentws.Resolve(resolvedFor(ws, workspaceDir), sessionID, resumeAttempted, "")
 	if err != nil {
 		return SessionView{}, agentLaunchError(err, ws.Dir)
@@ -958,10 +978,14 @@ func (s *AgentWorkspacesService) DeleteSession(ctx context.Context, id string) e
 // directory goes before the records so a delete that cannot finish — a
 // permission, an unreachable root — still has the chat history to come back
 // to, rather than reporting a failure that already threw it away.
+//
+// An external workspace is only unregistered: its directory belongs to the
+// repo that holds it.
 func (s *AgentWorkspacesService) DeleteWorkspace(ctx context.Context, dir string) error {
 	if _, err := s.knownWorkspaceDir(dir); err != nil {
 		return err
 	}
+	st, _ := s.store.Status(dir)
 	records, err := s.sessions.List(ctx, dir)
 	if err != nil {
 		return Wrap(err, KindInternal, "listing sessions for workspace %q", dir)
@@ -971,7 +995,11 @@ func (s *AgentWorkspacesService) DeleteWorkspace(ctx context.Context, dir string
 			return terminalError(err, "closing session %q", rec.Name)
 		}
 	}
-	if err := agentws.RemoveWorkspace(s.store.Root(), dir); err != nil {
+	if st.External {
+		if err := agentws.RemoveExternal(s.store.Root(), dir); err != nil {
+			return Wrap(err, KindInternal, "removing workspace %q", dir)
+		}
+	} else if err := agentws.RemoveWorkspace(s.store.Root(), dir); err != nil {
 		return Wrap(err, KindInternal, "deleting workspace %q", dir)
 	}
 	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
@@ -1171,6 +1199,9 @@ func (s *AgentWorkspacesService) CreateWorkspace(ctx context.Context, req Worksp
 	if err := s.validateEdit(req); err != nil {
 		return WorkspaceView{}, err
 	}
+	if st, ok := s.store.Status(req.Dir); ok && st.External {
+		return WorkspaceView{}, Errorf(KindConflict, "workspace %q already exists", req.Dir)
+	}
 	if err := agentws.CreateWorkspace(s.store.Root(), req.Dir, req.manifest()); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return WorkspaceView{}, Errorf(KindConflict, "workspace %q already exists", req.Dir)
@@ -1178,6 +1209,28 @@ func (s *AgentWorkspacesService) CreateWorkspace(ctx context.Context, req Worksp
 		return WorkspaceView{}, Wrap(err, KindInternal, "creating workspace %q", req.Dir)
 	}
 	return s.savedView(ctx, req.Dir)
+}
+
+// AddExternalWorkspace registers a directory outside the root that already
+// holds an agent-workspace.yaml, and returns its view.
+func (s *AgentWorkspacesService) AddExternalWorkspace(ctx context.Context, path string) (WorkspaceView, error) {
+	if strings.TrimSpace(path) == "" {
+		return WorkspaceView{}, Errorf(KindInvalid, "choose a directory to add")
+	}
+	id, err := agentws.AddExternal(s.store.Root(), path)
+	switch {
+	case errors.Is(err, agentws.ErrExternalExists):
+		return WorkspaceView{}, Errorf(KindConflict, "%s is already added", path)
+	case errors.Is(err, agentws.ErrExternalNoManifest):
+		return WorkspaceView{}, Errorf(KindInvalid, "%s has no agent-workspace.yaml; add one with a name and a command first", path)
+	case errors.Is(err, agentws.ErrExternalInRoot):
+		return WorkspaceView{}, Errorf(KindInvalid, "%s is inside the workspace root, so it is listed already", path)
+	case errors.Is(err, fs.ErrNotExist):
+		return WorkspaceView{}, Errorf(KindNotFound, "%s does not exist", path)
+	case err != nil:
+		return WorkspaceView{}, Wrap(err, KindInvalid, "adding %s", path)
+	}
+	return s.savedView(ctx, id)
 }
 
 // UpdateWorkspace rewrites the editable fields of an existing workspace's
@@ -1289,6 +1342,10 @@ func (s *AgentWorkspacesService) editableWorkspace(dir string) (agentws.Workspac
 	st, ok := s.store.Status(dir)
 	if !ok {
 		return agentws.WorkspaceStatus{}, Errorf(KindNotFound, "workspace %q not found", dir)
+	}
+	if st.External {
+		return agentws.WorkspaceStatus{}, Errorf(KindInvalid,
+			"workspace %q is managed outside Hive; edit agent-workspace.yaml in %s", dir, st.Path)
 	}
 	if !st.Valid {
 		return agentws.WorkspaceStatus{}, Errorf(KindInvalid,
@@ -1534,10 +1591,19 @@ func (s *AgentWorkspacesService) knownWorkspaceDir(dir string) (string, error) {
 	if !validWorkspaceDir(dir) {
 		return "", Errorf(KindInvalid, "workspace %q is not a valid workspace directory name", dir)
 	}
-	if _, ok := s.store.Status(dir); !ok {
+	st, ok := s.store.Status(dir)
+	if !ok {
 		return "", Errorf(KindNotFound, "workspace %q not found", dir)
 	}
-	return filepath.Join(s.store.Root(), dir), nil
+	return st.Path, nil
+}
+
+// workspacePath is the directory a chat in dir launches in.
+func (s *AgentWorkspacesService) workspacePath(dir string) string {
+	if st, ok := s.store.Status(dir); ok && st.Path != "" {
+		return st.Path
+	}
+	return filepath.Join(s.store.Root(), dir)
 }
 
 // resolvedCommandLine renders what an entry actually launches, for display: a
@@ -1871,9 +1937,12 @@ func (s *AgentWorkspacesService) sessionViews(ctx context.Context, records []sto
 
 func (s *AgentWorkspacesService) workspaceView(ctx context.Context, st agentws.WorkspaceStatus) WorkspaceView {
 	problem, notice := "", ""
-	if !st.Valid && st.Err != nil {
+	switch {
+	case !st.Valid && st.Err != nil:
 		problem = st.Err.Error()
-	} else if st.Valid {
+	case st.External:
+		notice = externalNotice
+	case st.Valid:
 		// A workspace whose manifest failed to parse has no trustworthy
 		// command to derive an agent from, so the MCP notice is skipped rather
 		// than shown against whatever the zero value happens to be.
@@ -1887,8 +1956,12 @@ func (s *AgentWorkspacesService) workspaceView(ctx context.Context, st agentws.W
 		Notice:    notice,
 		Schedules: s.history.rows(ctx, st.Workspace.Schedules, time.Now()),
 		Context:   st.Workspace.Context,
+		Path:      st.Path,
+		External:  st.External,
 	}
 }
+
+const externalNotice = "managed outside Hive: chats launch here, but Hive does not write MCP config, skills, or AGENTS files into this directory"
 
 // resolvedFor returns a copy of ws whose Dir is the absolute workspace
 // directory rather than the bare directory name Workspace normally carries.

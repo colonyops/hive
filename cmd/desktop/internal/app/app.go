@@ -293,6 +293,7 @@ type App struct {
 	appletStore            *applets.Store
 	appletsWatcher         *dirwatch.Watcher
 	agentWorkspacesWatcher *dirwatch.Watcher
+	externalWatchers       *externalWatchers
 	hiveWatcher            *hivewatch.Watcher
 }
 
@@ -688,6 +689,9 @@ func (a *App) Start(ctx context.Context) error {
 	if a.agentWorkspacesWatcher != nil {
 		a.agentWorkspacesWatcher.Start()
 	}
+	if a.externalWatchers != nil {
+		a.externalWatchers.start()
+	}
 	go a.dropStaleItemLinks(ctx)
 	a.hiveWatcher.Start(ctx)
 	if a.hive != nil {
@@ -885,6 +889,9 @@ func (a *App) Close() error {
 	if a.agentWorkspacesWatcher != nil {
 		a.agentWorkspacesWatcher.Close()
 	}
+	if a.externalWatchers != nil {
+		a.externalWatchers.close()
+	}
 	if a.hiveWatcher != nil {
 		a.hiveWatcher.Stop()
 	}
@@ -1066,13 +1073,7 @@ func (a *App) openAgentWorkspaces(root string, logger zerolog.Logger) {
 	}
 
 	a.agentWorkspaceStore = agentws.NewStore(root)
-	if err := a.agentWorkspaceStore.Reload(); err != nil {
-		logger.Warn().Err(err).Msg("agent workspace root load failed; using last-good (likely empty) workspace set")
-	}
-
-	// One level of subdirectories reaches each agent-workspace.yaml. Agent
-	// writes into docs/ and the generator's output sit deeper and never reload.
-	watcher, err := dirwatch.New(root, agentws.IsWatchedFile, func() {
+	onChange := func() {
 		if err := a.agentWorkspaceStore.Reload(); err != nil {
 			logger.Warn().Err(err).Msg("agent workspace reload failed")
 		}
@@ -1081,7 +1082,18 @@ func (a *App) openAgentWorkspaces(root string, logger zerolog.Logger) {
 		// A hand edit to a manifest's schedules: list is a schedule change like
 		// any other, so the scheduler re-reads on the same signal the UI does.
 		a.scheduler.Reload()
-	}, logger, dirwatch.WithSubdirectories(), dirwatch.WithComponent("agentws-watcher"))
+	}
+	a.externalWatchers = newExternalWatchers(onChange, logger)
+	a.agentWorkspaceStore.OnReload(func() {
+		a.externalWatchers.reconcile(a.agentWorkspaceStore.ExternalPaths())
+	})
+	if err := a.agentWorkspaceStore.Reload(); err != nil {
+		logger.Warn().Err(err).Msg("agent workspace root load failed; using last-good (likely empty) workspace set")
+	}
+
+	// One level of subdirectories reaches each agent-workspace.yaml. Agent
+	// writes into docs/ and the generator's output sit deeper and never reload.
+	watcher, err := dirwatch.New(root, agentws.IsWatchedFile, onChange, logger, dirwatch.WithSubdirectories(), dirwatch.WithComponent("agentws-watcher"))
 	if err != nil {
 		logger.Warn().Err(err).Msg("agent workspace hot-reload unavailable")
 		return

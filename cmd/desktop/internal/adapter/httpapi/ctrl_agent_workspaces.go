@@ -45,6 +45,11 @@ type agentWorkspaceView struct {
 	// run and its last one. Never null on the wire.
 	Schedules []agentScheduleView `json:"schedules"`
 	Context   string              `json:"context"`
+	// Path is the absolute workspace directory.
+	Path string `json:"path"`
+	// External marks a workspace registered from outside the root. Hive
+	// never writes into its directory, and edits through this API fail.
+	External bool `json:"external"`
 }
 
 // agentSessionView is one row of a workspace's session list.
@@ -96,6 +101,7 @@ func toAgentWorkspaceView(w app.WorkspaceView) agentWorkspaceView {
 		Dir: w.Dir, Name: w.Name, Command: w.Command,
 		MCPs: nonNilStrings(w.MCPs), Skills: nonNilStrings(w.Skills), Problem: w.Problem,
 		Danger: w.Danger, Notice: w.Notice, Schedules: schedules, Context: w.Context,
+		Path: w.Path, External: w.External,
 	}
 }
 
@@ -253,6 +259,28 @@ func (ctrl *Controller) AgentWorkspaceCreate(w http.ResponseWriter, r *http.Requ
 		return err
 	}
 	view, err := ctrl.core.AgentWorkspaces.CreateWorkspace(r.Context(), body.toEdit())
+	if err != nil {
+		return err
+	}
+	return server.JSON(w, http.StatusOK, toAgentWorkspaceView(view))
+}
+
+type agentWorkspaceAddExternalRequest struct {
+	Path string `json:"path"`
+}
+
+func (b agentWorkspaceAddExternalRequest) Validate() error {
+	return criterio.Run("path", b.Path, criterio.Required)
+}
+
+// AgentWorkspaceAddExternal registers a directory outside the root that
+// already holds an agent-workspace.yaml.
+func (ctrl *Controller) AgentWorkspaceAddExternal(w http.ResponseWriter, r *http.Request) error {
+	body, err := terminalBody[agentWorkspaceAddExternalRequest](ctrl, w, r)
+	if err != nil {
+		return err
+	}
+	view, err := ctrl.core.AgentWorkspaces.AddExternalWorkspace(r.Context(), body.Path)
 	if err != nil {
 		return err
 	}

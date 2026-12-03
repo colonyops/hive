@@ -30,6 +30,7 @@ type options struct {
 	component string
 	subdirs   bool
 	deep      bool
+	noCreate  bool
 	skip      func(dir string) bool
 }
 
@@ -50,6 +51,13 @@ func WithComponent(name string) Option {
 // already inside produces no event for those files.
 func WithSubdirectories() Option {
 	return func(o *options) { o.subdirs = true }
+}
+
+// WithoutCreate makes New fail on a missing root instead of creating it. A
+// watch on a directory someone else owns must not bring back one they
+// deleted.
+func WithoutCreate() Option {
+	return func(o *options) { o.noCreate = true }
 }
 
 // WithAllSubdirectories watches subdirectories at every depth, apart from any skip names.
@@ -77,16 +85,18 @@ type Watcher struct {
 	done       chan struct{}
 }
 
-// New creates root if it is missing and watches it. Nothing is delivered
-// until Start.
+// New creates root if it is missing, unless WithoutCreate, and watches it.
+// Nothing is delivered until Start.
 func New(root string, match func(path string) bool, onChange func(), logger zerolog.Logger, opts ...Option) (*Watcher, error) {
 	o := options{debounce: 250 * time.Millisecond, component: "dirwatch"}
 	for _, opt := range opts {
 		opt(&o)
 	}
 
-	if err := os.MkdirAll(root, 0o700); err != nil {
-		return nil, fmt.Errorf("%s: create %s: %w", o.component, root, err)
+	if !o.noCreate {
+		if err := os.MkdirAll(root, 0o700); err != nil {
+			return nil, fmt.Errorf("%s: create %s: %w", o.component, root, err)
+		}
 	}
 	fsw, err := fsnotify.NewWatcher()
 	if err != nil {
