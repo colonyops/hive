@@ -31,7 +31,6 @@ import { revealWindow } from '../lib/windowTabs'
 import { TERMINAL_SIDEBAR } from '../lib/modeSidebars'
 import { useCodeViews } from '../stores/useCodeViews'
 import { usePanelLayouts } from '../stores/usePanelLayouts'
-import { useTasks } from '../stores/useTasks'
 import { useTerminalAvailability } from '../stores/useTerminalAvailability'
 import { useTerminalPoolSize } from '../stores/useTerminalPoolSize'
 import { useTerminalSessions } from '../stores/useTerminalSessions'
@@ -98,7 +97,6 @@ watch(
 const viewMenus = useSessionViewMenus(tree)
 const rename = useWindowRename(pool.visible)
 const panelLayouts = usePanelLayouts()
-const tasks = useTasks()
 const attach = useTerminalAttach({
   pool,
   tree,
@@ -129,12 +127,6 @@ const nav = useTreeKeyboardNav({
     panelLayouts.apply(row.id, (layout) => selectTab(layout, panel, tabId))
     // For the session on screen this would put the keyboard back in its terminal.
     if (row.slug !== pool.visibleSlug.value) attach.selectSession(row.slug)
-  },
-  openTask: (row, task) => {
-    panels.openViewIn(row, 'tasks')
-    // The list keeps a selection that the new repo's list holds, so the task can be picked before that list lands.
-    if (tasks.repoKey.value !== task.repoKey) tasks.setRepoKey(task.repoKey)
-    tasks.select(task.id)
   },
 })
 const context = { pool, tree, view, viewMenus, nav, attach, ops, rename, sessions, panels }

@@ -113,7 +113,7 @@ describe('useGlobalKeymap dispatch', () => {
     expect(runCommand).toHaveBeenCalledWith('view.focus-search')
     runCommand.mockReset()
 
-    m.useViewKeys().setOwned(true)
+    m.useViewKeys().setOwned('code', true)
     const slash = press('/')
     expect(runCommand).not.toHaveBeenCalled()
     expect(slash.defaultPrevented).toBe(false)

@@ -14,10 +14,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
-export function AssignedTasks(): $CancellablePromise<$models.TaskItem[] | null> {
-    return $Call.ByID(2106354881);
-}
-
 export function DeleteTask(id: string): $CancellablePromise<void> {
     return $Call.ByID(498612603, id);
 }

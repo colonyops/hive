@@ -3,6 +3,8 @@ import { createMemoryHistory, type Router } from 'vue-router'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AgentsMode from '../AgentsMode.vue'
+import TasksView from '../tasks/TasksView.vue'
+import { useViewKeys } from '../../stores/useViewKeys'
 import AgentsSidebar from '../AgentsSidebar.vue'
 import ChatTabAdd from '../agents/ChatTabAdd.vue'
 import { resetNewSessionForTests, useNewSession } from '../../composables/useNewSession'
@@ -153,6 +155,14 @@ vi.mock('../../lib/agentWorkspacesClient', async (importOriginal) => ({
   createAgentWorkspacesClient: mocks.createAgentWorkspacesClient,
 }))
 
+vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/tasksservice', () => ({
+  ListTasks: vi.fn().mockResolvedValue([]),
+  TaskDetail: vi.fn(),
+  SetTaskStatus: vi.fn(),
+  DeleteTask: vi.fn(),
+  PruneTasks: vi.fn(),
+  TaskRepoKeys: vi.fn().mockResolvedValue([]),
+}))
 vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/driveservice', () => ({
   Spaces: vi.fn().mockResolvedValue([]),
   Tree: vi.fn().mockResolvedValue({ path: '', name: '', kind: 'dir', children: [] }),
@@ -1143,13 +1153,24 @@ describe('AgentsMode', () => {
   it('opens the open chat’s Drive tab from outside the mode, and offers no Diff', async () => {
     const { wrapper } = await mountWithOpenChat()
     const host = useSessionTabHost()
-    expect(host.views.value).toEqual(['docs'])
+    expect(host.views.value).toEqual(['docs', 'tasks'])
 
     host.open('diff')
     host.open('docs')
     await flushPromises()
     expect(wrapper.find('[data-testid="panel-view-docs"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="panel-view-diff"]').exists()).toBe(false)
+  })
+
+  it('opens the Tasks view in a chat, which then takes the bare keys', async () => {
+    const { wrapper } = await mountWithOpenChat()
+
+    wrapper.findComponent(ChatTabAdd).vm.$emit('view', 'tasks')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="panel-view-tasks"]').exists()).toBe(true)
+    expect(wrapper.findComponent(TasksView).props('embedded')).toBe(true)
+    expect(useViewKeys().owned.value).toBe(true)
   })
 
   it('keeps the terminal pane element across a Drive tab opening and closing', async () => {

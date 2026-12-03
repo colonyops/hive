@@ -60,9 +60,9 @@ for supported formats, limits, and saved clipboard images.
 
 ### Tabs and splits
 
-An open chat shows as a tab above its terminal. The `+` on the tab row opens the workspace's **Drive** tab beside it, and the two buttons at the right of the tab row split the panel to the right or downward, so a document can sit beside the conversation. Splits nest, tabs drag between panels, and the divider between two panels drags to resize. Hive remembers each chat's tabs and splits across restarts, and forgets them when you stop or delete the chat. Closing the chat's own tab stops the chat, as **Stop** on its row does.
+An open chat shows as a tab above its terminal. The `+` on the tab row opens the workspace's **Drive** tab or the **Tasks** view beside it, and the two buttons at the right of the tab row split the panel to the right or downward, so a document can sit beside the conversation. Splits nest, tabs drag between panels, and the divider between two panels drags to resize. Hive remembers each chat's tabs and splits across restarts, and forgets them when you stop or delete the chat. Closing the chat's own tab stops the chat, as **Stop** on its row does.
 
-A chat has one terminal and no Diff or Tasks tab; those belong to a [Code session](../code/terminal-mode.md#tabs-and-splits).
+A chat has one terminal and no Diff tab; Diff belongs to a [Code session](../code/terminal-mode.md#tabs-and-splits).
 
 Images that Pi draws show in the chat's terminal. Hive sets
 `PI_IMAGE_PROTOCOL=kitty` for chats it starts. See

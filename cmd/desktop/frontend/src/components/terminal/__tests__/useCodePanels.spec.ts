@@ -136,7 +136,7 @@ describe('useCodePanels', () => {
 
       const chat = mountPanels(fakeSession(['@1']), ref(true), { isChat: true })
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the fake row stands in for a full one
-      expect(chat.panels.viewsFor(chat.row as any)).toEqual(['docs'])
+      expect(chat.panels.viewsFor(chat.row as any)).toEqual(['docs', 'tasks'])
     })
 
     it('opens a view in the row it names, and selects that row when it is not on screen', async () => {

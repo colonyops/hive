@@ -25,8 +25,6 @@ import PanelResizeHandle from '@hive/ui/components/ui/PanelResizeHandle.vue'
 import TreeRail from '@hive/ui/components/ui/TreeRail.vue'
 import SessionAddMenu from './SessionAddMenu.vue'
 import SessionTabIcon from './SessionTabIcon.vue'
-import TaskStatusIcon from '../tasks/TaskStatusIcon.vue'
-import { useTasks } from '../../stores/useTasks'
 import { useTerminalAgentIcons } from '../../stores/useTerminalAgentIcons'
 import SessionRowMenu from '../SessionRowMenu.vue'
 import SessionTagsIndicator from '../SessionTagsIndicator.vue'
@@ -55,7 +53,7 @@ import { viewOfTab } from './panelViews'
 import { useTerminalModeContext } from './terminalModeContext'
 import { useTreeRowMenus, windowMenuKey } from './useTreeRowMenus'
 import type { TreeItem, TreeWindowRow } from './useTerminalTree'
-import { taskKey, viewKey } from './useTreeKeyboardNav'
+import { viewKey } from './useTreeKeyboardNav'
 
 const props = defineProps<{ active: boolean }>()
 const { monochrome: monochromeAgentIcons } = useTerminalAgentIcons()
@@ -70,11 +68,6 @@ const panelLayouts = usePanelLayouts()
 
 function viewRowActive(row: TerminalSessionRow, tabId: string): boolean {
   return row.slug === pool.visibleSlug && focusedTab(panelLayouts.layoutOf(row.id)) === tabId
-}
-
-const { selectedId: selectedTaskId } = useTasks()
-function taskRowActive(row: TerminalSessionRow, taskId: string): boolean {
-  return selectedTaskId.value === taskId && viewRowActive(row, 'tasks')
 }
 
 // tmux's active window is not what the keyboard is in while a view has the focus.
@@ -316,7 +309,7 @@ const { target: windowDropTarget } = windowDrag
 // Both edges of the dragged window name the gap it already fills, so neither marks a move.
 function onWindowDragOver(event: DragEvent, row: TerminalSessionRow, item: TreeItem): void {
   const dragged = windowDrag.dragging.value
-  const movable = !item.task && dragged?.slug === row.slug && dragged.tabId !== item.tabId
+  const movable = dragged?.slug === row.slug && dragged.tabId !== item.tabId
   windowDrag.over(
     event,
     movable ? { id: windowMenuKey(row, item.key), tabId: item.tabId, edge: dropEdge(event) } : null,
@@ -785,28 +778,6 @@ function foldedNeedsApproval(row: TerminalSessionRow): boolean {
                                 @click="closeViewRow(row, item.view.panel, item.view.tab.id)"
                               />
                             </div>
-                          </div>
-                          <div
-                            v-else-if="item.task"
-                            class="window-row"
-                            :class="{
-                              'window-row-flush': group.kind === 'scratch',
-                              'window-row-last': index === tree.treeItemsFor(row).length - 1,
-                              'window-row-active': taskRowActive(row, item.task.id),
-                            }"
-                            role="button"
-                            :tabindex="nav.tabStopKey === taskKey(row, item.task.id) ? 0 : -1"
-                            :title="`${item.task.id}: ${item.task.title}`"
-                            data-testid="terminal-task-row"
-                            :data-tree-key="taskKey(row, item.task.id)"
-                            :data-active="taskRowActive(row, item.task.id)"
-                            :data-task-id="item.task.id"
-                            @click="nav.clickTask(row, item.task)"
-                            @keydown.enter.self.prevent="nav.clickTask(row, item.task)"
-                            @keydown.space.self.prevent="nav.clickTask(row, item.task)"
-                          >
-                            <TaskStatusIcon :status="item.task.status" />
-                            <span class="min-w-0 flex-1 truncate text-small">{{ item.task.title }}</span>
                           </div>
                         </div>
                       </TransitionGroup>

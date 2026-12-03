@@ -25,6 +25,7 @@ import AgentsSidebar from './AgentsSidebar.vue'
 import AgentWorkspaceEditor from './AgentWorkspaceEditor.vue'
 import ChatTabAdd from './agents/ChatTabAdd.vue'
 import DrivePage from './drive/DrivePage.vue'
+import TasksView from './tasks/TasksView.vue'
 import PanelLayoutHost from './panels/PanelLayoutHost.vue'
 import AppletTabsLayer from './applets/AppletTabsLayer.vue'
 import { useAppletTabHost } from './applets/useAppletTabHost'
@@ -54,6 +55,7 @@ import {
 } from './panels/sessionTabRefs'
 import { docsScopeOf, viewOfTab, viewTab, viewsFor, withDocsScope } from './terminal/panelViews'
 import { useDriveActivity } from '../stores/useDriveActivity'
+import { useViewKeys } from '../stores/useViewKeys'
 import { useChatPanelLayouts } from '../stores/usePanelLayouts'
 import { useNewSession } from '../composables/useNewSession'
 import { usePaintedActive } from '../composables/usePaintedActive'
@@ -195,6 +197,19 @@ const openChat = computed(() => recents.value.find((row) => row.id === openSessi
 const chatAgent = computed(() => (openChat.value ? agentIconID(openChat.value.agent) : undefined))
 // A chat reads its workspace's space and has no checkout of its own.
 const chatViews = viewsFor({ chat: true, checkout: false, localCheckout: false, drive: true })
+
+function viewHasKeys(focused: boolean, shown: boolean): boolean {
+  return props.active && focused && shown
+}
+
+const viewKeys = useViewKeys()
+const frontViewHasKeys = computed(() => {
+  const panel = panelsOf(layout.value).find((candidate) => candidate.id === layout.value.focusedPanel)
+  const front = panel && !panel.picking ? panel.tabs.find((tab) => tab.id === panel.activeTab) : undefined
+  return !!front && !!viewOfTab(front)?.ownsKeys && viewHasKeys(true, true)
+})
+watch(frontViewHasKeys, (owns) => viewKeys.setOwned('chats', owns), { immediate: true })
+onBeforeUnmount(() => viewKeys.setOwned('chats', false))
 const paneShown = computed(() => (paneWindowId.value ? !!panels.windowPanel.value : true))
 const paneRegionPanel = computed(() => panels.windowPanel.value ?? panels.statusPanel.value)
 
@@ -1113,7 +1128,7 @@ onBeforeUnmount(() => {
                 @cancel="panels.apply((current) => closePanel(current, panel.id))"
               />
             </template>
-            <template #tab="{ tab }">
+            <template #tab="{ tab, shown, focused }">
               <DrivePage
                 v-if="tab.kind === 'docs' && driveScope"
                 embedded
@@ -1122,6 +1137,7 @@ onBeforeUnmount(() => {
                 @setup="setupDrive"
                 @open-url="openLink"
               />
+              <TasksView v-else-if="tab.kind === 'tasks'" embedded :keys-active="viewHasKeys(focused, shown)" />
             </template>
             <template #floating="{ region }">
               <!-- Live only: the layout key changes twice while a saved chat resumes, which

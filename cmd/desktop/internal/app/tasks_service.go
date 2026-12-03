@@ -61,30 +61,6 @@ func (s *TasksService) ListTasks(ctx context.Context, repoKey string) ([]hc.Item
 	return items, nil
 }
 
-// AssignedTasks returns every open or in-progress item, in any repo, that an
-// agent session has claimed. The Code tree lists them under the session or
-// pinned chat whose ID is their SessionID.
-func (s *TasksService) AssignedTasks(ctx context.Context) ([]hc.Item, error) {
-	tasks, err := s.tasks()
-	if err != nil {
-		return nil, err
-	}
-	items, err := tasks.ListItems(ctx, hc.ListFilter{})
-	if err != nil {
-		return nil, classifyTaskError(err, "listing assigned tasks")
-	}
-	assigned := make([]hc.Item, 0, len(items))
-	for _, item := range items {
-		if item.SessionID == "" {
-			continue
-		}
-		if item.Status == hc.StatusOpen || item.Status == hc.StatusInProgress {
-			assigned = append(assigned, item)
-		}
-	}
-	return assigned, nil
-}
-
 // TaskDetail reads one item in full: its own fields, its comments, and a title
 // for each explicit blocker. ListItems never fills BlockerIDs, so each
 // blocker's title costs its own GetItem.

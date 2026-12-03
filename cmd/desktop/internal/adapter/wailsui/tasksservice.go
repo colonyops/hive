@@ -23,14 +23,6 @@ func (s *TasksService) ListTasks(ctx context.Context, repoKey string) ([]TaskIte
 	return taskItemsOf(items), nil
 }
 
-func (s *TasksService) AssignedTasks(ctx context.Context) ([]TaskItem, error) {
-	items, err := s.tasks.AssignedTasks(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return taskItemsOf(items), nil
-}
-
 func (s *TasksService) TaskDetail(ctx context.Context, id string) (TaskDetail, error) {
 	detail, err := s.tasks.TaskDetail(ctx, id)
 	if err != nil {

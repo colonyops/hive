@@ -49,9 +49,6 @@ func TestTasksService_NilEngineIsUnavailable(t *testing.T) {
 
 	_, err = svc.TaskRepoKeys(t.Context())
 	assert.Equal(t, KindUnavailable, KindOf(err))
-
-	_, err = svc.AssignedTasks(t.Context())
-	assert.Equal(t, KindUnavailable, KindOf(err))
 }
 
 func TestTasksService_ListTasksReturnsEveryItemOfTheRepo(t *testing.T) {
@@ -226,28 +223,4 @@ func TestReadBlockersFailsOnAStoreError(t *testing.T) {
 	_, err := readBlockers(t.Context(), "hc-9", []string{"hc-1"}, get)
 	require.Error(t, err)
 	assert.Equal(t, KindInternal, KindOf(err))
-}
-
-func TestTasksService_AssignedTasksListsOpenClaimedItemsOfEveryRepo(t *testing.T) {
-	svc, tasks := newTasksHarness(t)
-	ctx := t.Context()
-	open := createItem(t, tasks, "acme/repo", hc.CreateItemInput{Title: "Open", Type: hc.ItemTypeEpic, SessionID: "sess-a"})
-	elsewhere := createItem(t, tasks, "other/repo", hc.CreateItemInput{Title: "Elsewhere", Type: hc.ItemTypeEpic, SessionID: "chat-b"})
-	done := createItem(t, tasks, "acme/repo", hc.CreateItemInput{Title: "Done", Type: hc.ItemTypeEpic, SessionID: "sess-a"})
-	createItem(t, tasks, "acme/repo", hc.CreateItemInput{Title: "Unclaimed", Type: hc.ItemTypeEpic})
-
-	doneStatus := hc.StatusDone
-	_, err := tasks.UpdateItem(ctx, done.ID, hc.ItemUpdate{Status: &doneStatus})
-	require.NoError(t, err)
-	inProgress := hc.StatusInProgress
-	_, err = tasks.UpdateItem(ctx, elsewhere.ID, hc.ItemUpdate{Status: &inProgress})
-	require.NoError(t, err)
-
-	items, err := svc.AssignedTasks(ctx)
-	require.NoError(t, err)
-	ids := make([]string, 0, len(items))
-	for _, item := range items {
-		ids = append(ids, item.ID)
-	}
-	assert.ElementsMatch(t, []string{open.ID, elsewhere.ID}, ids)
 }

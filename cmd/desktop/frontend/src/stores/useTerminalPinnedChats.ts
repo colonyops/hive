@@ -92,11 +92,6 @@ export const useTerminalPinnedChats = defineStore('terminalPinnedChats', () => {
 
   const slugs = computed(() => new Set(rows.value.map((row) => row.slug)))
 
-  /** A pinned chat's row is keyed on its slug; what the chat claims tasks under is its id. */
-  function chatIdOf(slug: string): string | undefined {
-    return pinnedSessions.value.find((session) => session.slug === slug)?.id
-  }
-
   function isPinned(id: string): boolean {
     return pinnedIds.value.includes(id)
   }
@@ -169,7 +164,6 @@ export const useTerminalPinnedChats = defineStore('terminalPinnedChats', () => {
     pinnedIds,
     rows,
     slugs,
-    chatIdOf,
     isPinned,
     togglePin,
     pin,
