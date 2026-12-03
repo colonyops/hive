@@ -53,6 +53,12 @@ type agentWorkspaceView struct {
 	// SchedulesAllowed is false for an external workspace whose schedules this
 	// machine has not opted into.
 	SchedulesAllowed bool `json:"schedulesAllowed"`
+	// ManifestCommand is the command agent-workspace.yaml declares. Command
+	// is what launches, which for an external workspace may be LocalCommand.
+	ManifestCommand string `json:"manifestCommand"`
+	// LocalCommand is an external workspace's command on this machine only,
+	// empty when it launches with the manifest's.
+	LocalCommand string `json:"localCommand"`
 }
 
 // agentSessionView is one row of a workspace's session list.
@@ -105,6 +111,7 @@ func toAgentWorkspaceView(w app.WorkspaceView) agentWorkspaceView {
 		MCPs: nonNilStrings(w.MCPs), Skills: nonNilStrings(w.Skills), Problem: w.Problem,
 		Danger: w.Danger, Notice: w.Notice, Schedules: schedules, Context: w.Context,
 		Path: w.Path, External: w.External, SchedulesAllowed: w.SchedulesAllowed,
+		ManifestCommand: w.ManifestCommand, LocalCommand: w.LocalCommand,
 	}
 }
 
@@ -307,6 +314,29 @@ func (ctrl *Controller) AgentWorkspaceSchedulesAllowed(w http.ResponseWriter, r 
 		return err
 	}
 	view, err := ctrl.core.AgentWorkspaces.AllowExternalSchedules(r.Context(), body.Dir, body.Allowed)
+	if err != nil {
+		return err
+	}
+	return server.JSON(w, http.StatusOK, toAgentWorkspaceView(view))
+}
+
+type agentWorkspaceLocalCommandRequest struct {
+	Dir     string `json:"dir"`
+	Command string `json:"command"`
+}
+
+func (b agentWorkspaceLocalCommandRequest) Validate() error {
+	return criterio.Run("dir", b.Dir, criterio.Required)
+}
+
+// AgentWorkspaceLocalCommand sets or clears the command this machine
+// launches an external workspace with in place of its manifest's.
+func (ctrl *Controller) AgentWorkspaceLocalCommand(w http.ResponseWriter, r *http.Request) error {
+	body, err := terminalBody[agentWorkspaceLocalCommandRequest](ctrl, w, r)
+	if err != nil {
+		return err
+	}
+	view, err := ctrl.core.AgentWorkspaces.SetExternalCommand(r.Context(), body.Dir, body.Command)
 	if err != nil {
 		return err
 	}

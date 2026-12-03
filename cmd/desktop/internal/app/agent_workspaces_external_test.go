@@ -198,19 +198,24 @@ func TestUnreachableExternalWorkspaceRecoversOnOpen(t *testing.T) {
 
 const externalScheduleYAML = "schedules:\n  - id: nightly\n    cron: \"0 2 * * *\"\n    prompt: tidy up\n"
 
-func trustedService(t *testing.T, root string) (*AgentWorkspacesService, *agentws.ScheduleTrust) {
+func withLocalSettings(t *testing.T, svc *AgentWorkspacesService) *agentws.LocalSettings {
+	t.Helper()
+	local := agentws.NewLocalSettings(filepath.Join(t.TempDir(), "external-workspaces.json"))
+	svc.store.SetLocalSettings(local)
+	return local
+}
+
+func trustedService(t *testing.T, root string) (*AgentWorkspacesService, *agentws.LocalSettings) {
 	t.Helper()
 	svc := newManifestOnlyService(t, root, nil)
-	trust := agentws.NewScheduleTrust(filepath.Join(t.TempDir(), "external-workspaces.json"))
-	svc.store.SetScheduleTrust(trust)
-	return svc, trust
+	return svc, withLocalSettings(t, svc)
 }
 
 func TestExternalSchedulesNeedAMachineOptIn(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	path := externalWorkspace(t, agentWorkspaceYAML("Shared", "claude"+agentws.PromptTail, externalScheduleYAML))
-	svc, trust := trustedService(t, root)
+	svc, local := trustedService(t, root)
 	view := addExternal(t, svc, path)
 	assert.False(t, view.SchedulesAllowed)
 	assert.Contains(t, view.Notice, "do not run on this machine")
@@ -226,7 +231,7 @@ func TestExternalSchedulesNeedAMachineOptIn(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, allowed.SchedulesAllowed)
 	assert.Equal(t, externalNotice, allowed.Notice)
-	assert.True(t, trust.Allowed(path))
+	assert.True(t, local.SchedulesAllowed(path))
 	snapshot = scheduleWorkspaces{store: svc.store}.Snapshot()
 	require.Len(t, snapshot.Specs, 1)
 	assert.Equal(t, view.Dir, snapshot.Specs[0].Workspace)
@@ -252,11 +257,76 @@ func TestRemovingAnExternalWorkspaceForgetsItsOptIn(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
 	path := externalWorkspace(t, agentWorkspaceYAML("Shared", "claude"+agentws.PromptTail, externalScheduleYAML))
-	svc, trust := trustedService(t, root)
+	svc, local := trustedService(t, root)
 	id := addExternal(t, svc, path).Dir
 	_, err := svc.AllowExternalSchedules(t.Context(), id, true)
 	require.NoError(t, err)
 
 	require.NoError(t, svc.DeleteWorkspace(t.Context(), id))
-	assert.False(t, trust.Allowed(path), "adding the directory back must ask again")
+	assert.False(t, local.SchedulesAllowed(path), "adding the directory back must ask again")
+}
+
+func TestExternalLocalCommandReplacesTheManifestCommand(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	path := externalWorkspace(t, agentWorkspaceYAML("Shared", "claude"+agentws.PromptTail, ""))
+	svc, local := trustedService(t, root)
+	id := addExternal(t, svc, path).Dir
+	before := snapshotTree(t, path)
+
+	view, err := svc.SetExternalCommand(t.Context(), id, "  pi  ")
+	require.NoError(t, err)
+	assert.Equal(t, "pi", view.Command, "the local command is what launches")
+	assert.Equal(t, "pi", view.LocalCommand)
+	assert.Equal(t, "claude"+agentws.PromptTail, view.ManifestCommand)
+	assert.Equal(t, "pi", local.Command(path))
+	assert.Equal(t, before, snapshotTree(t, path), "the manifest is not touched")
+
+	_, err = svc.SetExternalCommand(t.Context(), id, "pi {{ .Nope }}")
+	assert.Equal(t, KindInvalid, KindOf(err), "%v", err)
+
+	cleared, err := svc.SetExternalCommand(t.Context(), id, "")
+	require.NoError(t, err)
+	assert.Equal(t, "claude"+agentws.PromptTail, cleared.Command)
+	assert.Empty(t, cleared.LocalCommand)
+
+	_, err = svc.SetExternalCommand(t.Context(), id, "pi")
+	require.NoError(t, err)
+	require.NoError(t, svc.DeleteWorkspace(t.Context(), id))
+	assert.Empty(t, local.Command(path), "adding the directory back starts from the manifest")
+}
+
+func TestSetExternalCommandRefusesARootedWorkspace(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeAgentWorkspaceManifest(t, root, "mine", agentWorkspaceYAML("Mine", "claude", ""))
+	svc, _ := trustedService(t, root)
+	require.NoError(t, svc.store.Reload())
+
+	_, err := svc.SetExternalCommand(t.Context(), "mine", "pi")
+	assert.Equal(t, KindInvalid, KindOf(err), "%v", err)
+}
+
+func TestStartSessionInExternalWorkspaceUsesTheLocalCommand(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	capture := filepath.Join(t.TempDir(), "agent")
+	script := func(name string) string {
+		bin := filepath.Join(t.TempDir(), name)
+		require.NoError(t, os.WriteFile(bin, []byte("#!/bin/sh\necho "+name+" > "+capture+"\nexec cat\n"), 0o755))
+		return bin
+	}
+	path := externalWorkspace(t, agentWorkspaceYAML("Shared", script("manifest"), ""))
+	svc := newTestAgentWorkspacesService(t, root, nil)
+	withLocalSettings(t, svc)
+	id := addExternal(t, svc, path).Dir
+	_, err := svc.SetExternalCommand(t.Context(), id, script("local"))
+	require.NoError(t, err)
+
+	_, err = svc.StartSession(t.Context(), StartSession{Workspace: id, Name: "s1", Detached: true})
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		got, readErr := os.ReadFile(capture)
+		return readErr == nil && strings.TrimSpace(string(got)) == "local"
+	}, 10*time.Second, 10*time.Millisecond)
 }

@@ -43,6 +43,10 @@ export interface AgentWorkspace {
   external: boolean
   /** Whether the scheduler may run the manifest's schedules. Always true for a workspace under the root. */
   schedulesAllowed: boolean
+  /** The command agent-workspace.yaml declares; `command` is what launches. */
+  manifestCommand: string
+  /** An external workspace's command on this machine only, empty when the manifest's launches. */
+  localCommand: string
 }
 
 /** A starter command template the editor offers. */
@@ -314,6 +318,8 @@ export interface AgentWorkspacesClient {
   updateWorkspace(request: WorkspaceEditRequest): Promise<AgentWorkspace>
   /** Allows or stops an external workspace's schedules on this machine. */
   setSchedulesAllowed(dir: string, allowed: boolean): Promise<AgentWorkspace>
+  /** Sets the command an external workspace launches with on this machine; '' goes back to the manifest's. */
+  setLocalCommand(dir: string, command: string): Promise<AgentWorkspace>
   deleteWorkspace(dir: string): Promise<void>
   /** Launches the configured editor on the workspace directory, detached. */
   openWorkspaceInEditor(dir: string): Promise<void>
@@ -415,6 +421,11 @@ export function createAgentWorkspacesClient(endpoint: AgentsEndpoint): AgentWork
     async setSchedulesAllowed(dir, allowed) {
       const body = await post<AgentWorkspace>('/workspaces/schedules-allowed', { dir, allowed })
       if (!body) throw new AgentRequestError('the schedules setting did not change', '')
+      return normalizeWorkspace(body)
+    },
+    async setLocalCommand(dir, command) {
+      const body = await post<AgentWorkspace>('/workspaces/local-command', { dir, command })
+      if (!body) throw new AgentRequestError('the command did not change', '')
       return normalizeWorkspace(body)
     },
     async openWorkspace(dir) {
@@ -542,6 +553,8 @@ function emptyWorkspace(dir: string): AgentWorkspace {
     path: '',
     external: false,
     schedulesAllowed: true,
+    manifestCommand: '',
+    localCommand: '',
   }
 }
 
@@ -559,6 +572,8 @@ function normalizeWorkspace(w: AgentWorkspace): AgentWorkspace {
     path: w.path ?? '',
     external: w.external ?? false,
     schedulesAllowed: w.schedulesAllowed ?? !w.external,
+    manifestCommand: w.manifestCommand ?? w.command,
+    localCommand: w.localCommand ?? '',
   }
 }
 

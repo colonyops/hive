@@ -43,7 +43,8 @@ const emit = defineEmits<{
   delete: [dir: string]
 }>()
 
-const { root, editor, presets, openWorkspaceInEditor, revealWorkspace, setSchedulesAllowed } = useAgentWorkspaces()
+const { root, editor, presets, openWorkspaceInEditor, revealWorkspace, setSchedulesAllowed, setLocalCommand } =
+  useAgentWorkspaces()
 
 const creating = computed(() => !props.workspace)
 const external = computed(() => !!props.workspace?.external)
@@ -163,6 +164,29 @@ const schedulesAllowed = seedRef(() => props.workspace?.schedulesAllowed ?? true
 const allowingSchedules = ref(false)
 const trustBusy = ref(false)
 const trustError = ref<string | null>(null)
+
+// The local command replaces the manifest's on this machine only, so people
+// who share the repository can each launch their own agent.
+const savedLocalCommand = seedRef(() => props.workspace?.localCommand ?? '')
+const localCommand = seedRef(() => props.workspace?.localCommand ?? '')
+const localCommandBusy = ref(false)
+const localCommandError = ref<string | null>(null)
+const localCommandChanged = computed(() => localCommand.value.trim() !== savedLocalCommand.value)
+
+async function saveLocalCommand(command: string): Promise<void> {
+  if (localCommandBusy.value) return
+  localCommandBusy.value = true
+  localCommandError.value = null
+  try {
+    const view = await setLocalCommand(props.workspace!.dir, command.trim())
+    savedLocalCommand.value = view.localCommand
+    localCommand.value = view.localCommand
+  } catch (failure) {
+    localCommandError.value = failure instanceof Error ? failure.message : 'The command did not change.'
+  } finally {
+    localCommandBusy.value = false
+  }
+}
 
 async function changeSchedulesAllowed(allowed: boolean): Promise<void> {
   if (trustBusy.value) return
@@ -335,9 +359,54 @@ onMounted(async () => {
           <dd class="text-text-1" data-testid="agent-workspace-editor-external-name">{{ workspace!.name }}</dd>
           <dt class="text-text-4">Command</dt>
           <dd class="font-mono break-all text-text-1" data-testid="agent-workspace-editor-external-command">
-            {{ workspace!.command }}
+            {{ workspace!.manifestCommand }}
           </dd>
         </dl>
+        <FormField
+          v-slot="{ id }"
+          label="Command on this machine"
+          hint="Replaces the manifest's command for you only, for example to run a different agent. Hive keeps it on this machine and never writes it into the repository. Leave it empty to use the manifest's."
+        >
+          <TextInput
+            :id="id"
+            v-model="localCommand"
+            :placeholder="workspace!.manifestCommand"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            aria-label="Command on this machine"
+            :disabled="localCommandBusy"
+            data-testid="agent-workspace-editor-local-command"
+            monospace
+            @keydown.enter="localCommandChanged && saveLocalCommand(localCommand)"
+          />
+        </FormField>
+        <div v-if="localCommandChanged || savedLocalCommand" class="flex items-center gap-2.5">
+          <div class="flex-1" />
+          <BaseButton
+            v-if="savedLocalCommand"
+            variant="secondary"
+            size="sm"
+            :disabled="localCommandBusy"
+            data-testid="agent-workspace-editor-local-command-reset"
+            @click="saveLocalCommand('')"
+            >Use the manifest's</BaseButton
+          >
+          <BaseButton
+            v-if="localCommandChanged"
+            size="sm"
+            :busy="localCommandBusy"
+            data-testid="agent-workspace-editor-local-command-save"
+            @click="saveLocalCommand(localCommand)"
+            >Save command</BaseButton
+          >
+        </div>
+        <InlineError
+          v-if="localCommandError"
+          variant="line"
+          :message="localCommandError"
+          testid="agent-workspace-editor-local-command-error"
+        />
         <section
           v-if="workspace!.schedules.length > 0"
           class="flex flex-col gap-2 border-t border-border pt-3"

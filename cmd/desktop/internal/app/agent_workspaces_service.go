@@ -320,6 +320,12 @@ type WorkspaceView struct {
 	// SchedulesAllowed is false for an external workspace whose schedules
 	// this machine has not opted into; they are listed but do not run.
 	SchedulesAllowed bool `json:"schedulesAllowed"`
+	// ManifestCommand is the command agent-workspace.yaml declares; Command
+	// is what launches, which for an external workspace may be LocalCommand.
+	ManifestCommand string `json:"manifestCommand"`
+	// LocalCommand is an external workspace's command on this machine only,
+	// empty when it launches with the manifest's.
+	LocalCommand string `json:"localCommand"`
 }
 
 // SessionView is one row of a workspace's session list.
@@ -1009,9 +1015,9 @@ func (s *AgentWorkspacesService) DeleteWorkspace(ctx context.Context, dir string
 			return Wrap(err, KindInternal, "removing workspace %q", dir)
 		}
 		// Adding the directory back must ask again.
-		if trust := s.store.ScheduleTrust(); trust != nil {
-			if err := trust.Set(st.Path, false); err != nil {
-				s.logger.Warn().Err(err).Str("workspace", dir).Msg("clearing the schedule opt-in of a removed external workspace")
+		if local := s.store.LocalSettings(); local != nil {
+			if err := local.Forget(st.Path); err != nil {
+				s.logger.Warn().Err(err).Str("workspace", dir).Msg("clearing the local settings of a removed external workspace")
 			}
 		}
 	} else if err := agentws.RemoveWorkspace(s.store.Root(), dir); err != nil {
@@ -1231,21 +1237,53 @@ func (s *AgentWorkspacesService) CreateWorkspace(ctx context.Context, req Worksp
 // prompt that says the schedules run whatever the repository's manifest says,
 // unattended (ADR external-workspaces-are-referenced-never-written).
 func (s *AgentWorkspacesService) AllowExternalSchedules(ctx context.Context, dir string, allowed bool) (WorkspaceView, error) {
-	if _, err := s.knownWorkspaceDir(dir); err != nil {
+	st, local, err := s.externalLocal(dir, "its schedules need no opt-in")
+	if err != nil {
 		return WorkspaceView{}, err
 	}
-	st, _ := s.store.Status(dir)
-	if !st.External {
-		return WorkspaceView{}, Errorf(KindInvalid, "workspace %q is under the root; its schedules need no opt-in", dir)
-	}
-	trust := s.store.ScheduleTrust()
-	if trust == nil {
-		return WorkspaceView{}, Errorf(KindUnavailable, "schedule opt-ins cannot be stored on this machine")
-	}
-	if err := trust.Set(st.Path, allowed); err != nil {
+	if err := local.SetSchedulesAllowed(st.Path, allowed); err != nil {
 		return WorkspaceView{}, Wrap(err, KindInternal, "recording the schedule opt-in for workspace %q", dir)
 	}
 	return s.savedView(ctx, dir)
+}
+
+// SetExternalCommand sets the launch command this machine uses for an
+// external workspace in place of its manifest's, so two people who share the
+// repository can each run their own agent. An empty command goes back to the
+// manifest's.
+func (s *AgentWorkspacesService) SetExternalCommand(ctx context.Context, dir, command string) (WorkspaceView, error) {
+	st, local, err := s.externalLocal(dir, "edit its command in the workspace editor")
+	if err != nil {
+		return WorkspaceView{}, err
+	}
+	command = strings.TrimSpace(command)
+	if command != "" {
+		if err := agentws.ValidateCommand(command); err != nil {
+			return WorkspaceView{}, Wrap(err, KindInvalid, "the command template is not valid")
+		}
+	}
+	if err := local.SetCommand(st.Path, command); err != nil {
+		return WorkspaceView{}, Wrap(err, KindInternal, "recording the command for workspace %q", dir)
+	}
+	return s.savedView(ctx, dir)
+}
+
+// externalLocal resolves dir to an external workspace and the store that
+// keeps this machine's settings for it. rootedHint finishes the error for a
+// workspace under the root.
+func (s *AgentWorkspacesService) externalLocal(dir, rootedHint string) (agentws.WorkspaceStatus, *agentws.LocalSettings, error) {
+	if _, err := s.knownWorkspaceDir(dir); err != nil {
+		return agentws.WorkspaceStatus{}, nil, err
+	}
+	st, _ := s.store.Status(dir)
+	if !st.External {
+		return agentws.WorkspaceStatus{}, nil, Errorf(KindInvalid, "workspace %q is under the root; %s", dir, rootedHint)
+	}
+	local := s.store.LocalSettings()
+	if local == nil {
+		return agentws.WorkspaceStatus{}, nil, Errorf(KindUnavailable, "settings for external workspaces cannot be stored on this machine")
+	}
+	return st, local, nil
 }
 
 // AddExternalWorkspace registers a directory outside the root that already
@@ -2012,6 +2050,8 @@ func (s *AgentWorkspacesService) workspaceView(ctx context.Context, st agentws.W
 		External:  st.External,
 
 		SchedulesAllowed: st.SchedulesAllowed,
+		ManifestCommand:  st.ManifestCommand,
+		LocalCommand:     st.LocalCommand,
 	}
 }
 

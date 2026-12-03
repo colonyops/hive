@@ -48,6 +48,8 @@ const demo: AgentWorkspace = {
   path: '',
   external: false,
   schedulesAllowed: true,
+  manifestCommand: 'claude',
+  localCommand: '',
 }
 
 const playwright: MCPCatalogueEntry = {
@@ -413,6 +415,34 @@ describe('AgentWorkspaceEditor', () => {
     await flushPromises()
     expect(setSchedulesAllowed).toHaveBeenLastCalledWith('hive~0a1b2c3d', false)
     expect(el('agent-workspace-editor-schedules-off')).not.toBeNull()
+    wrapper.unmount()
+  })
+
+  it('sets and clears the command an external workspace launches with on this machine', async () => {
+    const external = { ...demo, dir: 'hive~0a1b2c3d', path: '/code/repo/hive', external: true, schedulesAllowed: false }
+    const setLocalCommand = vi.fn((dir: string, command: string) =>
+      Promise.resolve({ ...external, dir, command: command || 'claude', localCommand: command }),
+    )
+    mocks.client = { setLocalCommand }
+    await useAgentWorkspaces().ready()
+    const wrapper = mountEditor(external)
+    await wrapper.vm.$nextTick()
+
+    expect(el('agent-workspace-editor-external-command')!.textContent).toContain('claude')
+    expect(el('agent-workspace-editor-local-command-save')).toBeNull()
+    const input = el<HTMLInputElement>('agent-workspace-editor-local-command')!
+    input.value = ' pi '
+    input.dispatchEvent(new Event('input'))
+    await wrapper.vm.$nextTick()
+    el<HTMLButtonElement>('agent-workspace-editor-local-command-save')!.click()
+    await flushPromises()
+    expect(setLocalCommand).toHaveBeenCalledWith('hive~0a1b2c3d', 'pi')
+    expect(el('agent-workspace-editor-local-command-save')).toBeNull()
+
+    el<HTMLButtonElement>('agent-workspace-editor-local-command-reset')!.click()
+    await flushPromises()
+    expect(setLocalCommand).toHaveBeenLastCalledWith('hive~0a1b2c3d', '')
+    expect(el('agent-workspace-editor-local-command-reset')).toBeNull()
     wrapper.unmount()
   })
 

@@ -21,6 +21,8 @@ const workspaceFixtures: AgentWorkspace[] = [
     path: '',
     external: false,
     schedulesAllowed: true,
+    manifestCommand: 'claude',
+    localCommand: '',
   },
   {
     dir: 'demo-b',
@@ -36,6 +38,8 @@ const workspaceFixtures: AgentWorkspace[] = [
     path: '',
     external: false,
     schedulesAllowed: true,
+    manifestCommand: 'claude',
+    localCommand: '',
   },
 ]
 

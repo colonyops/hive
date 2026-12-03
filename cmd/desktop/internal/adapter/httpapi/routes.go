@@ -133,6 +133,11 @@ func (ctrl *Controller) agentOperations() []Op {
 			Errors: agentErrors("no such workspace", ErrResp{Status: 400, When: "the workspace is under the root"}),
 		},
 		{
+			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/local-command", Summary: "Set the command this machine launches an external workspace with in place of the manifest's command, so people who share the repository can each run their own agent. An empty command goes back to the manifest's. It is stored in the app's state directory, never in the manifest or the workspace root.",
+			Request: agentWorkspaceLocalCommandRequest{}, Response: agentWorkspaceView{}, Handler: ctrl.AgentWorkspaceLocalCommand,
+			Errors: agentErrors("no such workspace", ErrResp{Status: 400, When: "the workspace is under the root, or the command template is not valid"}),
+		},
+		{
 			Method: "POST", Path: AgentWorkspacesPathPrefix + "workspaces/update", Summary: "Rewrite a workspace manifest's editable fields (name, command, mcps, skills — which names skill packages, not individual skills — and schedules) in place. The command is a Go template over .Dir, .MCPConfig, .SessionID, .Resume and .Prompt, rejected here if it does not render; a workspace with schedules needs one that passes .Prompt. Comments, key order, and keys the editor does not own survive the write; an empty mcps, skills or schedules removes the key. The schedules list is reconciled to exactly what is sent: an entry it no longer names is deleted, and each schedule's id shape, cron expression and prompt template are validated before anything is written.",
 			Request: agentWorkspaceEditRequest{}, Response: agentWorkspaceView{}, Handler: ctrl.AgentWorkspaceUpdate,
 			Errors: agentErrors("no such workspace"),

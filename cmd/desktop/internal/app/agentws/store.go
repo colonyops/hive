@@ -43,11 +43,17 @@ type WorkspaceStatus struct {
 	External bool
 	// SchedulesAllowed is whether the scheduler may run this workspace's
 	// schedules: always for a rooted workspace, and for an external one only
-	// once this machine opted in (ScheduleTrust).
+	// once this machine opted in (LocalSettings).
 	SchedulesAllowed bool
-	Workspace        Workspace
-	Valid            bool
-	Err              error
+	// ManifestCommand is the command agent-workspace.yaml declares. It
+	// differs from Workspace.Command only when LocalCommand replaces it.
+	ManifestCommand string
+	// LocalCommand is an external workspace's command from LocalSettings,
+	// which Workspace.Command carries in place of the manifest's.
+	LocalCommand string
+	Workspace    Workspace
+	Valid        bool
+	Err          error
 }
 
 // LibraryStatus is mcps.yaml's own outcome. It is separate from the workspace
@@ -86,7 +92,7 @@ type Store struct {
 	// keeps listing what was registered.
 	external []string
 	onReload func()
-	trust    *ScheduleTrust
+	local    *LocalSettings
 }
 
 // NewStore returns a store over root (typically settings.Paths.AgentWorkspacesDir).
@@ -125,19 +131,20 @@ func (s *Store) OnReload(fn func()) {
 	s.onReload = fn
 }
 
-// SetScheduleTrust sets where external workspaces' schedule opt-ins are
-// read. Without one, no external workspace's schedules run.
-func (s *Store) SetScheduleTrust(trust *ScheduleTrust) {
+// SetLocalSettings sets where this machine's choices about external
+// workspaces are read. Without one, no external workspace's schedules run and
+// every one launches with its manifest's command.
+func (s *Store) SetLocalSettings(local *LocalSettings) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.trust = trust
+	s.local = local
 }
 
-// ScheduleTrust returns the trust SetScheduleTrust set, or nil.
-func (s *Store) ScheduleTrust() *ScheduleTrust {
+// LocalSettings returns what SetLocalSettings set, or nil.
+func (s *Store) LocalSettings() *LocalSettings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.trust
+	return s.local
 }
 
 // ExternalPaths returns the registered external paths, reachable or not.
@@ -215,10 +222,10 @@ func (s *Store) reloadLocked() error {
 			}
 			prev := s.statuses[name].Workspace
 			prev.Dir = name
-			statuses[name] = WorkspaceStatus{Dir: name, Path: filepath.Join(s.root, name), SchedulesAllowed: true, Workspace: prev, Valid: false, Err: wsErr}
+			statuses[name] = WorkspaceStatus{Dir: name, Path: filepath.Join(s.root, name), SchedulesAllowed: true, ManifestCommand: prev.Command, Workspace: prev, Valid: false, Err: wsErr}
 			continue
 		}
-		statuses[name] = WorkspaceStatus{Dir: name, Path: filepath.Join(s.root, name), SchedulesAllowed: true, Workspace: ws, Valid: true}
+		statuses[name] = WorkspaceStatus{Dir: name, Path: filepath.Join(s.root, name), SchedulesAllowed: true, ManifestCommand: ws.Command, Workspace: ws, Valid: true}
 	}
 	s.reloadExternalLocked(statuses)
 	s.statuses = statuses
@@ -238,7 +245,11 @@ func (s *Store) reloadExternalLocked(statuses map[string]WorkspaceStatus) {
 
 	for _, path := range paths {
 		id := ExternalID(path)
-		st := WorkspaceStatus{Dir: id, Path: path, External: true, SchedulesAllowed: s.trust.Allowed(path)}
+		st := WorkspaceStatus{
+			Dir: id, Path: path, External: true,
+			SchedulesAllowed: s.local.SchedulesAllowed(path),
+			LocalCommand:     s.local.Command(path),
+		}
 		// A root directory named exactly like an id would have to be made on
 		// purpose; it keeps the id, since that is what its records store.
 		if _, clash := statuses[id]; clash {
@@ -263,6 +274,10 @@ func (s *Store) reloadExternalLocked(statuses map[string]WorkspaceStatus) {
 			st.Err = err
 			statuses[id] = s.brokenExternal(st)
 		default:
+			st.ManifestCommand = ws.Command
+			if st.LocalCommand != "" {
+				ws.Command = st.LocalCommand
+			}
 			st.Workspace = ws.withDir(id)
 			st.Valid = true
 			statuses[id] = st
@@ -274,6 +289,7 @@ func (s *Store) brokenExternal(st WorkspaceStatus) WorkspaceStatus {
 	prev := s.statuses[st.Dir]
 	if prev.External {
 		st.Workspace = prev.Workspace
+		st.ManifestCommand = prev.ManifestCommand
 	}
 	st.Workspace.Dir = st.Dir
 	if st.Workspace.Name == "" {
