@@ -144,6 +144,11 @@ func (s *SessionService) OpenSessionInEditor(ctx context.Context, id string) err
 	return s.sessions.OpenSessionInEditor(ctx, id)
 }
 
+// OpenSessionFileInEditor launches the configured editor on one file of the session's checkout.
+func (s *SessionService) OpenSessionFileInEditor(ctx context.Context, id, path string) error {
+	return s.sessions.OpenSessionFileInEditor(ctx, id, path)
+}
+
 // RevealSession opens the session's checkout in the OS file manager.
 func (s *SessionService) RevealSession(ctx context.Context, id string) error {
 	return s.sessions.RevealSession(ctx, id)

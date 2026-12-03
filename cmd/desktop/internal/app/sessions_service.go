@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -633,15 +634,35 @@ func (s *SessionsService) SessionPullRequest(ctx context.Context, key SessionPul
 // checkout, detached. It takes a session id, never a path: launching a
 // configured program on a caller-supplied directory is not this API's to offer.
 func (s *SessionsService) OpenSessionInEditor(ctx context.Context, id string) error {
+	return s.openSessionInEditor(ctx, id, "")
+}
+
+// OpenSessionFileInEditor launches the configured editor on one file of the
+// session's checkout. path is relative to the checkout; one that leaves it is
+// refused, and a file that no longer exists falls back to the checkout.
+func (s *SessionsService) OpenSessionFileInEditor(ctx context.Context, id, path string) error {
+	if !filepath.IsLocal(path) {
+		return Errorf(KindInvalid, "path %q is not inside the session's checkout", path)
+	}
+	return s.openSessionInEditor(ctx, id, path)
+}
+
+func (s *SessionsService) openSessionInEditor(ctx context.Context, id, file string) error {
 	dir, err := s.sessionCheckout(ctx, id)
 	if err != nil {
 		return err
+	}
+	target := dir
+	if file != "" {
+		if joined := filepath.Join(dir, file); fileExists(joined) {
+			target = joined
+		}
 	}
 	command := ""
 	if configured, err := s.editorCommand.Editor(ctx); err == nil {
 		command = configured
 	}
-	return launchEditor(ctx, s.execEnv, command, dir)
+	return launchEditor(ctx, s.execEnv, command, target)
 }
 
 // RevealSession opens the session's checkout in the OS file manager.

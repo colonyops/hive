@@ -160,6 +160,7 @@ func TestServerSessions_RefuseWhatNeedsTheLocalCheckout(t *testing.T) {
 	ref := "box:" + f.create(t, "review")
 
 	assert.Equal(t, KindUnavailable, KindOf(f.svc.OpenSessionInEditor(t.Context(), ref)))
+	assert.Equal(t, KindUnavailable, KindOf(f.svc.OpenSessionFileInEditor(t.Context(), ref, "main.go")))
 	assert.Equal(t, KindUnavailable, KindOf(f.svc.RevealSession(t.Context(), ref)))
 	_, err := f.svc.SessionDetail(t.Context(), "gone:"+ref)
 	assert.Equal(t, KindNotFound, KindOf(err))

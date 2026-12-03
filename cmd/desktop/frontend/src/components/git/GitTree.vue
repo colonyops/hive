@@ -27,7 +27,7 @@ const props = defineProps<{
   /** The checkout is on a server, which this machine's editor cannot open. */
   serverCheckout?: boolean
 }>()
-const emit = defineEmits<{ pick: [path: string]; 'open-editor': [] }>()
+const emit = defineEmits<{ pick: [path: string]; 'open-editor': [path: string] }>()
 
 const folders = computed(() =>
   gitRows(props.files, props.layout, () => true).flatMap((row) => (row.kind === 'dir' ? [row.key] : [])),
@@ -145,7 +145,7 @@ function onMenuSelect(id: string): void {
   menu.value = null
   if (!file) return
   if (id === 'copy-path') void clipboard.copy(file.path)
-  else if (id === 'open-editor') emit('open-editor')
+  else if (id === 'open-editor') emit('open-editor', file.path)
 }
 </script>
 

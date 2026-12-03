@@ -80,7 +80,7 @@ const emit = defineEmits<{
   'update:current': [path: string]
   fold: [file: ChangedFile]
   'toggle-viewed': [file: ChangedFile]
-  'open-editor': []
+  'open-editor': [path: string]
   'comment-file': [file: ChangedFile, rect: DOMRect]
   /** The user selected lines to comment on. `text` is set when they selected code rather than line numbers. */
   'select-lines': [selection: DiffLineSelection]
@@ -657,7 +657,7 @@ watch(
         :server-checkout="serverCheckout"
         @fold="emit('fold', pinnedFile!)"
         @toggle-viewed="emit('toggle-viewed', pinnedFile!)"
-        @open-editor="emit('open-editor')"
+        @open-editor="emit('open-editor', pinnedFile!.path)"
         @comment="emit('comment-file', pinnedFile!, $event)"
       />
     </div>
@@ -671,7 +671,7 @@ watch(
         :server-checkout="serverCheckout"
         @fold="emit('fold', fileByPath.get(path)!)"
         @toggle-viewed="emit('toggle-viewed', fileByPath.get(path)!)"
-        @open-editor="emit('open-editor')"
+        @open-editor="emit('open-editor', path)"
         @comment="emit('comment-file', fileByPath.get(path)!, $event)"
       />
     </Teleport>

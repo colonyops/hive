@@ -69,7 +69,7 @@ import { useAgentReviews } from '../../stores/useAgentReviews'
 import { useChangesReview, type ChangesComment, type ThreadResponse } from '../../stores/useChangesReview'
 import { useChangesViewed } from '../../stores/useChangesViewed'
 import {
-  OpenSessionInEditor,
+  OpenSessionFileInEditor,
   SessionFileContext,
   SessionFileImage,
 } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/sessionservice'
@@ -855,8 +855,8 @@ function toggleIsolate(): void {
   if (current.value) stream.value?.scrollToFile(current.value)
 }
 
-function openInEditor(): void {
-  OpenSessionInEditor(props.sessionId).catch((err: unknown) =>
+function openInEditor(path: string): void {
+  OpenSessionFileInEditor(props.sessionId, path).catch((err: unknown) =>
     toasts.showToast(errorText(err, 'Could not open the editor.'), { severity: 'error' }),
   )
 }

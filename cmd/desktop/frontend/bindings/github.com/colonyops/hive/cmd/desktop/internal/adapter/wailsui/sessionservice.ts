@@ -106,6 +106,13 @@ export function ListSessions(): $CancellablePromise<$models.SessionSummary[] | n
 }
 
 /**
+ * OpenSessionFileInEditor launches the configured editor on one file of the session's checkout.
+ */
+export function OpenSessionFileInEditor(id: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(1821734545, id, path);
+}
+
+/**
  * OpenSessionInEditor launches the configured editor on the session's checkout.
  */
 export function OpenSessionInEditor(id: string): $CancellablePromise<void> {

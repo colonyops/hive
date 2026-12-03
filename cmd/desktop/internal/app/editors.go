@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"os"
 	"os/exec"
 
 	"github.com/colonyops/hive/internal/platform/execenv"
@@ -38,10 +39,11 @@ func editorTitle(command string) string {
 	return command
 }
 
-// launchEditor runs the configured editor on dir and returns without waiting
-// for it. Callers pass a directory they resolved themselves — never one a
-// request supplied — because this execs an arbitrary configured program.
-func launchEditor(ctx context.Context, env *execenv.Resolver, command, dir string) error {
+// launchEditor runs the configured editor on target, a directory or a file,
+// and returns without waiting for it. Callers pass a path they resolved
+// themselves — never one a request supplied — because this execs an arbitrary
+// configured program.
+func launchEditor(ctx context.Context, env *execenv.Resolver, command, target string) error {
 	if command == "" {
 		return Errorf(KindInvalid, "no editor is configured; choose one in Settings › General")
 	}
@@ -51,7 +53,7 @@ func launchEditor(ctx context.Context, env *execenv.Resolver, command, dir strin
 	}
 	// WithoutCancel: the editor must outlive the request that launched it —
 	// a request-scoped context would kill it the moment the response is sent.
-	cmd := exec.CommandContext(context.WithoutCancel(ctx), path, dir)
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), path, target)
 	cmd.Env = env.Environ(ctx)
 	if err := cmd.Start(); err != nil {
 		return Wrap(err, KindInternal, "launching %s", command)
@@ -74,4 +76,9 @@ func detectEditors(ctx context.Context, lookPath func(context.Context, string) (
 		choices[i] = e
 	}
 	return choices
+}
+
+func fileExists(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }

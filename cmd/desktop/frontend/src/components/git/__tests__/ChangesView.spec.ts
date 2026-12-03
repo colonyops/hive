@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   SessionFileDiffs: vi.fn(),
   SessionFileContext: vi.fn(),
   SessionFileImage: vi.fn(),
-  OpenSessionInEditor: vi.fn(),
+  OpenSessionFileInEditor: vi.fn(),
   setRenderOptions: vi.fn(() => Promise.resolve()),
   setOptions: vi.fn(),
   scrollTo: vi.fn(),
@@ -41,7 +41,7 @@ vi.mock('../../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/ada
   SessionFileDiffs: mocks.SessionFileDiffs,
   SessionFileContext: mocks.SessionFileContext,
   SessionFileImage: mocks.SessionFileImage,
-  OpenSessionInEditor: mocks.OpenSessionInEditor,
+  OpenSessionFileInEditor: mocks.OpenSessionFileInEditor,
 }))
 vi.mock('../../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/reviewservice', () => ({
   ChangesTargets: mocks.ChangesTargets,
@@ -218,7 +218,7 @@ describe('ChangesView', () => {
     vi.clearAllMocks()
     mocks.tops.clear()
     mocks.mountAnnotations = false
-    mocks.OpenSessionInEditor.mockResolvedValue(undefined)
+    mocks.OpenSessionFileInEditor.mockResolvedValue(undefined)
     mocks.DiffReviews.mockResolvedValue([])
     mocks.DismissDiffComment.mockResolvedValue(undefined)
     mocks.DismissDiffReview.mockResolvedValue(undefined)
@@ -732,7 +732,7 @@ describe('ChangesView', () => {
     expect(wrapper.get(testid('changes-file-renamed-note')).text()).toContain('No content changes')
 
     await wrapper.get(testid('changes-file-big-header')).get('button').trigger('click')
-    expect(mocks.OpenSessionInEditor).toHaveBeenCalledWith('s1')
+    expect(mocks.OpenSessionFileInEditor).toHaveBeenCalledWith('s1', 'big')
     wrapper.unmount()
   })
 
@@ -753,6 +753,20 @@ describe('ChangesView', () => {
     await flushPromises()
     expect(document.querySelector(testid('changes-copy-path'))).not.toBeNull()
     expect(document.querySelector(testid('changes-open-editor'))).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('opens the file a tree row names in the editor', async () => {
+    mocks.SessionChanges.mockResolvedValue(changes([file('src/main.go')]))
+    mocks.SessionFileDiffs.mockResolvedValue([{ path: 'src/main.go', text: '', ...noState }])
+    const wrapper = await mountView()
+
+    await wrapper.get(testid('changes-row-src/main.go-menu')).trigger('click')
+    await flushPromises()
+    document.querySelector<HTMLElement>(testid('changes-open-editor'))!.click()
+    await flushPromises()
+
+    expect(mocks.OpenSessionFileInEditor).toHaveBeenCalledWith('s1', 'src/main.go')
     wrapper.unmount()
   })
 
