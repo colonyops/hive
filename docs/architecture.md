@@ -2474,6 +2474,11 @@ reads the manifest and launches chats in the directory, but open skips
 unregisters it (ADR external-workspaces-are-referenced-never-written). The app
 keeps one `dirwatch` watch per reachable external path, made with
 `dirwatch.WithoutCreate` and reconciled after every store reload.
+`agentws.LocalSettings` (`external-workspaces.json` in the state directory)
+holds this machine's choices per external path: the schedule opt-in, which
+the scheduler reads through `WorkspaceStatus.SchedulesAllowed`, and a local
+command that the store puts in place of the manifest's `command` on load, so
+every launch path sees it without a change of its own.
 
 Deleting a workspace deletes that directory
 (ADR deleting-a-workspace-deletes-its-directory): the live terminals its

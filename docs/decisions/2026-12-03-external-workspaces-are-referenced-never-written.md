@@ -17,6 +17,13 @@ Hive only references an external workspace. It reads `agent-workspace.yaml` (nam
 - the editor, the HTTP API and the schedule MCP tools refuse to write the manifest;
 - delete removes the registry entry and the records, never the directory (unlike ADR deleting-a-workspace-deletes-its-directory, which still holds for rooted workspaces).
 
+Two choices are per machine, not per repository, and live in `external-workspaces.json` in the app's state directory, keyed by path:
+
+- the manifest's schedules run only after the user allows them on this machine, because a commit to the repository changes what runs unattended;
+- a local command replaces the manifest's `command`, so people who share the repository can each run their own agent.
+
+Remove from Hive forgets both, so adding the path again starts over.
+
 Registering requires an existing `agent-workspace.yaml`: Hive does not author a file into a directory it then leaves alone.
 
 Symlinks under the root stay unsupported. A symlink would make the directory look rooted, and every write path would follow it into the repo.

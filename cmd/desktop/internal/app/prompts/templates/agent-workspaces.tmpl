@@ -27,8 +27,11 @@ A workspace can also be **external**: a directory outside the root, often in
 a repository, that the user added with "Add existing workspace". The root's
 `external-workspaces.yml` lists those paths. Hive never writes into an
 external workspace: an open generates nothing there, and the app refuses to
-edit its manifest or schedules. Do not edit an external workspace's files
-from here; its repository manages them.
+edit its manifest or schedules. Its schedules run only after the user allows
+them on this machine, and the user can set a command for this machine that
+replaces the manifest's; both live in the app's state directory, not in the
+repository. Do not edit an external workspace's files from here; its
+repository manages them.
 {{template "yaml-strict" .}}
 ## agent-workspace.yaml schema
 
