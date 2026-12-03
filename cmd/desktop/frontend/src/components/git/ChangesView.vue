@@ -48,6 +48,7 @@ import { fileVersion, useFileDiffs } from '../../composables/useFileDiffs'
 import { seenDiffs } from '../../lib/seenDiffs'
 import { targetKey, useSessionBranches, useSessionChanges, type DiffBase } from '../../composables/useSessionChanges'
 import { useToasts } from '../../composables/useToasts'
+import { useUnseenReviews } from '../../composables/useUnseenReviews'
 import {
   agentComments,
   anchorAgentComment,
@@ -482,6 +483,7 @@ watch([pendingReveal, pending, files, entries, openPaths], settleReveal, { flush
 const agentStore = useAgentReviews()
 watch(sessionId, (id, _previous, onCleanup) => onCleanup(agentStore.watch(id)), { immediate: true })
 const agentReviews = computed<readonly DiffReviewWire[]>(() => agentStore.reviews(props.sessionId))
+const unseenReviews = useUnseenReviews(sessionId, agentReviews, overviewOpen)
 const inAgentComparison = computed(() => shownBase.value === 'branch' && !changes.value?.against)
 const pendingAgent = computed(() =>
   walkOrder(
@@ -1020,6 +1022,12 @@ function openInEditor(): void {
         >
           <IconGitPullRequest class="size-3.5 shrink-0 text-text-3" aria-hidden="true" />
           <span class="min-w-0 flex-1 truncate">Overview</span>
+          <span
+            v-if="unseenReviews && !overviewOpen"
+            class="size-1.5 shrink-0 rounded-full bg-accent [animation:hivePulse_2.4s_ease-in-out_infinite]"
+            :title="unseenReviews === 1 ? 'New agent review' : `${unseenReviews} new agent reviews`"
+            data-testid="changes-overview-unseen"
+          />
           <span
             v-if="pendingAgent.length"
             class="shrink-0 rounded-full bg-chip px-1.5 font-mono text-micro text-text-2"

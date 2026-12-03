@@ -1427,6 +1427,35 @@ describe('ChangesView', () => {
       wrapper.unmount()
     })
 
+    it('marks the Overview while a review is unseen, and clears it once the Overview opens', async () => {
+      const first = { ...agentReview([]), summary: 'Looks fine.' }
+      mocks.DiffReviews.mockResolvedValue([first])
+      let wrapper = await mountView()
+      expect(wrapper.find(testid('changes-overview-unseen')).exists()).toBe(true)
+
+      await wrapper.get(testid('changes-overview-row')).trigger('click')
+      expect(wrapper.find(testid('changes-overview-unseen')).exists()).toBe(false)
+      await wrapper.get(testid('changes-overview-row')).trigger('click')
+      expect(wrapper.find(testid('changes-overview-unseen')).exists()).toBe(false)
+      wrapper.unmount()
+
+      wrapper = await mountView()
+      expect(wrapper.find(testid('changes-overview-unseen')).exists()).toBe(false)
+      wrapper.unmount()
+
+      mocks.DiffReviews.mockResolvedValue([first, { ...agentReview([]), id: 'r2', summary: 'One more thing.' }])
+      wrapper = await mountView()
+      expect(wrapper.get(testid('changes-overview-unseen')).attributes('title')).toBe('New agent review')
+      wrapper.unmount()
+    })
+
+    it('does not mark the Overview with no reviews', async () => {
+      mocks.DiffReviews.mockResolvedValue([])
+      const wrapper = await mountView()
+      expect(wrapper.find(testid('changes-overview-unseen')).exists()).toBe(false)
+      wrapper.unmount()
+    })
+
     it('draws nothing in another comparison, and says where to look', async () => {
       mocks.SessionChanges.mockImplementation((_id: string, target: { base: string }) =>
         Promise.resolve(changes([file('a.go'), file('b.go')], { base: target.base })),
