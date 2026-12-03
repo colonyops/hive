@@ -276,7 +276,7 @@ Changes never writes to the checkout, so it's safe to use while an agent works i
 
 ## Drive
 
-An agent in a Code session can publish documents to Drive the same way a chat does. Hive does not change your agent's configuration on its own, so add the server from **Settings ▸ MCP servers**, or by hand. With the `hive` command installed, the entry needs no port:
+An agent in a Code session can publish documents to Drive the same way a chat does. Hive does not change your agent's configuration on its own, so add the server from **Settings ▸ MCP servers**, or by hand. With the `hive` command installed at the app's version, the entry needs no port, and the settings page shows and adds this form:
 
 ```bash
 claude mcp add --scope user hive-drive -- hive mcp serve --toolset drive,layout

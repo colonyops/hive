@@ -31,6 +31,7 @@ function entry(id: string, overrides: Record<string, unknown> = {}) {
     shadows: '',
     transport: 'http',
     command: `http://127.0.0.1:4821/mcp${{ 'hive-drive': '/drive' }[id] ?? ''}`,
+    exec: null,
     problem: '',
     ...overrides,
   }
@@ -89,6 +90,24 @@ describe('McpSettingsView', () => {
     await wrapper.get('[data-testid="settings-mcp-hive-drive-setup-copy"]').trigger('click')
     await flushPromises()
     expect(mocks.SetText).toHaveBeenLastCalledWith('[mcp_servers.hive-drive]\nurl = "http://127.0.0.1:4821/mcp/drive"')
+  })
+
+  // With a hive CLI at this app's version, Add writes hive mcp serve, and the snippet has to match it.
+  it('shows the hive mcp serve command when the catalogue resolved the drive to stdio', async () => {
+    const exec = ['/opt/bin/hive', '--data-dir', '/data/hive', 'mcp', 'serve', '--toolset', 'drive,layout']
+    mocks.mcpCatalogue.mockResolvedValue([
+      entry('hive-desktop'),
+      entry('hive-drive', { transport: 'stdio', command: exec.join(' '), exec }),
+    ])
+    const wrapper = await mountView()
+
+    expect(wrapper.get('[data-testid="settings-mcp-hive-drive"]').text()).toContain('Command')
+    expect(wrapper.get('[data-testid="settings-mcp-hive-drive-setup"]').text()).toBe(
+      'claude mcp add --scope user hive-drive -- /opt/bin/hive --data-dir /data/hive mcp serve --toolset drive,layout',
+    )
+    expect(wrapper.get('[data-testid="settings-mcp-hive-desktop-setup"]').text()).toBe(
+      'claude mcp add --scope user --transport http hive-desktop http://127.0.0.1:4821/mcp',
+    )
   })
 
   it('adds Hive Drive to the selected CLI user configuration', async () => {

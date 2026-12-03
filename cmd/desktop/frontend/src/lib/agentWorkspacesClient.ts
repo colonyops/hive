@@ -95,6 +95,8 @@ export interface MCPCatalogueEntry {
   transport: string
   /** What the entry launches: the command line for stdio, the URL for http/sse. */
   command: string
+  /** A stdio entry's argv, command first; null for http/sse. */
+  exec: string[] | null
   /** Why the entry will not work — a command that does not resolve on PATH. */
   problem: string
 }

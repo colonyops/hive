@@ -1310,7 +1310,10 @@ type MCPCatalogueItem struct {
 	// URL for http/sse. Nothing is enabled whose command the user could not
 	// read first (ADR a-workspace-declares-its-own-authority §5).
 	Command string `json:"command"`
-	Problem string `json:"problem"`
+	// Exec is a stdio entry's argv, command first, so a setup snippet can
+	// quote each word. Nil for http/sse.
+	Exec    []string `json:"exec"`
+	Problem string   `json:"problem"`
 }
 
 // MCPCatalogue lists the merged MCP catalogue — the choices a workspace
@@ -1328,6 +1331,7 @@ func (s *AgentWorkspacesService) MCPCatalogue(ctx context.Context) []MCPCatalogu
 			Shipped: e.Shipped, Stability: string(e.Stability), Shadows: e.Shadows,
 			Transport: string(e.Server.Transport),
 			Command:   resolvedCommandLine(e.Server),
+			Exec:      resolvedExec(e.Server),
 			Problem:   e.Problem,
 		})
 	}
@@ -1541,6 +1545,13 @@ func resolvedCommandLine(server mcpcatalog.Server) string {
 		return strings.Join(append([]string{server.Command}, server.Args...), " ")
 	}
 	return server.URL
+}
+
+func resolvedExec(server mcpcatalog.Server) []string {
+	if server.Transport != mcpcatalog.TransportStdio {
+		return nil
+	}
+	return append([]string{server.Command}, server.Args...)
 }
 
 // savedView re-reads the store after a manifest write and returns dir's fresh

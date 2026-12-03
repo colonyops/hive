@@ -55,6 +55,7 @@ const playwright: MCPCatalogueEntry = {
   shadows: '',
   transport: 'stdio',
   command: 'npx -y @playwright/mcp@latest',
+  exec: ['npx', '-y', '@playwright/mcp@latest'],
   problem: '',
 }
 

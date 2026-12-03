@@ -386,6 +386,8 @@ type agentMCPServerView struct {
 	// Command is what the entry launches: the command line for stdio, the URL
 	// for http/sse.
 	Command string `json:"command"`
+	// Exec is a stdio entry's argv, command first. Nil for http/sse.
+	Exec []string `json:"exec"`
 	// Problem reports why the entry will not work — a stdio command that does
 	// not resolve on PATH.
 	Problem string `json:"problem"`
@@ -398,7 +400,7 @@ func (ctrl *Controller) mcpCatalogueViews(r *http.Request) []agentMCPServerView 
 		out = append(out, agentMCPServerView{
 			ID: item.ID, Title: item.Title, Description: item.Description,
 			Shipped: item.Shipped, Stability: item.Stability, Shadows: item.Shadows,
-			Transport: item.Transport, Command: item.Command, Problem: item.Problem,
+			Transport: item.Transport, Command: item.Command, Exec: item.Exec, Problem: item.Problem,
 		})
 	}
 	return out

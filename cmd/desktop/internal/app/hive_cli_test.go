@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -52,6 +53,24 @@ func TestCataloguePicksStdioWhenHiveIsUsable(t *testing.T) {
 	assert.Equal(t, mcpcatalog.TransportStdio, byID["hive-drive"].Transport)
 	assert.Empty(t, byID["hive-drive"].URL)
 	assert.Equal(t, []string{"--data-dir", "/data/hive", "mcp", "serve", "--toolset", "drive,layout"}, byID["hive-drive"].Args)
+}
+
+// Settings builds its setup snippet from Exec, so it must be the argv the Add
+// button registers after "--".
+func TestCatalogueExecIsWhatAddDriveMCPRegisters(t *testing.T) {
+	t.Parallel()
+	svc := newTestAgentWorkspacesService(t, t.TempDir(), map[string]string{"claude": "true"})
+	svc.hiveCLI = fakeHiveCLI{path: "/opt/bin/hive", ok: true}
+	svc.hiveDataDir = func() string { return "/data/hive" }
+
+	_, args, err := driveMCPCommand("claude", "", svc.stdioServe(t.Context()))
+	require.NoError(t, err)
+	separator := slices.Index(args, "--")
+	require.GreaterOrEqual(t, separator, 0)
+
+	drive := mcpCatalogueItem(t, svc, "hive-drive")
+	assert.Equal(t, args[separator+1:], drive.Exec)
+	assert.Nil(t, mcpCatalogueItem(t, newTestAgentWorkspacesService(t, t.TempDir(), map[string]string{"claude": "true"}), "hive-drive").Exec)
 }
 
 func TestCatalogueKeepsHTTPWithoutAUsableHive(t *testing.T) {
