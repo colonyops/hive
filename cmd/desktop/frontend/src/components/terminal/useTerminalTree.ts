@@ -261,15 +261,18 @@ export function useTerminalTree(options: { pool: TerminalPool; active: () => boo
 
   // A pooled session's live tab set is fresher than its listing, but while its
   // attach is in flight the cached listing stands in so selecting a session does
-  // not collapse its subtree. A chat is one conversation, so its row is a leaf.
+  // not collapse its subtree. A chat that holds only its conversation is a leaf;
+  // once it holds another window or a view, its rows are how to reach each one.
   function buildWindowRows(row: TerminalSessionRow): TreeWindowRow[] {
-    if (isChat(row)) return []
-    const order = windowOrder(panelLayouts.layoutOf(row.id))
+    const layout = panelLayouts.layoutOf(row.id)
+    const rows = unorderedWindowRows(row)
+    if (isChat(row) && rows.length <= 1 && orderedTabs(layout).every(({ tab }) => windowIdOf(tab))) return []
+    const order = windowOrder(layout)
     const rank = (windowId: string): number => {
       const at = order.indexOf(windowId)
       return at < 0 ? order.length : at
     }
-    return unorderedWindowRows(row).sort((a, b) => rank(a.windowId) - rank(b.windowId))
+    return rows.sort((a, b) => rank(a.windowId) - rank(b.windowId))
   }
 
   function unorderedWindowRows(row: TerminalSessionRow): TreeWindowRow[] {

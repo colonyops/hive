@@ -44,7 +44,7 @@ import { focusedWindow, windowIdOfTab, windowOrder } from '../../lib/windowTabs'
 import { terminalTreeFocused } from '../../lib/terminalTree'
 import { usePanelLayouts } from '../../stores/usePanelLayouts'
 import { sessionAgeDays, useTerminalSessionAge } from '../../stores/useTerminalSessionAge'
-import type { TerminalSessionRow } from '../../stores/useTerminalSessions'
+import type { TerminalSessionGroup, TerminalSessionRow } from '../../stores/useTerminalSessions'
 import type { MenuEntry } from '@hive/ui/types/menu'
 import { appletIdOf } from '../../lib/appletTabs'
 import { useApplets } from '../../stores/useApplets'
@@ -177,6 +177,16 @@ function hostTitle(row: TerminalSessionRow): string {
 function terminalState(row: TerminalSessionRow): 'running' | 'stopped' | undefined {
   if (tree.rowRunning(row)) return 'running'
   return tree.rowIdle(row) ? 'stopped' : undefined
+}
+
+// A chat is picked to work in it, and its tabs are how to reach each part of it.
+function pickSession(
+  group: TerminalSessionGroup,
+  row: TerminalSessionRow,
+  pick: (row: TerminalSessionRow) => void,
+): void {
+  if (group.kind === 'chats') view.sessionExpansion.unfold(row)
+  pick(row)
 }
 
 function runWindowAction(row: TerminalSessionRow, windowId: string, entryID: string): void {
@@ -497,9 +507,9 @@ function foldedNeedsApproval(row: TerminalSessionRow): boolean {
                     :data-tree-key="`s:${row.id}`"
                     :data-attached="row.slug === pool.activeSlug"
                     :data-offline="row.offline || undefined"
-                    @click="!row.offline && nav.clickSession(row)"
-                    @keydown.enter.self.prevent="!row.offline && nav.enterSession(row)"
-                    @keydown.space.self.prevent="!row.offline && nav.enterSession(row)"
+                    @click="!row.offline && pickSession(group, row, nav.clickSession)"
+                    @keydown.enter.self.prevent="!row.offline && pickSession(group, row, nav.enterSession)"
+                    @keydown.space.self.prevent="!row.offline && pickSession(group, row, nav.enterSession)"
                     @contextmenu.prevent="!row.offline && menus.toggleRow(row, $event)"
                   >
                     <span

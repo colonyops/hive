@@ -3225,6 +3225,63 @@ describe('TerminalMode', () => {
       wrapper.unmount()
     })
 
+    function chatItems(wrapper: { findAll: (s: string) => DOMWrapper<Element>[] }, rowKey: string): string[] {
+      const id = rowKey.slice(2)
+      return wrapper
+        .findAll('[data-tree-key]')
+        .map((row) => row.attributes('data-tree-key')!)
+        .filter((key) => key.startsWith(`w:${id}:`) || key.startsWith(`v:${id}:`))
+    }
+
+    it('lists every tab of a chat that holds more than its conversation, and selects the active one', async () => {
+      const { wrapper } = await mountWithPinnedChat()
+      const row = chatRows(wrapper)[0]
+      const rowKey = row.attributes('data-tree-key')!
+
+      await row.trigger('click')
+      await flushPromises()
+
+      const id = rowKey.slice(2)
+      expect(chatItems(wrapper, rowKey)).toEqual([`w:${id}:@1`, `w:${id}:@2`])
+      expect(wrapper.get(`[data-tree-key="w:${id}:@1"]`).attributes('data-active')).toBe('true')
+      wrapper.unmount()
+    })
+
+    it('lists the conversation beside a view the chat opened', async () => {
+      const session = fakeSession()
+      session.tabs.value = session.tabs.value.slice(0, 1)
+      const { wrapper } = await mountWithPinnedChat(session)
+      const row = chatRows(wrapper)[0]
+      const rowKey = row.attributes('data-tree-key')!
+      const id = rowKey.slice(2)
+
+      await row.trigger('click')
+      await flushPromises()
+      usePanelLayouts().apply(id, (layout) => openTab(layout, viewTab('docs')))
+      await flushPromises()
+
+      expect(chatItems(wrapper, rowKey)).toEqual([`w:${id}:@1`, `v:${id}:docs`])
+      wrapper.unmount()
+    })
+
+    it('unfolds a folded chat when it is picked', async () => {
+      const { wrapper } = await mountWithPinnedChat()
+      const row = chatRows(wrapper)[0]
+      const rowKey = row.attributes('data-tree-key')!
+      await row.trigger('click')
+      await flushPromises()
+      await row.get('[data-testid="terminal-session-fold"]').trigger('click')
+      expect(chatItems(wrapper, rowKey)).toEqual([])
+      await wrapper.get('[data-testid="terminal-scratch-heading"]').trigger('click')
+      await flushPromises()
+
+      await chatRows(wrapper)[0].trigger('click')
+      await flushPromises()
+
+      expect(chatItems(wrapper, rowKey)).toHaveLength(2)
+      wrapper.unmount()
+    })
+
     // The sweep answers whether tmux is holding the chat, the way it does for the
     // scratch terminal: hive's status projection has no row for either.
     it('reads its liveness off the window sweep rather than hive’s statuses', async () => {
