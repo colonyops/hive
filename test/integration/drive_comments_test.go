@@ -101,6 +101,41 @@ func TestDriveCommentsFollowPushesAndAnswerFromTheCLI(t *testing.T) {
 		assert.NotEmpty(t, author["agent"], "a token-written reply names its token")
 	})
 
+	// An agent handed only the link, in a directory with no repository space.
+	t.Run("a share link reaches the document and its threads", func(t *testing.T) {
+		lines, err := h.RunJSONLinesInDir(workDir, "drive", "share", "plans/ship.md", "--json")
+		require.NoError(t, err)
+		require.Len(t, lines, 1)
+		link, _ := lines[0]["url"].(string)
+		require.NotEmpty(t, link)
+		elsewhere := t.TempDir()
+
+		resolved, err := h.RunJSONLinesInDir(elsewhere, "drive", "resolve", "--json", link)
+		require.NoError(t, err)
+		require.Len(t, resolved, 1)
+		assert.Equal(t, owner+"/"+repo, resolved[0]["space"])
+		assert.Equal(t, "plans/ship.md", resolved[0]["path"])
+
+		all, err := h.RunJSONLinesInDir(elsewhere, "drive", "comments", "--json", "--all", link)
+		require.NoError(t, err)
+		require.Len(t, all, 1)
+		id, _ := all[0]["id"].(string)
+		suffix := id[len(id)-8:]
+
+		out, err := h.RunInDir(elsewhere, "drive", "comments", "reopen", link, suffix)
+		require.NoError(t, err, out)
+		out, err = h.RunInDir(elsewhere, "drive", "comments", "reply", link, suffix, "From the link.")
+		require.NoError(t, err, out)
+		open, err := h.RunJSONLinesInDir(elsewhere, "drive", "comments", "--json", link)
+		require.NoError(t, err)
+		require.Len(t, open, 1)
+		comments, _ := open[0]["comments"].([]any)
+		require.Len(t, comments, 3)
+
+		out, err = h.RunInDir(elsewhere, "drive", "comments", "resolve", link, suffix)
+		require.NoError(t, err, out)
+	})
+
 	t.Run("the text list shows the thread", func(t *testing.T) {
 		out, err := h.RunStdoutInDir(workDir, "drive", "comments", "--all", "plans/ship.md")
 		require.NoError(t, err)

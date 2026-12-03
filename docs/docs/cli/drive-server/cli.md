@@ -68,12 +68,14 @@ hive drive share plans/ship.md --expires 7d
 
 This prints a public link. The document must already be on the server. See [Share links](sharing.md).
 
+`hive drive resolve <share-url>` prints the server, space, and path a link points at. `hive drive comments` takes the link too. See [Comments](comments.md#from-a-share-link).
+
 ## Options
 
 | Flag | Commands | Effect |
 | --- | --- | --- |
 | `--drive-server` | push, pull, share | The server URL or host. |
-| `--json` | push, pull, share | One JSON object per path, with `path`, `action`, and `error`. |
+| `--json` | push, pull, share, resolve | One JSON object per path, with `path`, `action`, and `error`. |
 | `--force` | push | Upload documents that did not change. |
 | `--expires` | share | `1d`, `7d`, or `30d`. |
 | `--token-stdin` | login | Read the token from one line of stdin. |
