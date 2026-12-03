@@ -37,12 +37,12 @@ import BaseButton from '@hive/ui/components/ui/BaseButton.vue'
 import RenameDialog from '@hive/ui/components/ui/RenameDialog.vue'
 import IconButton from '@hive/ui/components/ui/IconButton.vue'
 import { appletIdOf, appletTab, appletTabOfId } from '../lib/appletTabs'
-import { useApplets } from '../stores/useApplets'
 import { useAgentWorkspaces } from '../stores/useAgentWorkspaces'
 import { useAgentSessionsAll } from '../stores/useAgentSessionsAll'
 import { useDriveRoute } from '../composables/useDriveRoute'
 import { useWailsEvent } from '../composables/useWailsEvent'
 import { useChatPanels } from './agents/useChatPanels'
+import { useSessionTabLabel } from './panels/sessionTabRows'
 import { useSessionLayout } from './panels/useSessionLayout'
 import {
   closePanelRule,
@@ -67,6 +67,7 @@ import {
   closePanel,
   closeTab,
   focusPanel,
+  focusTab,
   openTab,
   panelWithTab,
   panelsOf,
@@ -213,12 +214,13 @@ onBeforeUnmount(() => viewKeys.setOwned('chats', false))
 const paneShown = computed(() => (paneWindowId.value ? !!panels.windowPanel.value : true))
 const paneRegionPanel = computed(() => panels.windowPanel.value ?? panels.statusPanel.value)
 
+const viewTabLabel = useSessionTabLabel()
+
 function tabLabel(tab: PanelTab): string {
   if (windowIdOf(tab)) return openChat.value?.name || 'Chat'
-  return applets.tabTitle(tab) ?? viewOfTab(tab)?.label ?? tab.id
+  return viewTabLabel(tab)
 }
 
-const applets = useApplets()
 const chatSlug = computed(() => openChat.value?.slug ?? '')
 
 function openAppletIn(id: string, panelId: string): void {
@@ -570,6 +572,17 @@ async function handleSidebarSelectSession(session: AgentSession): Promise<void> 
   if (paneStatus.value === 'live' && openSessionId.value === session.id) return
   await resumeRow(session)
   void reloadRecents()
+}
+
+// A tab row writes to its chat's own layout, so it works on a chat that is not
+// in the pane yet: the resume then opens on that tab.
+async function handleSidebarSelectTab(session: AgentSession, tabId: string): Promise<void> {
+  chatLayouts.apply(session.id, (current) => focusTab(current, tabId))
+  await handleSidebarSelectSession(session)
+}
+
+function handleSidebarCloseTab(session: AgentSession, panelId: string, tabId: string): void {
+  chatLayouts.apply(session.id, (current) => closeTab(current, panelId, tabId))
 }
 
 // A schedule that fires starts a chat nobody clicked for, so the tree only
@@ -1023,6 +1036,8 @@ onBeforeUnmount(() => {
         :starting-session="startingSession"
         :session-activity="sessionActivity"
         @select-session="handleSidebarSelectSession"
+        @select-tab="handleSidebarSelectTab"
+        @close-tab="handleSidebarCloseTab"
         @request-new-session="handleNewSessionRequest"
         @start-session="handleStartSessionIn"
         @select-workspace="selectWorkspace"

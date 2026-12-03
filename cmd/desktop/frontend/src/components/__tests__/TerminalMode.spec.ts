@@ -1,5 +1,5 @@
 import { moveTab, openTab, panelsOf } from '../../lib/panelLayout'
-import { usePanelLayouts } from '../../stores/usePanelLayouts'
+import { useChatPanelLayouts, usePanelLayouts } from '../../stores/usePanelLayouts'
 import { windowTab } from '../../lib/windowTabs'
 import { useSessionTabHost } from '../../stores/useSessionTabHost'
 import { viewTab } from '../terminal/panelViews'
@@ -3344,6 +3344,24 @@ describe('TerminalMode', () => {
         'tasks',
       )
       expect(wrapper.find('[data-testid="panel-view-tasks"]').exists()).toBe(true)
+      wrapper.unmount()
+    })
+
+    it('lists the views the chat opened in Chats, which keeps them under the chat id', async () => {
+      const session = fakeSession()
+      session.tabs.value = session.tabs.value.slice(0, 1)
+      const { wrapper } = await mountWithPinnedChat(session)
+      const row = chatRows(wrapper)[0]
+      const rowKey = row.attributes('data-tree-key')!
+      const id = rowKey.slice(2)
+
+      await row.trigger('click')
+      await flushPromises()
+      useChatPanelLayouts().apply(chat.id, (layout) => openTab(openTab(layout, viewTab('docs')), viewTab('tasks')))
+      await flushPromises()
+
+      expect(chatItems(wrapper, rowKey)).toEqual([`w:${id}:@1`, `v:${id}:docs`, `v:${id}:tasks`])
+      expect(wrapper.get(`[data-tree-key="v:${id}:tasks"]`).attributes('data-active')).toBe('true')
       wrapper.unmount()
     })
 

@@ -2,6 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AgentsSidebar from '../AgentsSidebar.vue'
 import type { AgentSchedule, AgentSession, AgentWorkspace } from '../../lib/agentWorkspacesClient'
+import { newPanelLayout, openTab } from '../../lib/panelLayout'
+import { windowTab } from '../../lib/windowTabs'
+import { useChatPanelLayouts } from '../../stores/usePanelLayouts'
+import { viewTab } from '../terminal/panelViews'
 
 // Two workspaces and one session belonging to each, standing in for the
 // wire responses AgentWorkspacesClient normally decodes. Demo B's chat is
@@ -807,6 +811,65 @@ describe('AgentsSidebar', () => {
     expect(rows[1].find('[data-testid="agents-sidebar-session-scheduled"]').exists()).toBe(true)
     expect(rows[1].attributes('title')).toContain('Started by schedule weekly-summary')
     expect(rows[0].attributes('title')).not.toContain('Started by schedule')
+  })
+
+  describe("a chat's tabs", () => {
+    // Chat '2' holds its conversation, then Drive, then Tasks in front.
+    function seedTabs(): void {
+      const layouts = useChatPanelLayouts()
+      layouts.apply('2', () =>
+        openTab(openTab(openTab(newPanelLayout(), windowTab('@2')), viewTab('docs')), viewTab('tasks')),
+      )
+    }
+
+    beforeEach(() => {
+      const layouts = useChatPanelLayouts()
+      layouts.forget('1')
+      layouts.forget('2')
+    })
+
+    function tabRows(wrapper: Awaited<ReturnType<typeof mountSidebar>>) {
+      return wrapper.findAll('[data-testid="agents-sidebar-tab-row"]')
+    }
+
+    it('lists each view a chat holds under it, and no row for the conversation', async () => {
+      seedTabs()
+      const wrapper = await mountSidebar()
+      const rows = tabRows(wrapper)
+
+      expect(rows.map((row) => row.attributes('data-view-kind'))).toEqual(['docs', 'tasks'])
+      expect(rows.map((row) => row.attributes('data-session-id'))).toEqual(['2', '2'])
+      expect(rows.map((row) => row.text())).toEqual(['Drive', 'Tasks'])
+    })
+
+    it('draws a chat with only its conversation as a single row', async () => {
+      useChatPanelLayouts().apply('1', () => openTab(newPanelLayout(), windowTab('@1')))
+      const wrapper = await mountSidebar()
+      expect(tabRows(wrapper)).toHaveLength(0)
+    })
+
+    it('marks the front tab of the open chat, and no tab of a chat that is not open', async () => {
+      seedTabs()
+      const open = await mountSidebar({ openSessionId: '2' })
+      expect(tabRows(open).map((row) => row.attributes('data-active'))).toEqual(['false', 'true'])
+
+      const closed = await mountSidebar({ openSessionId: '1' })
+      expect(tabRows(closed).map((row) => row.attributes('data-active'))).toEqual(['false', 'false'])
+    })
+
+    it('asks to open the chat on a tab, and to close one, without opening its chat', async () => {
+      seedTabs()
+      const wrapper = await mountSidebar()
+      const [drive, tasks] = tabRows(wrapper)
+
+      await drive.trigger('click')
+      await tasks.get('[data-testid="agents-sidebar-tab-close"]').trigger('click')
+
+      const session = recentFixtures[0]
+      expect(wrapper.emitted('select-tab')).toEqual([[session, 'docs']])
+      expect(wrapper.emitted('close-tab')).toEqual([[session, 'p0', 'tasks']])
+      expect(wrapper.emitted('select-session')).toBeUndefined()
+    })
   })
 
   it('exposes focus() for the global keymap handle', async () => {

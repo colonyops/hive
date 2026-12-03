@@ -287,7 +287,9 @@ export function useAppMode(
   // which is the fallback with no chat open.
   const viewDriveScope = computed<DriveScope | null>(() => {
     if (codeDrive.value) {
-      return docsScopeOf(codeLayouts.layoutOf(codeDrive.value.session)) ?? { ...codeDrive.value, path: null }
+      const chat = recents.value.some((row) => row.id === codeDrive.value?.session)
+      const layout = (chat ? chatLayouts : codeLayouts).layoutOf(codeDrive.value.session)
+      return docsScopeOf(layout) ?? { ...codeDrive.value, path: null }
     }
     if (!agentsActive.value) return null
     const session = routeChatId.value

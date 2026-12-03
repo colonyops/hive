@@ -1,5 +1,5 @@
 import { useStorage, watchDebounced } from '@vueuse/core'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { Report } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/layoutservice'
 import { toLayoutReport } from '../lib/layoutReport'
 import { createLogger } from '../lib/log'
@@ -14,7 +14,18 @@ const log = createLogger('panel-layouts')
  * in lib/panelLayout; this owns where the result lives, and it persists so a
  * restart restores it.
  */
-function definePanelLayouts(name: string, storageKey: string, kind: 'code' | 'chats') {
+interface LinkedLayouts {
+  layoutOf(key: string): PanelLayout
+  apply(key: string, rule: (layout: PanelLayout) => PanelLayout): void
+  has(key: string): boolean
+}
+
+function definePanelLayouts(
+  name: string,
+  storageKey: string,
+  kind: 'code' | 'chats',
+  linkedStore?: () => LinkedLayouts,
+) {
   return defineStore(name, () => {
     const layouts = useStorage<Record<string, PanelLayout>>(storageKey, {}, undefined, { shallow: true })
     const fresh = newPanelLayout()
@@ -34,17 +45,48 @@ function definePanelLayouts(name: string, storageKey: string, kind: 'code' | 'ch
       { debounce: 50, immediate: true },
     )
 
-    function layoutOf(key: string): PanelLayout {
+    // Keys whose layout another store holds, by the key it holds them under.
+    const links = shallowRef(new Map<string, string>())
+
+    function ownLayoutOf(key: string): PanelLayout {
       const stored = layouts.value[key]
       return isPanelLayout(stored) ? stored : fresh
     }
 
+    function layoutOf(key: string): PanelLayout {
+      const linked = links.value.get(key)
+      return linked !== undefined && linkedStore ? linkedStore().layoutOf(linked) : ownLayoutOf(key)
+    }
+
     function apply(key: string, rule: (layout: PanelLayout) => PanelLayout): void {
-      const current = layoutOf(key)
+      const linked = links.value.get(key)
+      if (linked !== undefined && linkedStore) {
+        linkedStore().apply(linked, rule)
+        return
+      }
+      const current = ownLayoutOf(key)
       const next = rule(current)
       if (next !== current) layouts.value = { ...layouts.value, [key]: next }
     }
 
+    /**
+     * Hands each key's layout to the linked store, under the key given for it.
+     * A layout this store already held moves over once, unless the linked store
+     * has its own.
+     */
+    function link(next: ReadonlyMap<string, string>): void {
+      const target = linkedStore?.()
+      if (!target) return
+      for (const [key, linked] of next) {
+        const own = layouts.value[key]
+        if (!isPanelLayout(own)) continue
+        if (!target.has(linked)) target.apply(linked, () => own)
+        forget(key)
+      }
+      links.value = new Map(next)
+    }
+
+    // The linked store owns the lifecycle of what it holds: a linked key forgets nothing here.
     function forget(key: string): void {
       if (!(key in layouts.value)) return
       const { [key]: _gone, ...rest } = layouts.value
@@ -78,6 +120,8 @@ function definePanelLayouts(name: string, storageKey: string, kind: 'code' | 'ch
     return {
       layoutOf,
       apply,
+      link,
+      has: (key: string) => isPanelLayout(layouts.value[key]),
       forget,
       retain,
       closeTabEverywhere,
@@ -89,7 +133,17 @@ function definePanelLayouts(name: string, storageKey: string, kind: 'code' | 'ch
   })
 }
 
-export const usePanelLayouts = definePanelLayouts('panelLayouts', 'hive.code.panel-layouts', 'code')
-
-/** Chats keeps its own map: a chat pinned to Code shares its id, and Code's sweep drops keys it does not know. */
+/**
+ * Chats holds every chat's layout, by chat id, which is also what an agent's
+ * layout_get reads. Code shows a pinned chat under its tmux slug and links that
+ * slug here, so a chat has one set of tabs in both areas. Code's sweep drops
+ * keys it does not know, which is why the maps stay apart.
+ */
 export const useChatPanelLayouts = definePanelLayouts('chatPanelLayouts', 'hive.chats.panel-layouts', 'chats')
+
+export const usePanelLayouts = definePanelLayouts(
+  'panelLayouts',
+  'hive.code.panel-layouts',
+  'code',
+  useChatPanelLayouts,
+)

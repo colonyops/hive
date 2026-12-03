@@ -3,6 +3,7 @@ import { useToasts } from '../composables/useToasts'
 import { useWailsEvent } from '../composables/useWailsEvent'
 import { errorText } from '../lib/appError'
 import { defineStore } from './defineStore'
+import { usePanelLayouts } from './usePanelLayouts'
 import { useAgentSessionsAll } from './useAgentSessionsAll'
 import { useAgentWorkspaces } from './useAgentWorkspaces'
 import type { TerminalSessionRow } from './useTerminalSessions'
@@ -41,6 +42,18 @@ export const useTerminalPinnedChats = defineStore('terminalPinnedChats', () => {
       .sort((a, b) => a.pinnedAt - b.pinnedAt || a.id.localeCompare(b.id)),
   )
   const pinnedIds = computed(() => pinnedSessions.value.map((session) => session.id))
+
+  // Every listed chat, not only the pinned ones: a chat unpinned while Code
+  // still shows it must keep reading the same tabs.
+  watch(
+    recents,
+    (sessions) => {
+      usePanelLayouts().link(
+        new Map(sessions.filter((session) => session.slug).map((session) => [session.slug, session.id])),
+      )
+    },
+    { immediate: true },
+  )
 
   // Pins from before the record held them. They are imported once, after the
   // listing loads, because the import needs the client the listing probes for.
