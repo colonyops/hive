@@ -47,6 +47,7 @@ const demo: AgentWorkspace = {
   notice: '',
   path: '',
   external: false,
+  schedulesAllowed: true,
 }
 
 const playwright: MCPCatalogueEntry = {
@@ -372,6 +373,53 @@ describe('AgentWorkspaceEditor', () => {
 
     el<HTMLButtonElement>('agent-workspace-editor-delete-confirm-confirm')!.click()
     expect(wrapper.emitted('delete')).toEqual([['hive~0a1b2c3d']])
+    wrapper.unmount()
+  })
+
+  it("lists an external workspace's schedules and runs them only after the machine opt-in", async () => {
+    const external = {
+      ...demo,
+      dir: 'hive~0a1b2c3d',
+      path: '/code/repo/hive',
+      external: true,
+      schedulesAllowed: false,
+      schedules: [schedule()],
+    }
+    const setSchedulesAllowed = vi.fn((dir: string, allowed: boolean) =>
+      Promise.resolve({ ...external, dir, schedulesAllowed: allowed }),
+    )
+    mocks.client = { setSchedulesAllowed }
+    await useAgentWorkspaces().ready()
+    const wrapper = mountEditor(external)
+    await wrapper.vm.$nextTick()
+
+    expect(el('agent-workspace-editor-external-schedule')!.textContent).toContain('Weekly summary')
+    expect(el('agent-workspace-editor-schedules-off')).not.toBeNull()
+
+    el<HTMLButtonElement>('agent-workspace-editor-schedules-allow')!.click()
+    await wrapper.vm.$nextTick()
+    const confirm = el<HTMLElement>('agent-workspace-editor-schedules-confirm')!
+    expect(confirm.textContent).toContain('/code/repo/hive')
+    expect(confirm.textContent).toContain('on this machine only')
+    expect(setSchedulesAllowed).not.toHaveBeenCalled()
+
+    el<HTMLButtonElement>('agent-workspace-editor-schedules-confirm-confirm')!.click()
+    await flushPromises()
+    expect(setSchedulesAllowed).toHaveBeenCalledWith('hive~0a1b2c3d', true)
+    expect(el('agent-workspace-editor-schedules-confirm')).toBeNull()
+    expect(el('agent-workspace-editor-schedules-allowed')!.textContent).toContain('Runs on this machine')
+
+    el<HTMLButtonElement>('agent-workspace-editor-schedules-stop')!.click()
+    await flushPromises()
+    expect(setSchedulesAllowed).toHaveBeenLastCalledWith('hive~0a1b2c3d', false)
+    expect(el('agent-workspace-editor-schedules-off')).not.toBeNull()
+    wrapper.unmount()
+  })
+
+  it('shows no schedules section for an external workspace without schedules', async () => {
+    const wrapper = mountEditor({ ...demo, dir: 'x~1', path: '/code/x', external: true, schedulesAllowed: false })
+    await wrapper.vm.$nextTick()
+    expect(el('agent-workspace-editor-external-schedules')).toBeNull()
     wrapper.unmount()
   })
 

@@ -43,7 +43,7 @@ const emit = defineEmits<{
   delete: [dir: string]
 }>()
 
-const { root, editor, presets, openWorkspaceInEditor, revealWorkspace } = useAgentWorkspaces()
+const { root, editor, presets, openWorkspaceInEditor, revealWorkspace, setSchedulesAllowed } = useAgentWorkspaces()
 
 const creating = computed(() => !props.workspace)
 const external = computed(() => !!props.workspace?.external)
@@ -157,6 +157,28 @@ const valid = computed(
 const confirming = ref(false)
 const discarding = ref(false)
 
+// The sheet holds a snapshot of the workspace, so the opt-in keeps its own
+// copy and takes the answer from the returned view.
+const schedulesAllowed = seedRef(() => props.workspace?.schedulesAllowed ?? true)
+const allowingSchedules = ref(false)
+const trustBusy = ref(false)
+const trustError = ref<string | null>(null)
+
+async function changeSchedulesAllowed(allowed: boolean): Promise<void> {
+  if (trustBusy.value) return
+  trustBusy.value = true
+  trustError.value = null
+  try {
+    const view = await setSchedulesAllowed(props.workspace!.dir, allowed)
+    schedulesAllowed.value = view.schedulesAllowed
+    allowingSchedules.value = false
+  } catch (failure) {
+    trustError.value = failure instanceof Error ? failure.message : 'The schedules setting did not change.'
+  } finally {
+    trustBusy.value = false
+  }
+}
+
 function submit(): void {
   if (props.busy || confirming.value || schedules.draft || external.value || !valid.value) return
   emit('save', {
@@ -173,7 +195,7 @@ function submit(): void {
 // Escape and the backdrop step back one surface: off the schedule page while
 // one is open, and out of the sheet otherwise.
 function cancel(): void {
-  if (props.busy || confirming.value || discarding.value) return
+  if (props.busy || confirming.value || discarding.value || allowingSchedules.value) return
   if (schedules.draft) schedules.close()
   else closeSheet()
 }
@@ -205,8 +227,8 @@ onMounted(async () => {
     header-size="lg"
     testid="agent-workspace-editor"
     :default-size="520"
-    :close-on-escape="!confirming && !discarding && !schedules.draft?.removing"
-    :close-on-backdrop="!confirming && !discarding"
+    :close-on-escape="!confirming && !discarding && !allowingSchedules && !schedules.draft?.removing"
+    :close-on-backdrop="!confirming && !discarding && !allowingSchedules"
     @close="cancel"
   >
     <template v-if="schedules.draft" #icon>
@@ -245,7 +267,7 @@ onMounted(async () => {
     <div
       v-else
       class="flex flex-col gap-7 transition-opacity"
-      :class="{ 'pointer-events-none opacity-45': confirming || discarding }"
+      :class="{ 'pointer-events-none opacity-45': confirming || discarding || allowingSchedules }"
     >
       <!-- Above the open/reveal actions on purpose: the fix is in the file,
            and those two buttons are what reach it. -->
@@ -304,9 +326,9 @@ onMounted(async () => {
           testid="agent-workspace-editor-external-problem"
         />
         <p class="leading-relaxed text-text-2">
-          This workspace lives outside the workspace root and is managed there. Hive starts chats in it and runs the
-          schedules its agent-workspace.yaml declares, but writes nothing into the directory: no MCP config, skills, or
-          AGENTS files, and no edits to the manifest. Edit agent-workspace.yaml in the directory to change it.
+          This workspace lives outside the workspace root and is managed there. Hive starts chats in it, but writes
+          nothing into the directory: no MCP config, skills, or AGENTS files, and no edits to the manifest. Edit
+          agent-workspace.yaml in the directory to change it.
         </p>
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
           <dt class="text-text-4">Name</dt>
@@ -316,6 +338,58 @@ onMounted(async () => {
             {{ workspace!.command }}
           </dd>
         </dl>
+        <section
+          v-if="workspace!.schedules.length > 0"
+          class="flex flex-col gap-2 border-t border-border pt-3"
+          data-testid="agent-workspace-editor-external-schedules"
+        >
+          <h3 class="text-xs font-medium tracking-wide text-text-3 uppercase">Schedules</h3>
+          <ul class="flex flex-col gap-1">
+            <li
+              v-for="schedule in workspace!.schedules"
+              :key="schedule.id"
+              class="flex items-baseline justify-between gap-3"
+              data-testid="agent-workspace-editor-external-schedule"
+            >
+              <span class="text-text-1">{{ schedule.name || schedule.id }}</span>
+              <span class="font-mono text-xs text-text-3">{{ schedule.cron }}</span>
+            </li>
+          </ul>
+          <div class="flex items-center gap-2.5">
+            <template v-if="schedulesAllowed">
+              <span class="text-text-2" data-testid="agent-workspace-editor-schedules-allowed"
+                >Runs on this machine</span
+              >
+              <div class="flex-1" />
+              <BaseButton
+                variant="secondary"
+                size="sm"
+                :busy="trustBusy"
+                data-testid="agent-workspace-editor-schedules-stop"
+                @click="changeSchedulesAllowed(false)"
+                >Stop</BaseButton
+              >
+            </template>
+            <template v-else>
+              <span class="text-text-3" data-testid="agent-workspace-editor-schedules-off">Off on this machine</span>
+              <div class="flex-1" />
+              <BaseButton
+                variant="secondary"
+                size="sm"
+                :disabled="trustBusy || allowingSchedules"
+                data-testid="agent-workspace-editor-schedules-allow"
+                @click="allowingSchedules = true"
+                >Allow on this machine…</BaseButton
+              >
+            </template>
+          </div>
+          <InlineError
+            v-if="trustError && !allowingSchedules"
+            variant="line"
+            :message="trustError"
+            testid="agent-workspace-editor-schedules-error"
+          />
+        </section>
       </div>
 
       <div v-if="!external" class="flex flex-col gap-3">
@@ -432,6 +506,19 @@ onMounted(async () => {
         testid="agent-workspace-editor-delete-confirm"
         @confirm="emit('delete', workspace!.dir)"
         @cancel="confirming = false"
+      />
+      <InlineConfirm
+        v-else-if="allowingSchedules"
+        class="-mx-4.5 -my-3.25"
+        title="Run this workspace's schedules on this machine?"
+        :description="`The agent-workspace.yaml in ${workspace!.path} can change, so anyone who can change it changes what runs here unattended. Hive stores this choice on this machine only.`"
+        confirm-label="Allow"
+        cancel-label="Cancel"
+        :busy="trustBusy"
+        :error="trustError"
+        testid="agent-workspace-editor-schedules-confirm"
+        @confirm="changeSchedulesAllowed(true)"
+        @cancel="allowingSchedules = false"
       />
       <InlineConfirm
         v-else-if="discarding"

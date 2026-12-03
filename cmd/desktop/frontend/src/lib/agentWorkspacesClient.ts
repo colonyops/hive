@@ -41,6 +41,8 @@ export interface AgentWorkspace {
   path: string
   /** Registered from outside the root: Hive launches chats there but never writes into it. */
   external: boolean
+  /** Whether the scheduler may run the manifest's schedules. Always true for a workspace under the root. */
+  schedulesAllowed: boolean
 }
 
 /** A starter command template the editor offers. */
@@ -310,6 +312,8 @@ export interface AgentWorkspacesClient {
   /** Registers a directory outside the root that already holds an agent-workspace.yaml. */
   addExternalWorkspace(path: string): Promise<AgentWorkspace>
   updateWorkspace(request: WorkspaceEditRequest): Promise<AgentWorkspace>
+  /** Allows or stops an external workspace's schedules on this machine. */
+  setSchedulesAllowed(dir: string, allowed: boolean): Promise<AgentWorkspace>
   deleteWorkspace(dir: string): Promise<void>
   /** Launches the configured editor on the workspace directory, detached. */
   openWorkspaceInEditor(dir: string): Promise<void>
@@ -406,6 +410,11 @@ export function createAgentWorkspacesClient(endpoint: AgentsEndpoint): AgentWork
     async updateWorkspace(request) {
       const body = await post<AgentWorkspace>('/workspaces/update', request)
       if (!body) throw new AgentRequestError('the workspace was not updated', '')
+      return normalizeWorkspace(body)
+    },
+    async setSchedulesAllowed(dir, allowed) {
+      const body = await post<AgentWorkspace>('/workspaces/schedules-allowed', { dir, allowed })
+      if (!body) throw new AgentRequestError('the schedules setting did not change', '')
       return normalizeWorkspace(body)
     },
     async openWorkspace(dir) {
@@ -532,6 +541,7 @@ function emptyWorkspace(dir: string): AgentWorkspace {
     notice: '',
     path: '',
     external: false,
+    schedulesAllowed: true,
   }
 }
 
@@ -548,6 +558,7 @@ function normalizeWorkspace(w: AgentWorkspace): AgentWorkspace {
     context: w.context ?? '',
     path: w.path ?? '',
     external: w.external ?? false,
+    schedulesAllowed: w.schedulesAllowed ?? !w.external,
   }
 }
 

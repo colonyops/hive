@@ -167,6 +167,12 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     return view
   }
 
+  async function setSchedulesAllowed(dir: string, allowed: boolean): Promise<AgentWorkspace> {
+    const view = await requireClient().setSchedulesAllowed(dir, allowed)
+    workspaces.value = workspaces.value.map((w) => (w.dir === view.dir ? view : w))
+    return view
+  }
+
   // The MCP catalogue is loaded on demand — the workspace editor is its only
   // reader — and refreshed in place by an import or removal, whose responses
   // carry the merged set so no second round trip is needed.
@@ -286,6 +292,7 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     createWorkspace,
     addExternalWorkspace,
     updateWorkspace,
+    setSchedulesAllowed,
     deleteWorkspace,
     reloadMCPCatalogue,
     importMCPServers,

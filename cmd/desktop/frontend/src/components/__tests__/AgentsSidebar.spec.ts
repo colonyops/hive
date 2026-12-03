@@ -20,6 +20,7 @@ const workspaceFixtures: AgentWorkspace[] = [
     notice: '',
     path: '',
     external: false,
+    schedulesAllowed: true,
   },
   {
     dir: 'demo-b',
@@ -34,6 +35,7 @@ const workspaceFixtures: AgentWorkspace[] = [
     notice: '',
     path: '',
     external: false,
+    schedulesAllowed: true,
   },
 ]
 
