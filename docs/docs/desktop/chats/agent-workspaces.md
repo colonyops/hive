@@ -52,6 +52,8 @@ full text.
 
 Create several named chats inside a workspace and use the sidebar to see whether each agent is working, needs approval, is running, or is stopped.
 
+A chat with Drive, Tasks, or applet tabs open lists each tab under its row. Select a tab's row to open the chat on that tab.
+
 Stopping an agent keeps its chat record. Restarting a stopped chat resumes the conversation when its command and agent support it. You can also rename or delete a chat, filter the sidebar, and open recent chats from the command palette.
 
 Drag image files or paste clipboard screenshots into a chat's terminal to give
@@ -196,4 +198,4 @@ A repository with no documents yet links to the setup in **Settings ▸ MCP serv
 
 ## Use a chat in Code
 
-Pin a chat to the Code session tree when you want it beside repository terminals. Use **Pin to Code** on a chat's row menu, or check **Pin to Code** in the New chat dialog to pin it when it starts. It attaches to the same tmux session from either area. Unpinning it does not stop the agent. An applet (`hive.startChat`, `hive.pinChat`), an agent with **Hive Chats**, or `hive dt chat create --pin-to-code` and `hive dt chat pin put <id>` can start and pin chats too.
+Pin a chat to the Code session tree when you want it beside repository terminals. Use **Pin to Code** on a chat's row menu, or check **Pin to Code** in the New chat dialog to pin it when it starts. It attaches to the same tmux session from either area and keeps one set of tabs: a Drive or Tasks tab opened in Chats shows in Code too, and the reverse. Unpinning it does not stop the agent. An applet (`hive.startChat`, `hive.pinChat`), an agent with **Hive Chats**, or `hive dt chat create --pin-to-code` and `hive dt chat pin put <id>` can start and pin chats too.
