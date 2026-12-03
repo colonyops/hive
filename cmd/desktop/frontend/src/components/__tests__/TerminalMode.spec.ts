@@ -16,6 +16,8 @@ import { useTerminalShowWindows } from '../../stores/useTerminalShowWindows'
 import { useTerminalStatusBar } from '../../stores/useTerminalStatusBar'
 import { resetTerminalWindowListingsForTests } from '../../composables/useTerminalWindowListings'
 import { useAgentSessionsAll } from '../../stores/useAgentSessionsAll'
+import { useTasks } from '../../stores/useTasks'
+import { focusedTab } from '../../lib/panelLayout'
 import {
   resetAttachedTerminalWindowsForTests,
   useAttachedTerminalWindows,
@@ -74,6 +76,8 @@ const mocks = vi.hoisted(() => ({
   allSessions: vi.fn(),
   pinSession: vi.fn(),
   resumeSession: vi.fn(),
+  AssignedTasks: vi.fn(),
+  ListTasks: vi.fn(),
 }))
 
 // The Code view reads the Agents area's own listing for its pinned chats, so the
@@ -160,12 +164,13 @@ vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapte
   Document: vi.fn(),
 }))
 vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/tasksservice', () => ({
-  ListTasks: vi.fn().mockResolvedValue([]),
+  ListTasks: mocks.ListTasks,
   TaskDetail: vi.fn(),
   SetTaskStatus: vi.fn(),
   DeleteTask: vi.fn(),
   PruneTasks: vi.fn(),
   TaskRepoKeys: vi.fn().mockResolvedValue([]),
+  AssignedTasks: mocks.AssignedTasks,
 }))
 vi.mock('@wailsio/runtime', () => ({
   Events: { On: mocks.On },
@@ -280,6 +285,28 @@ function onePaneSession() {
 // row like any other, so a test that means a *hive* session says so rather than
 // taking whatever the tree lists first.
 const SCRATCH_SLUG = 'Scratch'
+function claimedTask(id: string, sessionId: string, repoKey = 'hay-kot/hive') {
+  return {
+    id,
+    repoKey,
+    epicId: '',
+    parentId: '',
+    sessionId,
+    title: `task ${id}`,
+    type: 'task',
+    status: 'in_progress',
+    tags: [],
+    blocked: false,
+    depth: 0,
+    createdAt: '',
+    updatedAt: '',
+  }
+}
+
+function taskRows(wrapper: { findAll: (s: string) => DOMWrapper<Element>[] }): DOMWrapper<Element>[] {
+  return wrapper.findAll('[data-testid="terminal-task-row"]')
+}
+
 function sessionRows(wrapper: { findAll: (s: string) => DOMWrapper<Element>[] }): DOMWrapper<Element>[] {
   return wrapper
     .findAll('[data-testid="terminal-session-row"]')
@@ -353,6 +380,8 @@ describe('TerminalMode', () => {
     // the experimental gate off looks like: no chats to pin, no Chats section.
     mocks.AgentsAvailable.mockResolvedValue({ available: false, reason: 'gated off' })
     mocks.allSessions.mockResolvedValue([])
+    mocks.AssignedTasks.mockResolvedValue([])
+    mocks.ListTasks.mockResolvedValue([])
     mocks.Available.mockResolvedValue({ available: true, reason: '' })
     mocks.Scratch.mockResolvedValue({ slug: 'Scratch', name: 'Terminals' })
     mocks.ListServerSessions.mockResolvedValue([])
@@ -3139,6 +3168,54 @@ describe('TerminalMode', () => {
     })
   })
 
+  describe('claimed tasks', () => {
+    it('lists the tasks a session claimed under it, after its tabs', async () => {
+      mocks.AssignedTasks.mockResolvedValue([
+        claimedTask('hc-a', '1'),
+        claimedTask('hc-b', '1'),
+        claimedTask('hc-c', '2'),
+        claimedTask('hc-x', 'someone-else'),
+      ])
+      const { wrapper } = await mountAvailable()
+
+      const keys = wrapper.findAll('[data-tree-key^="t:"]').map((row) => row.attributes('data-tree-key'))
+      expect(keys).toEqual(['t:2:hc-c', 't:1:hc-a', 't:1:hc-b'])
+      expect(taskRows(wrapper)[1].text()).toContain('task hc-a')
+      wrapper.unmount()
+    })
+
+    it("opens a task in the session's Tasks tab, on the task's repo, with the task selected", async () => {
+      const task = claimedTask('hc-b', '2', 'acme/other')
+      mocks.AssignedTasks.mockResolvedValue([task])
+      mocks.ListTasks.mockImplementation((repoKey: string) => Promise.resolve(repoKey === 'acme/other' ? [task] : []))
+      const { wrapper, router } = await mountAvailable()
+
+      await wrapper.get('[data-tree-key="t:2:hc-b"]').trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.params.slug).toBe('hive-bump-deps')
+      expect(focusedTab(usePanelLayouts().layoutOf('2'))).toBe('tasks')
+      const tasks = useTasks()
+      expect(tasks.repoKey.value).toBe('acme/other')
+      expect(tasks.selectedId.value).toBe('hc-b')
+      expect(wrapper.get('[data-tree-key="t:2:hc-b"]').attributes('data-active')).toBe('true')
+      wrapper.unmount()
+    })
+
+    it('reloads the tasks when hc reports a change', async () => {
+      const { wrapper } = await mountAvailable()
+      expect(taskRows(wrapper)).toHaveLength(0)
+
+      mocks.AssignedTasks.mockResolvedValue([claimedTask('hc-a', '1')])
+      for (const [name, handler] of mocks.On.mock.calls as [string, () => void][])
+        if (name === 'tasks:updated') handler()
+      await flushPromises()
+
+      expect(taskRows(wrapper)).toHaveLength(1)
+      wrapper.unmount()
+    })
+  })
+
   describe('pinned agent chats', () => {
     const CHAT_SLUG = 'agentws-7'
     const chat = {
@@ -3261,6 +3338,17 @@ describe('TerminalMode', () => {
       await flushPromises()
 
       expect(chatItems(wrapper, rowKey)).toEqual([`w:${id}:@1`, `v:${id}:docs`])
+      wrapper.unmount()
+    })
+
+    // A chat claims a task under its chat id, which is not the slug its row is keyed on.
+    it('lists the tasks a chat claimed under its row', async () => {
+      mocks.AssignedTasks.mockResolvedValue([claimedTask('hc-c', chat.id), claimedTask('hc-s', CHAT_SLUG)])
+      const { wrapper } = await mountWithPinnedChat()
+      const rowKey = chatRows(wrapper)[0].attributes('data-tree-key')!
+
+      const keys = wrapper.findAll('[data-tree-key^="t:"]').map((row) => row.attributes('data-tree-key'))
+      expect(keys).toEqual([`t:${rowKey.slice(2)}:hc-c`])
       wrapper.unmount()
     })
 

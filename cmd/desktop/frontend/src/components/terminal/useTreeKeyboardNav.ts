@@ -2,6 +2,7 @@ import { computed, nextTick, ref, type Ref } from 'vue'
 import { isEditableTarget } from '../../lib/isEditableTarget'
 import { paneMayAutoFocus, terminalTreeFocused } from '../../lib/terminalTree'
 import type { TerminalSessionGroup, TerminalSessionRow } from '../../stores/useTerminalSessions'
+import type { TaskItem } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
 import type { TreeItem, TreeWindowRow } from './useTerminalTree'
 
 export type TreeKeyboardNav = ReturnType<typeof useTreeKeyboardNav>
@@ -9,6 +10,12 @@ export type TreeKeyboardNav = ReturnType<typeof useTreeKeyboardNav>
 export const sessionKey = (row: TerminalSessionRow): string => `s:${row.id}`
 export const windowKey = (row: TerminalSessionRow, windowId: string): string => `w:${row.id}:${windowId}`
 export const viewKey = (row: TerminalSessionRow, tabId: string): string => `v:${row.id}:${tabId}`
+export const taskKey = (row: TerminalSessionRow, taskId: string): string => `t:${row.id}:${taskId}`
+
+function itemKey(row: TerminalSessionRow, item: TreeItem): string {
+  if (item.task) return taskKey(row, item.task.id)
+  return item.win ? windowKey(row, item.win.windowId) : viewKey(row, item.tabId)
+}
 
 // A row's id can hold a colon (a server's rows do), so the last one splits the key. An
 // applet's tab id holds one of its own, and an applet id never does.
@@ -49,6 +56,7 @@ export function useTreeKeyboardNav(options: {
   startSession: (slug: string) => Promise<void>
   goToWindow: (row: TerminalSessionRow, win: TreeWindowRow) => Promise<void>
   openView: (row: TerminalSessionRow, panel: string, tabId: string) => void
+  openTask: (row: TerminalSessionRow, task: TaskItem) => void
 }) {
   const root = ref<HTMLElement | null>(null)
   const filterInput = ref<{ select: () => void } | null>(null)
@@ -60,9 +68,10 @@ export function useTreeKeyboardNav(options: {
       for (const row of group.sessions) {
         if (row.offline) continue
         const items = options.sessionExpanded?.(row) === false ? [] : options.treeItemsFor(row)
-        if (!options.rowRunning(row) || options.sessionExpanded?.(row) === false || !items.length)
-          keys.push(sessionKey(row))
-        for (const item of items) keys.push(item.win ? windowKey(row, item.win.windowId) : viewKey(row, item.tabId))
+        // A task row opens the Tasks tab, not the session's terminal, so it cannot stand in for the session.
+        const hasTabs = items.some((item) => !item.task)
+        if (!options.rowRunning(row) || options.sessionExpanded?.(row) === false || !hasTabs) keys.push(sessionKey(row))
+        for (const item of items) keys.push(itemKey(row, item))
       }
     }
     return keys
@@ -106,6 +115,11 @@ export function useTreeKeyboardNav(options: {
     if (!row) return
     if (kind === 's') {
       if (row.slug !== options.activeSlug.value) options.selectSession(row.slug)
+      return
+    }
+    if (kind === 't') {
+      const task = options.treeItemsFor(row).find((candidate) => candidate.task?.id === id)?.task
+      if (task) options.openTask(row, task)
       return
     }
     if (kind === 'v') {
@@ -173,6 +187,11 @@ export function useTreeKeyboardNav(options: {
     options.openView(row, panel, tabId)
   }
 
+  function clickTask(row: TerminalSessionRow, task: TaskItem): void {
+    cursorRequest.value = taskKey(row, task.id)
+    options.openTask(row, task)
+  }
+
   function clickSession(row: TerminalSessionRow): void {
     cursorRequest.value = sessionKey(row)
     paneMayAutoFocus.value = true
@@ -199,6 +218,7 @@ export function useTreeKeyboardNav(options: {
     focusFilter,
     openWindow,
     clickView,
+    clickTask,
     clickSession,
     enterSession,
   }

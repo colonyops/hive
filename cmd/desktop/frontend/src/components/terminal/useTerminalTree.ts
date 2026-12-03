@@ -7,8 +7,10 @@ import { activityIndicator, type StatusIndicator } from '../../lib/agentActivity
 import { agentIconID, type AgentIconID } from '../../lib/agentIcon'
 import { orderedTabs, type PanelTab } from '../../lib/panelLayout'
 import type { WindowState } from '../../lib/terminalClient'
+import type { TaskItem } from '../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/models'
 import { windowIdOf, windowOrder, windowTabId } from '../../lib/windowTabs'
 import { useAgentSessionsAll } from '../../stores/useAgentSessionsAll'
+import { useAssignedTasks } from '../../stores/useAssignedTasks'
 import { usePanelLayouts } from '../../stores/usePanelLayouts'
 import { useTerminalAvailability } from '../../stores/useTerminalAvailability'
 import { useTerminalPinnedChats } from '../../stores/useTerminalPinnedChats'
@@ -36,13 +38,17 @@ export interface TreeWindowRow {
   agent?: AgentIconID
 }
 
-/** A row under a session: a window or a view, each the mirror of one tab. */
+/**
+ * A row under a session: a window or a view, each the mirror of one tab, or a
+ * task the session has claimed, which opens in the session's Tasks tab.
+ */
 export interface TreeItem {
   key: string
-  /** The tab this row mirrors, which is what a drag moves. */
+  /** The tab this row mirrors, which is what a drag moves. A task row mirrors none. */
   tabId: string
   win: TreeWindowRow | null
   view: { panel: string; tab: PanelTab } | null
+  task?: TaskItem
 }
 
 export type TerminalTree = ReturnType<typeof useTerminalTree>
@@ -75,7 +81,8 @@ export function useTerminalTree(options: { pool: TerminalPool; active: () => boo
     serversLoaded,
     reloadServers,
   } = useTerminalSessions()
-  const { rows: chatRows, slugs: chatSlugs, unpinSlug } = useTerminalPinnedChats()
+  const { rows: chatRows, slugs: chatSlugs, unpinSlug, chatIdOf } = useTerminalPinnedChats()
+  const { tasksOf } = useAssignedTasks()
   const { recents, recentsLoaded, reload: reloadRecents } = useAgentSessionsAll()
   const {
     statuses: sessionStatuses,
@@ -325,7 +332,15 @@ export function useTerminalTree(options: { pool: TerminalPool; active: () => boo
     const unplaced = windows
       .filter((win) => !tabs.some(({ tab }) => tab.id === windowTabId(win.windowId)))
       .map((win) => ({ key: win.windowId, tabId: windowTabId(win.windowId), win, view: null }))
-    return [...placed, ...unplaced]
+    const tasks = claimedTasks(row).map((task) => ({ key: `task:${task.id}`, tabId: '', win: null, view: null, task }))
+    return [...placed, ...unplaced, ...tasks]
+  }
+
+  // Tasks live in this machine's hive.db, so a server's session claims none here.
+  function claimedTasks(row: TerminalSessionRow): readonly TaskItem[] {
+    if (isScratch(row) || isServerSession(row)) return []
+    const claimant = isChat(row) ? chatIdOf(row.slug) : row.id
+    return claimant ? tasksOf(claimant) : []
   }
 
   const treeItems = computed<Record<string, TreeItem[]>>(() => {

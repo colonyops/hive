@@ -40,6 +40,27 @@ const windowItem = (window: TreeWindowRow): TreeItem => ({
   win: window,
   view: null,
 })
+const taskItem = (id: string): TreeItem => ({
+  key: `task:${id}`,
+  tabId: '',
+  win: null,
+  view: null,
+  task: {
+    id,
+    repoKey: 'acme/repo',
+    epicId: '',
+    parentId: '',
+    sessionId: '1',
+    title: id,
+    type: 'task',
+    status: 'in_progress',
+    tags: [],
+    blocked: false,
+    depth: 0,
+    createdAt: '',
+    updatedAt: '',
+  },
+})
 const viewItem = (kind: string, panel = 'p0'): TreeItem => ({
   key: `view:${kind}`,
   tabId: kind,
@@ -66,6 +87,7 @@ function setup(views: Record<string, TreeItem[]> = {}, sessionExpanded?: (row: T
     startSession: vi.fn().mockResolvedValue(undefined),
     goToWindow: vi.fn().mockResolvedValue(undefined),
     openView: vi.fn(),
+    openTask: vi.fn(),
   }
   const nav = effectScope().run(() => useTreeKeyboardNav(options))!
   return { nav, options }
@@ -124,6 +146,36 @@ describe('useTreeKeyboardNav', () => {
     expect(options.openView).toHaveBeenLastCalledWith(idle, 'p0', 'tasks')
   })
 
+  it('walks a task row after the tabs and opens it in the Tasks tab', async () => {
+    const task = taskItem('hc-1')
+    const { nav, options } = setup({ '1': [task] })
+    nav.onKeydown(key('ArrowDown'))
+    await Promise.resolve()
+    nav.onKeydown(key('ArrowDown'))
+    await Promise.resolve()
+
+    expect(nav.tabStopKey.value).toBe('t:1:hc-1')
+    expect(options.openTask).toHaveBeenLastCalledWith(running, task.task)
+  })
+
+  it("keeps a running session's own row when its only rows are tasks", async () => {
+    const { nav, options } = setup()
+    options.rowRunning = () => true
+    options.windowRowsFor = () => []
+    options.treeItemsFor = (row: TerminalSessionRow) => (row.id === '2' ? [taskItem('hc-2')] : [])
+    options.activeSlug.value = ''
+
+    nav.onKeydown(key('ArrowDown'))
+    await Promise.resolve()
+    expect(nav.tabStopKey.value).toBe('s:1')
+    nav.onKeydown(key('ArrowDown'))
+    await Promise.resolve()
+    expect(nav.tabStopKey.value).toBe('s:2')
+    nav.onKeydown(key('ArrowDown'))
+    await Promise.resolve()
+    expect(nav.tabStopKey.value).toBe('t:2:hc-2')
+  })
+
   it('opens an applet row, whose tab id carries a colon', async () => {
     const item: TreeItem = {
       key: 'view:applet:radio',
@@ -156,6 +208,7 @@ describe('useTreeKeyboardNav', () => {
       startSession: vi.fn().mockResolvedValue(undefined),
       goToWindow: vi.fn().mockResolvedValue(undefined),
       openView: vi.fn(),
+      openTask: vi.fn(),
     }
     const nav = effectScope().run(() => useTreeKeyboardNav(options))!
 
