@@ -342,6 +342,8 @@ func TestExternalLocalCommandMustPassThePromptWhenTheManifestHasSchedules(t *tes
 
 	_, err = svc.SetExternalCommand(t.Context(), id, "pi")
 	assert.Equal(t, KindInvalid, KindOf(err), "%v", err)
+	require.ErrorContains(t, err, "this workspace has schedules")
+	assert.NotContains(t, err.Error(), "shipped command", "the external editor has no presets to pick")
 	assert.Empty(t, local.Command(path))
 
 	// A command set before the manifest gained schedules: the workspace

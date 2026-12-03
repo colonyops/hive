@@ -14,6 +14,7 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "actions:updated": string;
             "activity:appended": number;
+            "agent-workspaces:updated": string;
             "applets:updated": string;
             "chats:updated": string;
             "connection:updated": string;

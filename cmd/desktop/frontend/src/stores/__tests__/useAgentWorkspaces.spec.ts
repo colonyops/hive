@@ -7,6 +7,11 @@ const mocks = vi.hoisted(() => ({
   workspaces: vi.fn(),
   deleteWorkspace: vi.fn(),
   addExternalWorkspace: vi.fn(),
+  events: new Map<string, () => void>(),
+}))
+
+vi.mock('../../composables/useWailsEvent', () => ({
+  useWailsEvent: (name: string, handler: () => void) => mocks.events.set(name, handler),
 }))
 
 vi.mock('../../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/agentsservice', () => ({
@@ -110,6 +115,18 @@ describe('useAgentWorkspaces', () => {
 
   // The row has to show before the background reload answers, or the
   // workspace the mode selects next is missing from the sidebar.
+  it('re-reads the workspaces when Go reloads them from a file change', async () => {
+    const agents = useAgentWorkspaces()
+    mocks.events.get('agent-workspaces:updated')?.()
+    await agents.ready()
+    expect(mocks.workspaces).not.toHaveBeenCalled()
+
+    await agents.reloadWorkspaces()
+    mocks.workspaces.mockResolvedValue(payload(['a', 'b']))
+    mocks.events.get('agent-workspaces:updated')?.()
+    await vi.waitFor(() => expect(agents.workspaces.value.map((w) => w.dir)).toEqual(['a', 'b']))
+  })
+
   it('folds an added external workspace into the list straight away', async () => {
     const agents = useAgentWorkspaces()
     await agents.reloadWorkspaces()

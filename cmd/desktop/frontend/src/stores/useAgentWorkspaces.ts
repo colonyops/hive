@@ -17,6 +17,7 @@ import {
   type WorkspaceEditRequest,
 } from '../lib/agentWorkspacesClient'
 import { Available as AgentsAvailable } from '../../bindings/github.com/colonyops/hive/cmd/desktop/internal/adapter/wailsui/agentsservice'
+import { useWailsEvent } from '../composables/useWailsEvent'
 import { errorText } from '../lib/appError'
 import { defineStore } from './defineStore'
 
@@ -113,6 +114,11 @@ export const useAgentWorkspaces = defineStore('agentWorkspaces', () => {
     missingMCPs.value = result.missingMcps
     missingPackages.value = result.missingPackages
   }
+
+  // A hand edit to a manifest reloads the set in Go with no call from here.
+  useWailsEvent('agent-workspaces:updated', () => {
+    if (workspacesLoaded.value) void reloadWorkspaces()
+  })
 
   // Re-syncs a workspace's generated files and folds its fresh view into the
   // list, without touching the focused workspace's missing-MCP state — the
